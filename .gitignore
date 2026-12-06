@@ -1,0 +1,20 @@
+# Licensed datasets, recordings and trained weights never go into git
+data/
+recordings/
+models/
+*.wav
+*.mp3
+*.flv
+*.zip
+*.tar.gz
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+# Python and secrets
+__pycache__/
+.venv/
+.env
+.hypothesis/
+.pytest_cache/
