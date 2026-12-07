@@ -54,9 +54,13 @@ Training with state labels: about 12,400 clips from 143 people (English 79, Beng
 - No identical audio file in two parts (MD5 of every file).
 - No missing files.
 
-## Possible later addition: Basis Global Emotions, Hindi
-Access requested 6 Dec (reviewed by a person; 47 Hindi speakers recorded on phones, speaker IDs and gender included, Basis Data License: research and commercial OK, no redistribution). Add it **only if it arrives before Day 5 training**. It gets its own 70/15/15 split by speaker, locked the same day, before any results are seen. Its people are new, so nothing above changes.
+## Added 7 Dec: Basis Global Emotions, Hindi (training only)
+Access came 7 Dec, before any training. 857 clips, 47 speakers (25 F, 22 M), phone-recorded. Licence: Basis Data License 1.0 (research and commercial OK, no redistribution). Extracted with `scripts/extract_basis.py hi-IN`.
+- Labels: the neutral reading is calm; medium/full readings get angry (angry), distressed (sad, afraid, crying), calm (calm, happy). Other emotions (excited, proud, ...) are left out. 482 clips used: calm 411, distressed 45, angry 26.
+- **All 47 speakers go to training.** Why: only ~70 angry/distressed clips, so a 70/15/15 split left 2 distressed clips each in val and test, too few to measure anything. Decided before any results were seen.
+- Hindi validation and test stay Kaggle + BhavVani. Basis people are new, so nothing above moved: all 54,173 locked rows checked unchanged (backup `data/splits_2026-12-06.csv`), all leak checks pass.
+- Tamil part (ta-IN) may be added later as test only.
 
 ## Limits to state in the report
-- Hindi trains on 7 voices (more if Basis arrives). The model also learns from 136 voices in other languages; the Tamil test shows whether that carries over.
+- Hindi trains on 54 voices (7 from BhavVani + Kaggle, 47 from Basis); Hindi is tested on 4 people. The model also learns from 136 voices in other languages; the Tamil test shows whether that carries over.
 - Marathi test: 9 people, 55 clips. Small; report with that caveat.

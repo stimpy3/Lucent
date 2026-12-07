@@ -13,10 +13,11 @@ Finals: 15–18 Dec 2026, IIT Bombay. 20 minutes for presentation and live demo,
 - **Never play Nonspeech7k clips** (crying/screaming). Why: non-commercial licence, and the clips come from other people's freesound and YouTube uploads.
 - **Never play EmoTa clips** (Tamil). Why: its licence (signed 6 Dec 2026) forbids redistributing or publicly sharing the data. Report its numbers only.
 - **Never put any dataset audio, or model weights trained on it, on GitHub.** The `data/` folder is git-ignored; keep it that way.
-- **The team does not record itself** (decided 6 Dec). Audio people hear comes from:
+- **The team does not record datasets** (decided 6 Dec). Exception (7 Dec): Sohan records the "haan ji" matched pair in Hindi, English and Marathi for the **demo only** (see CHECKLIST Day 9). One speaker, acted: never used for training or accuracy claims. Other audio people hear comes from:
   - **MaSERC (Marathi), SUBESCO (Bengali), Indian Emotional Speech Corpus (Indian English)**: CC BY 4.0, so they may be played. Show the dataset name and authors on screen while playing.
   - The **matched-text pair** for the brief: MaSERC's "तू खरंच असं केलंस" in two emotions, or a SUBESCO sentence.
-  - **Synthetic voices** (for example Indic Parler-TTS), always labelled "synthetic" on screen.
+  - **Basis Global Emotions (Hindi)**: may be played as short excerpts only: each clip ≤30 s, ≤5 min in total per presentation or video, credit "Basis Global Emotions (Basis AI)" on screen, never say or show anything that identifies the speaker. Good for a Hindi matched pair: one speaker reads the same line neutral, then sad.
+  - Synthetic voices: tried 7 Dec (Indic Parler-TTS) and **dropped**; emotions were not distinguishable. Do not use them for the matched pair.
 - **RAVDESS, CREMA-D, Svarah, Rasa**: avoid playing them. If one is truly needed, credit it on screen. RAVDESS is non-commercial only.
 - **Cite every dataset** in the report and on a credits slide.
 

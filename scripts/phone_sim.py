@@ -31,8 +31,15 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
-import soxr
 from scipy.signal import butter, sosfilt
+
+
+def resample(x, sr_from, sr_to):
+    """Polyphase resampling with scipy (soxr is blocked by Windows Smart App Control)."""
+    from math import gcd
+    from scipy.signal import resample_poly
+    g = gcd(int(sr_from), int(sr_to))
+    return resample_poly(x, int(sr_to) // g, int(sr_from) // g).astype("float32")
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 SR = 16000
@@ -72,7 +79,7 @@ def _load(path):
     x, sr = sf.read(path, dtype="float32", always_2d=False)
     if x.ndim > 1:
         x = x.mean(axis=1)
-    return soxr.resample(x, sr, SR) if sr != SR else x
+    return resample(x, sr, SR) if sr != SR else x
 
 
 class PhoneSim:
@@ -104,7 +111,7 @@ class PhoneSim:
             z = self._noise(split, len(x), rng)
             ps, pn = np.mean(x ** 2) + 1e-12, np.mean(z ** 2) + 1e-12
             x = x + z * np.sqrt(ps / (pn * 10 ** (snr_db / 10)))
-        y = soxr.resample(x, SR, PHONE_SR)
+        y = resample(x, SR, PHONE_SR)
         y = sosfilt(_BAND, y).astype(np.float32)
         peak = np.max(np.abs(y)) + 1e-9
         y = y / peak * 0.9  # phone AGC: avoid clipping in the codec
@@ -114,7 +121,7 @@ class PhoneSim:
             y = _amrnb(y, amr_rate or AMR_RATES[rng.integers(len(AMR_RATES))])
         elif codec != "none":
             raise ValueError(codec)
-        return soxr.resample(y.astype(np.float32), PHONE_SR, SR).astype(np.float32)
+        return resample(y.astype(np.float32), PHONE_SR, SR).astype(np.float32)
 
     def apply_file(self, path, split, **kw):
         return self.apply(_load(path), split, key=str(path), **kw)

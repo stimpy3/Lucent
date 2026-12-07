@@ -16,8 +16,15 @@ from pathlib import Path
 import numpy as np
 import pyarrow.parquet as pq
 import soundfile as sf
-import soxr
 from huggingface_hub import hf_hub_download
+
+
+def resample(x, sr_from, sr_to):
+    """Polyphase resampling with scipy (soxr is blocked by Windows Smart App Control)."""
+    from math import gcd
+    from scipy.signal import resample_poly
+    g = gcd(int(sr_from), int(sr_to))
+    return resample_poly(x, int(sr_to) // g, int(sr_from) // g).astype("float32")
 
 OUT = Path(__file__).resolve().parent.parent / "data" / "nonspeech7k"
 
@@ -36,7 +43,7 @@ def main():
                 if audio.ndim > 1:
                     audio = audio.mean(axis=1)
                 if sr != 16000:
-                    audio = soxr.resample(audio, sr, 16000)
+                    audio = resample(audio, sr, 16000)
                 dst = OUT / split / r["classname"] / Path(r["filename"]).name
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 sf.write(dst, np.clip(audio, -1, 1), 16000, subtype="PCM_16")

@@ -47,10 +47,18 @@ The brief lists 7; we merged 2 (allowed if documented).
 | State | Sounds like | How we get it |
 |---|---|---|
 | Calm | Steady, engaged. Also covers "cooperative" | Trained (neutral, calm, happy clips) |
-| Stressed | Tense, hesitant. Also covers "evasive" | From energy and mood numbers |
+| Stressed | Tense, hesitant, pitch and loudness up. Also covers "evasive" | A rule (no data labels it): energy above **their own** normal, mood neutral or negative, not angry or distressed. Pitch above their normal as a supporting check |
 | Angry | Loud, firm, voice stays strong | Trained (angry clips) |
 | Distressed | Shaky, breaking, crying | Trained (sad, fear clips) |
 | Resigned | Has given up: quieter, flatter, slower than **their own** first 15–20 s | A rule, not trained (no data labels it) |
+
+**Why stressed is defined this way (decided 7 Dec, from research):**
+- Psychologists place emotions on an energy × mood map (Russell's circumplex model). Stress sits at **high energy, bad mood**, like angry but milder.
+- Stress raises **pitch** (the most consistent sign) and **loudness**. Speech speed results are mixed, so we don't use it.
+- Compare each person to **their own normal**: one study found stressed-speech accuracy drops 11–18% without it.
+- It's safe even though we can't score it: stressed only makes the bot slow down. It never latches. A wrong "stressed" just means a gentler bot.
+
+Sources are in [protocol.md](protocol.md) and [JUDGE_QA.md](JUDGE_QA.md).
 
 ## 5. The actions
 
@@ -117,7 +125,8 @@ Run them yourself:
 - **Unknown speaker = not used.** If we cannot tell who is speaking, the clip could secretly be a test person, so we drop it.
 - **Test-only sets** (never trained on): Svarah (calm Indian accents → false alarms), Rasa Tamil + EmoTa (a language the model never heard), Indian-English corpus.
 - Training: about 12,400 labelled clips from 143 people (English, Bengali, Hindi, Marathi), plus OMG-Emotion for human-rated energy/mood numbers.
-- Weak spot: only 7 Hindi training voices. Basis Global Emotions (47 Hindi speakers) is requested; added only if it arrives before Day 5.
+- Hindi training voices: 7 → 54. Basis Global Emotions (47 Hindi speakers) added 7 Dec, all to training, because it has too few angry/sad clips to test on. Hindi is still tested on Kaggle + BhavVani (4 people).
+- Windows Smart App Control blocks some libraries (newest Hypothesis, soxr). We never turn it off; soxr was replaced with scipy for resampling.
 
 ## 9. Making clean clips sound like real calls
 
@@ -129,27 +138,139 @@ Our clips are studio-clean. Real calls are not. `scripts/phone_sim.py` does:
 
 Each test clip always gets the same noise, so scores are repeatable. Listening samples: `Downloads\Lucent_phone_samples`.
 
+**Phone copies made once (7 Dec, `scripts/make_phone_copies.py`)**, because the mobile codec is slow:
+
+| Split | Copies per clip | What |
+|---|---|---|
+| Train | 2 (+ the clean original) | Each a random phone line: landline or mobile, no noise (1 in 3) or noise between 5 and 25 dB |
+| Val, test | 3 | Mobile line with no noise, 20 dB, 10 dB (the report's clean/20/10 rows) |
+
+Files: `data/phone/<copy>/...flac`, list in `data/phone_copies.csv`. Result: 61,977 copies, 3.5 GB, 46 min. 19 OMG clips (all from one video) are empty audio files (0 seconds, cut from a video that was shorter than its labels), so they have no copies; later steps skip empty files. The split itself is not changed. Not copied: Svarah (parquet, done with its own test), VocalSound, Nonspeech7k, MUSAN.
+
+## 9b. PyTorch and the GPU
+
+**PyTorch** is the library the model is written and trained in. It does the maths for neural networks (WavLM and our GRU), and can run it on the graphics card (GPU), which is about 10–50× faster than the CPU for this. Installed 7 Dec: `torch 2.14.1+cu130` in `.venv` (the CUDA 13 build for the RTX 3050). Training and feature extraction use the GPU; the speed claim (under 500 ms per update) is measured on the CPU, because that's what a normal laptop at the venue has.
+
 ## 10. The model (planned)
 
-- **WavLM** turns audio into numbers (it already understands speech).
-- A small **GRU** on top learns states and energy/mood. Only this small part is trained.
-- Energy/mood training numbers: mostly from the **audEERING** model (an AI listening to our clips), plus **human** numbers from OMG-Emotion.
+### Step A: WavLM turns each clip into numbers
+Raw audio is just 16,000 numbers per second of air pressure. Our small model can't learn emotion from that. **WavLM** is a big ready-made model that already understands speech. We run every clip through it once and save its output: numbers that capture how the voice sounds (tense, shaky, slow, loud, breathy...). WavLM doesn't know our states; it only describes the voice.
+
+Done once by `scripts/extract_features.py` (7 Dec, on the GPU):
+- WavLM base-plus on every clean speech clip and every phone copy. Saved per clip in `data/feats/wavlm/<copy>/...npy`: one row every 0.1 s, layers 4, 8 and 12 of its 12 (all 13 would be ~50 GB; these 3 came to 17 GB). WavLM gets the raw waveform (its settings say no normalising).
+- audEERING on every **clean** clip only → `data/feats/audeering.csv` (arousal, dominance, valence, 0 to 1). The clean score is the answer for that clip's phone copies too.
+- Check on a trial: CREMA-D angry clip arousal 0.72, neutral 0.45.
+
+### Step B: every training clip already has its answer
+The datasets tell us each clip's emotion (in `data/splits.csv`). So the training data looks like this:
+
+| Clip | WavLM numbers | Label (from the dataset) |
+|---|---|---|
+| clip 1 | 0.21, -0.85, 0.40, ... | angry |
+| clip 2 | -0.30, 0.12, 0.05, ... | distressed |
+| clip 3 | 0.02, 0.33, -0.61, ... | calm |
+| ... 15,000 more | ... | ... |
+
+### Step C: training = guess, check, correct a little
+Our small model (a **GRU**) sees clip 1's numbers and guesses, say, "calm". The answer is "angry", so it adjusts itself slightly. Repeat over all 15,000 clips, many times over. Slowly it learns the patterns: "numbers like these mean angry, numbers like those mean distressed". This is a small job (WavLM already did the hard listening), so it trains in minutes.
+
+### audEERING is a second answer key, not an input
+The brief wants a live **energy (arousal) and mood (valence)** graph. Most of our clips only have an emotion label, no energy/mood numbers. The **audEERING** model listens to every clip and scores its energy and mood; those scores become a second set of answers. (OMG-Emotion adds human-rated energy/mood as a check.) Note: they are an AI's scores, not human ratings; say so in the report.
+
+So our model reads the WavLM numbers and gives two outputs:
+
+| Output | Learned from |
+|---|---|
+| State: calm, stressed, angry, distressed | dataset labels |
+| Energy and mood graph | audEERING's scores |
+
+(Resigned is not learned: it is a rule on top, see section 4.)
+
+### What a GRU is
+A GRU is a small neural network that reads things **in order and remembers**. WavLM gives one row of numbers every 20 ms; the GRU reads them one by one and keeps a short running memory ("voice was steady, now getting shakier"). That matters because distress shows as a *change* over seconds, not in one instant. A model without memory would judge each moment alone.
+It is small (well under 1 million settings vs WavLM's ~95 million), so it trains fast on the GPU and runs fast on a laptop CPU.
+
+### Why GRU and not LSTM
+Both fix the old "vanishing gradient" problem of simple recurrent networks. For us they should score about the same (Chung et al. 2014 found neither clearly better in general). GRU wins on practical grounds:
+
+| | LSTM | GRU |
+|---|---|---|
+| Gates | 3 + separate memory cell | 2, memory merged |
+| Size | bigger | ~25% smaller |
+| Best for | very long sequences, lots of data | short sequences, smaller data |
+
+Our windows are short (3 s = 30 steps) and data is ~15,000 clips, so LSTM's extra machinery has nothing to gain, and GRU is faster on the laptop CPU. Features are saved once, so we can train both and report the comparison.
+
+### Training choices (decided 7 Dec)
+
+**1. Window labels.** Each 3-second window takes its clip's label.
+
+**2. Class balance (inverse-frequency weighting).** Training has 5,823 calm, 4,316 distressed, 2,723 angry clips. A lazy model would learn "when unsure, say calm". So each mistake costs points, and rarer states cost more. Formula: **biggest class ÷ this class**.
+
+| State | Clips | Cost of a mistake |
+|---|---|---|
+| Calm | 5,823 | 1× |
+| Distressed | 4,316 | 1.35× |
+| Angry | 2,723 | 2.14× |
+
+Angry costs 2.14× and is 2.14× rarer, so each state counts the same in total. This is the standard "balanced" setting (e.g. scikit-learn). It's a starting point: if validation shows the model over-calls angry, we soften it, on validation only.
+
+**3. OMG-Emotion clips (2,354 in training) train only the energy/mood part.** They have human-rated energy and mood but no state label. So they skip the state output and train only the energy/mood graph. Bonus: some energy/mood answers come from real people, not only from audEERING.
+
+**4. Pick the best model on validation only.** Training runs many rounds; after each we score on validation and keep the best round. The test set is opened **once**, on Day 8. Picking on test would pick the round that happened to suit *those exact people*, a quietly inflated score.
+
+| Part | Used for |
+|---|---|
+| Train | The model learns from it |
+| Validation | Pick the best round, set thresholds, tune settings |
+| Test | Final score, once, at the end |
+
+**5. Train locally, not on Kaggle.** The laptop GPU is enough for a small GRU, and uploading would break licences (BhavVani: no third parties; Basis: no redistribution).
+
+### How we know it works
+The test set holds people the model never trained on, and we know their answers. We count how often it's right.
+
+### Also
 - Crying and sigh detector tuned on Nonspeech7k and VocalSound.
-- Baselines to beat: simple eGeMAPS model, text-only model.
+- Baselines to beat: simple eGeMAPS model (classic hand-made voice measurements), text-only model.
+
+## 10b. Challenges and how we solved them
+
+| Challenge | What we did |
+|---|---|
+| No public data labels "borrower distress" | Stand-in labels: sad + fear = distressed; angry its own state (protocol.md) |
+| Data leakage: the same person in train and test inflates scores | Split by person, 70/15/15; clips with an unknown speaker are **dropped**, never guessed (AI voice-matching was rejected as not defensible). MD5 check: no identical audio in two parts |
+| BhavVani speakers had mixed gender labels | Use each speaker's majority gender; names replaced by codes b1–b5 |
+| MaSERC file names inconsistent | Fixed the name pattern; speakers grouped by first name; unnamed clips dropped |
+| Only 7 Hindi training voices | Found Basis Global Emotions: +47 Hindi voices |
+| Basis has few angry/sad clips (2 distressed per val/test part) | All 47 Basis people go to training; Hindi test stays Kaggle + BhavVani |
+| Indian-English same-sentence clips don't exist | Tried AI voices (Indic Parler-TTS): emotions not distinguishable, **dropped**. Stated as a gap; demo uses MaSERC, Basis, and Sohan's own recordings |
+| Studio-clean clips, but real calls are noisy phone audio | Phone simulator: noise + phone band + G.711/AMR-NB, noise from the clip's own split |
+| Mobile codec is slow (~150 ms per clip) | Phone copies made once (62,000 files, 46 min) |
+| Saving all WavLM layers would take ~50 GB | Keep 3 layers, one row per 0.1 s: 17 GB in the end || 19 OMG clips are empty (video shorter than its labels) | Skipped; split unchanged |
+| First fuzz test almost always latched, so escalation was barely tested | Added calm-heavy calls; then 144,582 escalations checked, 0 rule breaks |
+| Windows Smart App Control blocks some libraries (newest Hypothesis, soxr) | Never weaken security: pinned Hypothesis 6.130.0, swapped soxr for scipy |
+| Fewer angry clips than calm | Inverse-frequency class weights (section 10) |
+| OMG clips have energy/mood but no state label | They train only the energy/mood output |
+| Licences forbid uploading some data | Train locally on the laptop GPU, not Kaggle |
+| No training clip is labelled "stressed" | Made it a research-backed rule: energy above the person's own normal, mood neutral or negative, not angry or distressed; pitch as a supporting check (section 4) |
 
 ## 11. What we report
 
 Accuracy on new people (UAR, CCC), distress caught at 5% false alarms, fairness by gender and age, clean vs noisy, unseen language (Tamil), speed, and **100% no pressure after distress**.
 Golden rule for judges: outputs are **estimates, not proof**.
 
-## 12. Status (6 Dec)
+## 12. Status (7 Dec)
 
 | Done | Next |
 |---|---|
-| All data downloaded | Indian-English synthetic voices (Indic Parler-TTS) |
-| Split locked, leak checks pass | Review "haan ji" and collector scripts |
-| Phone + noise simulator works | Day 3: features, simple baseline, first end-to-end run |
-| Safety latch + fuzz tests: 0 rule breaks | |
+| All data downloaded; Basis Hindi added (training only) | eGeMAPS baseline (classic voice measurements) |
+| Split locked, leak checks pass | Stressed and resigned rules on the model's outputs |
+| Phone + noise simulator works; 61,977 phone copies made | Simulated calls through the latch (audio in, action out) |
+| Safety latch + fuzz tests: 0 rule breaks | Review "haan ji" and collector scripts |
+| AI voices tried and dropped (not distinguishable) | Decide who voices the demo call |
+| GPU PyTorch; step 3 features: 87,651 WavLM files (17 GB) + audEERING scores | |
+| First training runs: GRU, no-memory baseline, LSTM (`scripts/train_gru.py`) | |
 
 ## 13. Where to find things
 
@@ -163,6 +284,11 @@ Golden rule for judges: outputs are **estimates, not proof**.
 | [../DEMO.md](../DEMO.md) | What audio may be played |
 | `scripts/make_splits.py` | Builds the split |
 | `scripts/phone_sim.py` | Phone + noise simulator |
+| `scripts/make_phone_copies.py` | Makes the phone copies of every speech clip once |
+| `scripts/extract_features.py` | Step 3: WavLM numbers + audEERING energy/mood scores for every clip |
+| [runs.md](runs.md) | Every training run and its validation scores |
+| `scripts/train_gru.py` | Trains the model (`--cell gru`, `lstm` or `none`); results in `models/<name>/` (git-ignored) |
+| `scripts/extract_basis.py` | Unpacks Basis Global Emotions (Hindi) to WAVs + labels |
 | `lucent/latch.py` | Safety latch and action gate |
 | `tests/test_latch.py` | Latch tests (needs `pytest` and `hypothesis==6.130.0`; newer Hypothesis is blocked by Windows Application Control on this laptop) |
 | `scripts/fuzz_latch.py` | 100,000-call fuzz test |

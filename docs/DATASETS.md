@@ -24,9 +24,9 @@ All data lives in `data/`, which git ignores. Never commit data or model weights
 | SUBESCO | 7,000 Bengali clips, 20 speakers (SUST, Bangladesh), 10 sentences × 7 emotions | Second Indian-language matched-text set; train/tune/test by speaker | Reason, test | `data/subesco/SUBESCO` | CC BY 4.0 | Yes, with credit |
 | Indian Emotional Speech Corpus (humyn-labs) | 16 Indian-English readings of one paragraph, emotion changes sentence by sentence (happy, sad, surprised, angry); age, gender, 4 regions | Test only: Indian-English emotion and region check. Not a true matched-text set | Test | `data/indian_english_emo` | CC BY 4.0 | Yes, with credit |
 
-No team recordings: the team decided on 6 Dec not to record itself. Demo audio comes from CC BY 4.0 sets above (credited) or synthetic voices, labelled as synthetic.
+No team recordings: the team decided on 6 Dec not to record itself. Demo audio comes from CC BY 4.0 sets above (credited). Synthetic voices were tried and dropped (7 Dec).
 
-**Known gap:** Indian English with the same sentence in different emotions. Options: synthetic Indian-English clips from Indic Parler-TTS (emotion prompts not officially tested for English), labelled synthetic; or report it as partly attempted.
+**Known gap:** Indian English with the same sentence in different emotions. Status: attempted 7 Dec with Indic Parler-TTS (18 clips: Hindi, English, Marathi; calm, sad, angry); a listener could not tell the emotions apart, so not used. Report it as a gap. The model card says emotion prompts are not extensively tested for English or Hindi.
 
 **BhavVani notes (6 Dec):**
 - Status (6 Dec): complete. All 7,991 labelled clips have audio (train 6,266, val 881, test 844). To rebuild from the Drive zips: `python -I scripts/extract_bhavvani_audio.py <zips>` (Drive splits Train into 3 zips; the script skips clips already done).
@@ -41,12 +41,12 @@ No team recordings: the team decided on 6 Dec not to record itself. Demo audio c
 | Tool | Role | Licence |
 |---|---|---|
 | audEERING `wav2vec2-large-robust-12-ft-emotion-msp-dim` | Auto-scores arousal/valence for training clips (it was trained on MSP-Podcast). These are AI scores, not human ratings; say so in the report | CC BY-NC-SA 4.0 |
-| WavLM | Turns audio into features | Check licence before any product use |
+| WavLM (`microsoft/wavlm-base-plus`, chosen 7 Dec: small enough for the CPU speed target) | Turns audio into features | Microsoft's WavLM code is MIT; check the model card before any product use |
 | Crying and sigh tagger | Red-flag cues; tuned and tested on Nonspeech7k (crying) and VocalSound (sigh) | Check its licence when chosen |
 
 ## Splits
 - **LOCKED 6 Dec: see [splits.md](splits.md)** (script `scripts/make_splits.py`, output `data/splits.csv`). Clips with an unknown speaker are dropped (1,621 BhavVani, 310 MaSERC).
-- Basis Global Emotions (Hindi, 47 phone-recorded speakers): access requested 6 Dec; added only if it arrives before Day 5.
+- Basis Global Emotions (Hindi, 47 phone-recorded speakers): added 7 Dec, **training only** (all 47 people; too few angry/distressed clips for a useful val/test part). See [splits.md](splits.md).
 - Train / tune / test split by **speaker**, 70 / 15 / 15, seed 42 ([protocol.md](protocol.md)).
 - Training languages: English, Hindi, Marathi, Bengali. Hindi = BhavVani + Hindi SER (Kaggle); the Kaggle set's 8 clearly identified speakers carry the Hindi speaker-independent test. Sarcastic is left out (not in our mapping); disgust and surprise are left out as everywhere else.
 - The Kaggle details sheet holds actors' names: never copy them into docs, code or slides. Tune thresholds and settings only on validation data from these.
@@ -61,7 +61,7 @@ No team recordings: the team decided on 6 Dec not to record itself. Demo audio c
 | CMU-MOSEI | Official toolkit shares processed features, not raw audio |
 | IITKGP-SEHSC (Hindi, named in the brief) | Only "on request" from the authors; too slow |
 | DAIC-WOZ | Depression interviews; not needed for this plan |
-| Basis Global Emotions | Hindi part only (1.1 GB, 47 speakers): access requested 6 Dec, see Splits. Other languages not needed |
+| Basis Global Emotions (other languages) | Hindi part is used (see Splits). Tamil may be added later as test only; others not needed |
 | EMNS, Emozionalmente, EmoGator, ESCorpus-PE | Single speaker, Italian, no cry/sigh category, or Spanish |
 | Rasa, other languages | Only if a third language is attempted; fetch one language at a time |
 

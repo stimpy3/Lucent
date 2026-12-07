@@ -16,6 +16,11 @@ Decisions behind these answers live in [protocol.md](protocol.md) and [DATASETS.
 | How accurate is resigned? | We don't claim a number: no human labels for it in our data. Laukka 2011 got 62% across 3 classes, with humans at 58%; it's hard even for people. |
 | Isn't resigned just a tired or quiet person? | That's the main risk. Laukka 2011 found neutral speech often mistaken for resigned. Defences: compare with the person's own baseline, require about 10 s, and report false alarms on calm Indian speech (Svarah). |
 | Why does resigned hand off immediately? | The brief: "a borrower in real hardship must be routed to a human immediately", and no escalation "once distress or vulnerability is detected". Someone who has given up is vulnerable. A false alarm costs only a human's call time. |
+| How do you detect stressed? No dataset labels it. | Right, none of our training clips are labelled stressed, so it's a rule, not a trained class: energy (arousal) clearly above the borrower's **own** normal (first 15–20 s), mood neutral or negative, and not angry or distressed. Pitch above their normal is a supporting check. |
+| Why that definition? | Stress sits at high energy + negative mood on the circumplex model (Russell 1980). A 2025 systematic review and a 2025 meta-analysis find stress raises pitch (the most consistent sign) and loudness. Speech-rate findings are mixed, so we don't use speed. |
+| Why compare to the person's own normal? | People's normal voices differ. A SIGDIAL 2010 study found stressed-speech accuracy drops 11–18% without per-speaker normalisation. |
+| How accurate is stressed? | No claim: there are no human labels to score it against, and stress has no single agreed definition across studies (Sci. Reports 2022). We state our definition instead. |
+| What if stressed is wrong? | Low cost by design: it only makes the bot slow down and empathise, and blocks escalation while it lasts. It never latches or hands off. Serious states (distressed, resigned) are separate. |
 | How do you tell angry from distressed? | Both have negative mood. Angry pushes out: loud, firm, the voice stays strong. Distressed falls apart: shaky, breaking, crying. Voice-breakdown cues and the crying detector separate them. |
 | What does an angry borrower get? | **Decided (6 Dec):** angry is its own state, not distress. The bot slows down, listens, and blocks both pressure actions while the borrower is angry. It hands off if the voice starts breaking (distress), if a red flag fires, or if the anger keeps rising after the feedback loop. Anger alone does not latch, because angry people can still be in control and willing to talk. |
 
@@ -32,7 +37,7 @@ Decisions behind these answers live in [protocol.md](protocol.md) and [DATASETS.
 | Question | Answer |
 |---|---|
 | Acted emotion isn't real borrowers. | True; it's a stand-in. We add natural speech (OMG-Emotion, human-rated), real Hindi (BhavVani), and noisy phone audio. Real call-level accuracy needs a lender pilot. |
-| Why no self-recorded calls? The brief recommends them. | The team chose public data instead of amateur acting. Indian-language same-sentence sets: MaSERC (Marathi, 134 speakers) and SUBESCO (Bengali). Indian English: synthetic or partly attempted; stated as a limitation. |
+| Why no self-recorded calls? The brief recommends them. | The team chose public data instead of amateur acting. Indian-language same-sentence sets: MaSERC (Marathi, 134 speakers) and SUBESCO (Bengali). Indian English: we tried AI voices (Indic Parler-TTS); we could not hear the emotions apart ourselves, so we did not use them. Stated as a limitation. |
 | Where do arousal/valence labels come from? | Auto-scores from the audEERING model (trained on MSP-Podcast). Agreement with them is agreement with that model, not with humans. OMG-Emotion gives a human-rated check. |
 | Does it work on languages it never heard? | Tamil is test-only, never used for training or tuning: Rasa Tamil (2 speakers) plus EmoTa (22 speakers, 11 men, 11 women), so 24 speakers. Limit: acted speech, EmoTa speakers are young (22–27) and Sri Lankan. |
 | Is your Hindi test speaker-independent? | BhavVani's own split reuses the same speakers, so we re-split by named speaker (see protocol.md). |
@@ -50,6 +55,12 @@ Decisions behind these answers live in [protocol.md](protocol.md) and [DATASETS.
 
 ## References to cite
 - Laukka, Neiberg, Forsell, Karlsson & Elenius (2011). Expression of affect in spontaneous speech: acoustic correlates and automatic detection of irritation and resignation. *Computer Speech & Language* 25, 84–104.
+- Stressed rule (7 Dec):
+  - Russell (1980). A circumplex model of affect. *Journal of Personality and Social Psychology* 39(6), 1161–1178.
+  - Measuring negative emotions and stress through acoustic correlates in speech: a systematic review (PLOS ONE, 2025). https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12289014/
+  - The fundamental frequency of voice as a potential stress biomarker: a systematic review and meta-analysis (Stress and Health, 2025; 10 studies). https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12531429/
+  - SIGDIAL 2010 stress-detection study on speaker normalisation (11–18% drop for stressed speech without it). https://cs.stanford.edu/~ssandeep/reports/SIGDIAL-10.pdf
+  - Scientific Reports (2022), heterogeneous stress effects across studies. https://www.nature.com/articles/s41598-022-26375-9.pdf
 - Roberts, Francis & Morgan (2006). *Speech Communication* 48(9), 1079–1093.
 - Kendrick & Torreira (2015). *Discourse Processes* 52(4), 255–289.
 - Zhang, McGettigan & Belyk (2022). Speech timing cues reveal deceptive speech in social deduction board games. *PLoS ONE* 17(2).

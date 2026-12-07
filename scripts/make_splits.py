@@ -142,6 +142,29 @@ def bhavvani():
     print(f"bhavvani: dropped {len(lab) - len(named)} clips with no named speaker")
 
 
+def basis_hindi():
+    """Basis Global Emotions, Hindi (added 7 Dec, after the 6 Dec lock; new people, so nothing else
+    moves). Each speaker reads one line neutral, then medium and/or full emotion. The neutral reading
+    is calm whatever the series' emotion; medium/full readings get the emotion's state.
+    Other emotions (frustrated, confused, ...) are left out, matching the main grouping.
+    All speakers go to TRAIN (decided 7 Dec): only ~70 usable angry/distressed clips, so a 7-person
+    val/test part would hold 2 distressed clips each, too few to measure. Hindi val/test stay
+    Kaggle + BhavVani."""
+    lab_path = DATA / "basis/hi-IN/labels.csv"
+    if not lab_path.exists():
+        return
+    emo = {"angry": "angry", "sad": "distressed", "afraid": "distressed", "crying": "distressed",
+           "calm": "calm", "happy": "calm"}
+    lab = list(csv.DictReader(open(lab_path, encoding="utf-8")))
+    spk = {r["speaker_id"]: r["gender"][0].upper() for r in lab}
+    sp = {s: "train" for s in spk}
+    for r in lab:
+        state = "calm" if r["intensity"] == "neutral" else emo.get(r["steer"], "")
+        if state:
+            add("basis_hindi", DATA / "basis/hi-IN" / r["path"], r["speaker_id"], spk[r["speaker_id"]],
+                sp[r["speaker_id"]], state, f"{r['steer']}/{r['intensity']}")
+
+
 def omg():
     for r in csv.DictReader(open(DATA / "omg_audio/labels_by_video.csv", encoding="utf-8")):
         add("omg", DATA / "omg_audio" / r["path"].replace("\\", "/"), r["link"][-11:], "",
@@ -222,7 +245,7 @@ def check():
 
 
 def main():
-    for fn in (crema, ravdess, subesco, maserc, hindi_kaggle, bhavvani, omg, test_only, nonspeech):
+    for fn in (crema, ravdess, subesco, maserc, hindi_kaggle, bhavvani, basis_hindi, omg, test_only, nonspeech):
         fn()
     out = DATA / "splits.csv"
     with open(out, "w", newline="", encoding="utf-8") as f:

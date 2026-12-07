@@ -35,7 +35,7 @@ UPDATE (6 Dec): **angry is its own state**, not part of distress.
 - DECIDED (6 Dec): also **train on OMG-Emotion's human arousal/valence**, re-split by YouTube video (its official splits share videos). Report CCC on the OMG test part as the human-rated result. Team rating of clips: not doing.
 
 ## Languages (from the brief)
-- Matched-text set: the brief asks for **Indian English and at least one Indian language** and recommends self-recording. The team chose not to record (6 Dec). Indian languages: **MaSERC (Marathi), SUBESCO (Bengali) and Hindi SER (Kaggle, 10 sentences × 8 emotions)**, real voices. Indian English: gap; synthetic or partly attempted. State this assumption in the report.
+- Matched-text set: the brief asks for **Indian English and at least one Indian language** and recommends self-recording. The team chose not to record (6 Dec). Indian languages: **MaSERC (Marathi), SUBESCO (Bengali) and Hindi SER (Kaggle, 10 sentences × 8 emotions)**, real voices. Indian English: gap; attempted 7 Dec with Indic Parler-TTS (18 clips: Hindi, English, Marathi; calm, sad, angry); a listener could not tell the emotions apart, so not used. State this in the report.
 - Evaluation: telephone-quality audio, on **at least one Indian language or Indian English** (Svarah, BhavVani, own recordings).
 - Report results by region or language.
 - Stretch goal: more than one Indian language.
@@ -89,6 +89,13 @@ Leakage checks: word probe and matched-text accuracy.
     - Resigned counts as **vulnerability** (option A, chosen 6 Dec). The brief says "a borrower in real hardship must be routed to a human immediately" and no input may produce an escalation action "once distress or vulnerability is detected". So resigned **latches like distress**: immediate human handoff, both escalation actions blocked for the rest of the call, covered by the fuzz tests.
     - Accepted cost: more false alarms (tired or naturally quiet people may be handed off). Using the borrower's own baseline keeps this down; report the false-alarm rate on Svarah.
     - A resigned "haan ji" is never logged as a firm promise to pay.
+  - DECIDED (7 Dec): **stressed** is a rule, not a trained class: no public training clip is labelled stressed (training has calm 5,823, distressed 4,316, angry 2,723, stressed 0).
+    - Stressed = all of: arousal (model output) clearly **above the borrower's own baseline** (first 15–20 s); valence neutral or below; the model does not say angry or distressed.
+    - Supporting check: pitch above the borrower's own baseline (pitch is the most consistent voice sign of stress). Whether it helps is decided on validation data, Day 6.
+    - Thresholds set on validation data only.
+    - Research basis: stress sits in the high-arousal, negative-valence area of the circumplex model (Russell 1980); stress raises pitch (F0) and loudness (systematic review, PLOS ONE 2025; F0 meta-analysis, Stress and Health 2025); comparing to each speaker's own normal matters, since without it stressed-speech accuracy drops 11–18% (SIGDIAL 2010). Speech rate findings are mixed, so it is not used.
+    - Low risk by design: stressed only triggers "slow down and empathise" and blocks escalation while it lasts; it never latches. A false "stressed" only makes the bot gentler.
+    - Report: say it is rule-derived with no human labels to score it against; no accuracy claim. Stress has no single agreed definition across studies (Sci. Reports 2022), so the definition used is stated.
   - DECIDED (6 Dec): **angry** is kept as its own state (see "Distress stand-in labels"). Final 5 states: calm, stressed, angry, distressed, resigned.
     - Report: say it is rule-derived, with no human labels to score it against; show it on the demo's "haan ji" moment only, with no accuracy claim.
 - DECIDED (5 Dec): escalation actions. The brief's four actions contain no escalation action, so the action set adds two: "push for payment today" and "warn about consequences". Once distress is latched, no input can produce either one; only human handoff is allowed. Fuzz tests prove this, and the demo shows both actions greyed out after the latch.

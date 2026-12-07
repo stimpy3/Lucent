@@ -18,3 +18,4 @@ __pycache__/
 .env
 .hypothesis/
 .pytest_cache/
+.venv-tts/
