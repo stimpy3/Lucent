@@ -247,13 +247,18 @@ The test set holds people the model never trained on, and we know their answers.
 | Indian-English same-sentence clips don't exist | Tried AI voices (Indic Parler-TTS): emotions not distinguishable, **dropped**. Stated as a gap; demo uses MaSERC, Basis, and Sohan's own recordings |
 | Studio-clean clips, but real calls are noisy phone audio | Phone simulator: noise + phone band + G.711/AMR-NB, noise from the clip's own split |
 | Mobile codec is slow (~150 ms per clip) | Phone copies made once (62,000 files, 46 min) |
-| Saving all WavLM layers would take ~50 GB | Keep 3 layers, one row per 0.1 s: 17 GB in the end || 19 OMG clips are empty (video shorter than its labels) | Skipped; split unchanged |
+| Saving all WavLM layers would take ~50 GB | Keep 3 layers, one row per 0.1 s: 17 GB in the end |
+| 19 OMG clips are empty (video shorter than its labels) | Skipped; split unchanged |
 | First fuzz test almost always latched, so escalation was barely tested | Added calm-heavy calls; then 144,582 escalations checked, 0 rule breaks |
 | Windows Smart App Control blocks some libraries (newest Hypothesis, soxr) | Never weaken security: pinned Hypothesis 6.130.0, swapped soxr for scipy |
 | Fewer angry clips than calm | Inverse-frequency class weights (section 10) |
 | OMG clips have energy/mood but no state label | They train only the energy/mood output |
 | Licences forbid uploading some data | Train locally on the laptop GPU, not Kaggle |
 | No training clip is labelled "stressed" | Made it a research-backed rule: energy above the person's own normal, mood neutral or negative, not angry or distressed; pitch as a supporting check (section 4) |
+| Acted clips hold one emotion for ~3 s, so memory can't be tested on them | Simulated calls: one person's clips stitched into 40–70 s calls (calm, then angry or distressed); 288 fixed validation calls |
+| Running all training jobs at once ran out of memory (Windows paging file, crashed runs) | One job at a time in a queue; call data loaded in the main process as float16 |
+| Was the call GRU better because of memory, or just because it trained on calls? | Trained the no-memory model on the same calls: it barely improved, so the gain is from memory (runs.md) |
+| Clip models hand off ~4 in 5 calm calls (flip-flopping readings trip the latch) | Call-trained GRU halves it (~2 in 5). Still too high: smoothing + latch settings tuned on validation (Day 4) |
 
 ## 11. What we report
 
@@ -270,7 +275,8 @@ Golden rule for judges: outputs are **estimates, not proof**.
 | Safety latch + fuzz tests: 0 rule breaks | Review "haan ji" and collector scripts |
 | AI voices tried and dropped (not distinguishable) | Decide who voices the demo call |
 | GPU PyTorch; step 3 features: 87,651 WavLM files (17 GB) + audEERING scores | |
-| First training runs: GRU, no-memory baseline, LSTM (`scripts/train_gru.py`) | |
+| Clip models, 3 seeds each: all ~0.776 on phone audio, stable | |
+| Simulated calls; call-trained GRU: memory halves flip-flops and false handoffs | Cut false handoffs (~2 in 5 calls) |
 
 ## 13. Where to find things
 
@@ -289,6 +295,8 @@ Golden rule for judges: outputs are **estimates, not proof**.
 | [runs.md](runs.md) | Every training run and its validation scores |
 | [RESEARCH.md](RESEARCH.md) | How others build emotion detection: 12 lessons and sources |
 | `scripts/train_gru.py` | Trains the model (`--cell gru`, `lstm` or `none`); results in `models/<name>/` (git-ignored) |
+| `lucent/simcalls.py` | Builds simulated calls from one person's clips |
+| `scripts/train_calls.py` | Trains/scores models on simulated calls through the real latch |
 | `scripts/extract_basis.py` | Unpacks Basis Global Emotions (Hindi) to WAVs + labels |
 | `lucent/latch.py` | Safety latch and action gate |
 | `tests/test_latch.py` | Latch tests (needs `pytest` and `hypothesis==6.130.0`; newer Hypothesis is blocked by Windows Application Control on this laptop) |
