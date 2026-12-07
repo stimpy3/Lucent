@@ -151,7 +151,7 @@ Files: `data/phone/<copy>/...flac`, list in `data/phone_copies.csv`. Result: 61,
 
 **PyTorch** is the library the model is written and trained in. It does the maths for neural networks (WavLM and our GRU), and can run it on the graphics card (GPU), which is about 10–50× faster than the CPU for this. Installed 7 Dec: `torch 2.14.1+cu130` in `.venv` (the CUDA 13 build for the RTX 3050). Training and feature extraction use the GPU; the speed claim (under 500 ms per update) is measured on the CPU, because that's what a normal laptop at the venue has.
 
-## 10. The model (planned)
+## 10. The model
 
 ### Step A: WavLM turns each clip into numbers
 Raw audio is just 16,000 numbers per second of air pressure. Our small model can't learn emotion from that. **WavLM** is a big ready-made model that already understands speech. We run every clip through it once and save its output: numbers that capture how the voice sounds (tense, shaky, slow, loud, breathy...). WavLM doesn't know our states; it only describes the voice.
@@ -233,6 +233,71 @@ The test set holds people the model never trained on, and we know their answers.
 ### Also
 - Crying and sigh detector tuned on Nonspeech7k and VocalSound.
 - Baselines to beat: simple eGeMAPS model (classic hand-made voice measurements), text-only model.
+
+### How the practice calls were made (simulated calls)
+We have no real collection calls, and the acted clips are only ~3 s long, each holding one emotion. A live call lasts minutes, and the voice changes. So we **build practice calls by joining one person's clips in a row**:
+
+1. Pick one person (same speaker for the whole call, so the voice stays the same).
+2. **Opening, 15–25 s of calm clips**: the person's "normal" voice (later used as the personal baseline).
+3. Then one of 4 storylines:
+
+| Storyline | What happens | Why |
+|---|---|---|
+| Calm | stays calm 30–50 s | Checks false alarms: nothing should fire |
+| Angry | angry 8–20 s → calm 10–20 s | Anger alone must **not** hand off |
+| Distress | distressed 10–25 s | Must hand off, quickly |
+| Angry → distress | angry 8–20 s → distressed 10–25 s | Must hand off when it turns to distress |
+
+4. Each call is ~40–70 s. We know the true state of every second, so we can score every second.
+5. **Phone line**: practice (validation) calls use the mobile codec with no noise, 20 dB or 10 dB noise, taking turns. Training calls pick a random phone copy per clip.
+6. **How many**: validation = 24 people × 12 calls = **288 fixed calls** (the same every time, for fair comparison). Training = 112 people, **2,000 fresh random calls every round**, so the model never sees the same call twice.
+
+They are **not recordings**: the calls are joined from the WavLM numbers already saved for each clip (`lucent/simcalls.py`), so making thousands costs nothing. Limits: the joins are sudden (no pause, the emotion switches instantly), and WavLM never heard the join itself. One real audio demo call checks the real thing.
+
+Every second, the model's reading goes into the real safety latch (`lucent/latch.py`), so we measure the whole system: readings, flip-flops, handoffs and delay (`scripts/train_calls.py`).
+
+### Results explained (7 Dec)
+All models identify the borrower's state (calm, angry, distressed) from voice.
+- **GRU**: remembers earlier audio, so it can follow how the voice changes over time.
+- **LSTM**: also remembers, with a different, more complex memory.
+- **No memory**: judges each 3 s piece on its own; it forgets what came before.
+
+**1. On single 3 s clips, all three tie** (average of 3 runs each, phone audio):
+
+| Model | Score |
+|---|---|
+| GRU | 0.776 |
+| LSTM | 0.773 |
+| No memory | 0.775 |
+
+Give them a 3 s clip and all three do about the same. That's not what Lucent does: Lucent listens to whole calls.
+
+**2. Memory helps on whole calls (the most important result)**, on the 288 practice calls:
+
+| | No memory (trained on clips) | No memory (trained on calls) | **GRU with memory (trained on calls)** |
+|---|---|---|---|
+| Score per second | 0.760 | 0.774 | **0.817** |
+| Flip-flops per minute | 8.5 | 7.7 | **3.9** |
+| False handoffs (of 288 calls) | 227 | 211 | **113** |
+| Distress caught | 97% | 97% | 95% |
+
+- **Flip-flops** = the model changing its mind for no reason: calm, angry, calm, distressed, calm… That's unstable. Memory cuts it from 8.5 to 3.9 per minute.
+- **False handoffs** = a borrower who is fine gets transferred to a human because the system wrongly thought they were distressed. Memory cuts them from 227 to 113, about **half**.
+- **Distress caught**: 97% vs 95%. GRU may miss slightly more, but the 2-point gap is within the round-to-round wobble (88–99%), so it's not a clear loss. Tuning the latch (Day 4) must keep it at 95% or above.
+- The middle column is the fairness check: the no-memory model trained on the same calls barely improved, so the gain comes from **memory**, not from extra training on calls.
+
+Conclusion: memory lets the system follow the conversation over time instead of reacting to every small change in the voice.
+
+**3. Softer class weights help calm a little.** Calm was the weakest state.
+
+| Weights | Average score | Calm recall |
+|---|---|---|
+| Normal (inverse) | 0.776 | 0.69 |
+| Softer (square root) | 0.778 | 0.73 |
+
+The model is now better at recognising a calm person as calm instead of upset, without losing overall score.
+
+**Still open:** ~2 in 5 practice calls are handed off before any distress. Next: smoothing, a confidence bar and latch settings, tuned on the practice calls (Day 4). Full numbers in [runs.md](runs.md).
 
 ## 10b. Challenges and how we solved them
 
