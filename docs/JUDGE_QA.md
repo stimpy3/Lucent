@@ -40,6 +40,8 @@ Decisions behind these answers live in [protocol.md](protocol.md) and [DATASETS.
 | Why no self-recorded calls? The brief recommends them. | The team chose public data instead of amateur acting. Indian-language same-sentence sets: MaSERC (Marathi, 134 speakers) and SUBESCO (Bengali). Indian English: we tried AI voices (Indic Parler-TTS); we could not hear the emotions apart ourselves, so we did not use them. Stated as a limitation. |
 | Where do arousal/valence labels come from? | Auto-scores from the audEERING model (trained on MSP-Podcast). Agreement with them is agreement with that model, not with humans. OMG-Emotion gives a human-rated check. |
 | Does it work on languages it never heard? | Tamil is test-only, never used for training or tuning: Rasa Tamil (2 speakers) plus EmoTa (22 speakers, 11 men, 11 women), so 24 speakers. Limit: acted speech, EmoTa speakers are young (22–27) and Sri Lankan. |
+| GitHub projects get 90%+ on RAVDESS. Why is yours only ~78%? | Most split clips randomly, so the same actor is in training and test and the model learns the voice, not the emotion. Done properly on new speakers, a RAVDESS model scores ~46% on 8 classes. Our split keeps every person in one set only (see [RESEARCH.md](RESEARCH.md), lesson 1). |
+| Won't it drop on real calls? | Yes, expected: one model fell from 63% (acted) to 45.6% (real emergency calls). We measure the drop on OMG-Emotion (natural speech) and report it. The handoff relies on "distressed or not", the most reliable kind of decision. |
 | Is your Hindi test speaker-independent? | BhavVani's own split reuses the same speakers, so we re-split by named speaker (see protocol.md). |
 
 ## Safety and the agent
@@ -51,6 +53,8 @@ Decisions behind these answers live in [protocol.md](protocol.md) and [DATASETS.
 | How do you know your tests aren't just weak? | We planted 5 bugs on purpose (reopen when calm, ignore crying, need 3 bad windows instead of 2, allow pressure after the latch, allow pressure after 1 calm window). The tests caught all 5. |
 | What if the model crashes or the audio breaks? | That window counts as "unsure". Two unsure windows out of three, or any error inside the gate, hands off to a human. Failing means handing off, never pushing. |
 | Why a 5% false-alarm rate? | A fixed, strict point for fair comparison. It can relax to 10–15%, since a false alarm only costs a human handoff. |
+| Isn't emotion AI on employees banned? (collector tone monitor) | In the EU, reading employees' emotions at work is banned; reading customers' is high-risk but allowed. India has no such ban, but our tone monitor is framed as an **RBI conduct check** (aggression, threats; RBI recovery-agent circular 2022), not as judging the collector's emotions, and it only advises. See [RESEARCH.md](RESEARCH.md), lesson 11. |
+| How did you set the handoff thresholds? | Like wake-word systems ("Hey Siri"): smooth the score over a few seconds, then pick the threshold on validation calls only. We report misses and false handoffs per hour of calm talk. |
 | Complaints per 1,000 calls? | A rate a lender measures in a pilot, not something we can measure. |
 
 ## References to cite

@@ -287,6 +287,7 @@ Golden rule for judges: outputs are **estimates, not proof**.
 | `scripts/make_phone_copies.py` | Makes the phone copies of every speech clip once |
 | `scripts/extract_features.py` | Step 3: WavLM numbers + audEERING energy/mood scores for every clip |
 | [runs.md](runs.md) | Every training run and its validation scores |
+| [RESEARCH.md](RESEARCH.md) | How others build emotion detection: 12 lessons and sources |
 | `scripts/train_gru.py` | Trains the model (`--cell gru`, `lstm` or `none`); results in `models/<name>/` (git-ignored) |
 | `scripts/extract_basis.py` | Unpacks Basis Global Emotions (Hindi) to WAVs + labels |
 | `lucent/latch.py` | Safety latch and action gate |

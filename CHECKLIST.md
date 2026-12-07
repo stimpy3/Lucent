@@ -27,7 +27,8 @@ Finals: 15–18 Dec at IIT Bombay. Tick a box by changing `[ ]` to `[x]`.
 - [ ] Check (running tonight): no-memory model trained on calls, to prove the gain comes from memory
 
 ## Day 4 · 8 Dec: make the detector usable
-- [ ] Core: cut false handoffs (still ~2 in 5 calls): smoothing + latch thresholds set on validation calls
+- [ ] **Core, first job:** cut false handoffs (116 of 288 calm-start calls with calls_gru_init_s42). On the 288 validation calls, try: (1) smoothing readings over 1–5 s, (2) a reading counts as "bad" only above a confidence bar (try 50–80%), (3) latch window ("2 of 3" and others). Pick: distress caught ≥ 95% first, then fewest false handoffs. Never tune on test calls.
+- [ ] First thing: read tonight's results in [docs/runs.md](docs/runs.md) (3-seed averages, sqrt weights, memory check `calls_nomem_init_s42`)
 - [ ] Core: personal baseline (first 15–20 s) + stressed and resigned rules
 - [ ] Core: simple baseline (eGeMAPS + logistic regression) to compare against
 - [ ] Core: first full run: audio in, action out

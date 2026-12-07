@@ -9,6 +9,7 @@ Read these first:
 - [docs/DATASETS.md](docs/DATASETS.md): every dataset, its role (train or test only) and licence. Wins over any other file.
 - [docs/protocol.md](docs/protocol.md): decided labels, splits, metrics and safety-latch rules.
 - [docs/JUDGE_QA.md](docs/JUDGE_QA.md): answers for judges' questions, with the papers behind them. Update it when a decision changes.
+- [docs/RESEARCH.md](docs/RESEARCH.md): how others build emotion detection; lessons and sources.
 - [docs/Perfios_Problem_Statement.pdf](docs/Perfios_Problem_Statement.pdf): the official brief.
 
 Datasets live in `data/` (git-ignored). Never commit data or model weights.
