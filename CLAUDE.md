@@ -8,6 +8,8 @@ Only 4 docs (merged 8 Dec to keep each topic in one place; don't add new doc fil
 - [docs/JUDGE_QA.md](docs/JUDGE_QA.md): answers for judges' questions, the research lessons and all sources. Update it when a decision changes.
 - [PLAN.md](PLAN.md): day plan and progress, demo rules (never play BhavVani, OMG-Emotion, Nonspeech7k or EmoTa clips), call scripts.
 
+[README.md](README.md) is only the team's setup page (clone, install, get the model from Hugging Face, who works where). Keep it short; decisions and results never go there.
+
 Also: [Lucent_Abstract.md](Lucent_Abstract.md) (Round 1 abstract, frozen) and [docs/Perfios_Problem_Statement.pdf](docs/Perfios_Problem_Statement.pdf) (the official brief).
 
 Datasets live in `data/` (git-ignored). Never commit data or model weights.
