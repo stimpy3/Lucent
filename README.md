@@ -62,6 +62,17 @@ What comes out:
 
 Run the latch tests with `pytest tests`.
 
+## 3b. Live dashboard (mic or file)
+
+```powershell
+python -I scripts/lucent_demo.py --mic --cpu --engine e2v-large --m 0.013
+```
+
+Open http://localhost:8765, press **Start**, talk, press **Stop** (the run is saved to `data/runs/`, never committed). `--file call.wav` plays a file instead of the mic.
+
+- `--engine e2v-large` = emotion2vec+ large (downloads itself from Hugging Face, ~1.2 GB). This is the engine that read live voices correctly (HOW_IT_WORKS.md section 14). `--engine v1` = our own WavLM + GRU model; it needs the model folder in `models/calls_gru_varied_s42` and reads live laptop-mic voices as distressed.
+- If `pip install -r requirements.txt` pulls in `librosa` and WavLM then fails with "An Application Control policy has blocked this file" (Windows Smart App Control blocks `soxr`), run `pip uninstall -y librosa soxr`. The demo works without them.
+
 ## 4. Who works where
 
 The pipeline is split so nobody edits the same files at the same time.
