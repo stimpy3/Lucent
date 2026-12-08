@@ -2,7 +2,7 @@
 
 OMG's official train/val/test share YouTube videos (same speaker in train and
 test), so they are not speaker-independent. This groups every clip by its
-YouTube link and splits links 70/15/15 with seed 42 (protocol.md).
+YouTube link and splits links 70/15/15 with seed 42 (docs/DATASETS.md).
 
 Writes data/omg_audio/labels_by_video.csv with columns:
 split, path, link, arousal (rescaled to -1..+1), valence (-1..+1), emotion_max_vote.

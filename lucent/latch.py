@@ -16,8 +16,8 @@ How it works, in plain words:
   allowed after 3 calm, confident windows in a row. Angry, stressed or unsure blocks it.
 - Any error inside the guard closes the latch (fail safe). `step` never raises.
 
-Thresholds are starting values; they are set on validation data on Day 6 (docs/protocol.md).
-Rules: docs/protocol.md "Safety latch rules"; plain English: docs/HOW_IT_WORKS.md sections 5-7.
+Thresholds are starting values; they are set on validation data (docs/HOW_IT_WORKS.md section 6).
+Rules in plain English: docs/HOW_IT_WORKS.md sections 5-7.
 """
 from __future__ import annotations
 

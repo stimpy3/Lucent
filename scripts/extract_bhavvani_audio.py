@@ -6,7 +6,7 @@ For each zip: unzip the videos to data/bhavvani/videos, pull the audio out with
 ffmpeg (16 kHz mono WAV, no video, so no faces are kept), delete each video
 once its WAV exists. Then rebuild data/bhavvani/labels.csv from the HF label
 files (ag2003/bhavvani: train/val/test.csv) for every WAV present.
-Safe to re-run: existing WAVs are skipped. Never play these clips (DEMO.md).
+Safe to re-run: existing WAVs are skipped. Never play these clips (PLAN.md, part 2).
 """
 import csv
 import subprocess

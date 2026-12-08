@@ -2,7 +2,7 @@
 
 Model: learned mix of WavLM layers 4/8/12 -> small projection -> GRU (or LSTM, or no memory)
 -> two outputs: state (calm / angry / distressed) and energy+mood (arousal, valence, 0..1).
-Stressed and resigned are rules on top (docs/protocol.md), not trained here.
+Stressed and resigned are rules on top (docs/HOW_IT_WORKS.md section 4), not trained here.
 
 Decisions (docs/HOW_IT_WORKS.md section 10):
 - 3 s windows (30 steps of 0.1 s); each window takes its clip's label.

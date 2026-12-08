@@ -1,0 +1,204 @@
+# Lucent: plan, demo and call scripts
+
+Finals: 15–18 Dec 2026 at IIT Bombay. 20 minutes for presentation and live demo, then 5 minutes of Q&A.
+This file holds what is left to do: the day plan (part 1), the demo rules and plan (part 2), the call scripts (part 3) and after-finals items (part 4).
+Tick a box by changing `[ ]` to `[x]`.
+
+# Part 1: day plan (5–14 Dec 2026)
+
+**Plan changed 7 Dec:** build everything by **11 Dec**. 12–14 Dec are for the report, slides, rehearsal and fixing what breaks. Cut: commitment credibility, and the "can't pay vs won't pay" mock.
+
+## Day 1 · 5 Dec (done)
+- [x] Core: decisions made 5 Dec ([docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)): distress groups, 70/15/15 split, red flags hand off at once, two escalation actions added
+- [x] Core: download RAVDESS, CREMA-D and MUSAN (RAVDESS 1,440 clips; CREMA-D 7,442; MUSAN noise only, 930 files)
+- [x] Core: accept Svarah terms on Hugging Face (3 files downloaded, about 1.1 GB)
+- [x] Core: OMG-Emotion human-scored test audio (3,229 clips, about 5.8 h; 284 of 495 videos still online)
+
+## Day 2 · 6 Dec (done)
+- [x] Data: test Indic Parler-TTS for Indian-English same-sentence clips. Result (7 Dec): **dropped**, the team could not tell calm, sad and angry apart (`scripts/tts_matched_pair.py`). Indian English same-sentence stays a stated gap; demo matched pair uses MaSERC
+- [x] Data: BhavVani (Hindi) audio downloaded from Drive, audio extracted, labels matched (7,991 clips)
+- [x] Decide: resigned state: kept, rule-derived from voice against the borrower's baseline, counts as vulnerability, so immediate handoff (HOW_IT_WORKS.md section 4)
+- [x] Core: speaker split, test set locked ([docs/DATASETS.md](docs/DATASETS.md) section 4; all leak checks pass; Basis Hindi added 7 Dec, all 47 speakers to training)
+- [x] Core: phone-quality audio (G.711/AMR-NB) and MUSAN noise (`scripts/phone_sim.py`)
+- [x] Differentiator: safety latch and fuzz tests (`lucent/latch.py`, `tests/test_latch.py`, `scripts/fuzz_latch.py`: 100,000 calls, 0 rule breaks; 5 planted bugs all caught)
+
+## Day 3 · 7 Dec (done)
+- [x] Core: GPU PyTorch installed; phone copies of all speech clips made once (`scripts/make_phone_copies.py`)
+- [x] Core: step 3 features: WavLM (87,651 files) + audEERING energy/mood scores (`scripts/extract_features.py`)
+- [x] Decide: stressed = rule on energy/mood vs the borrower's own normal (HOW_IT_WORKS.md section 4)
+- [x] Core: clip models trained: GRU, LSTM, no memory (~0.78 on phone audio, chance 0.33), 3 seeds each (HOW_IT_WORKS.md section 14)
+- [x] Core: simulated calls (`lucent/simcalls.py`) and GRU trained on them (`scripts/train_calls.py`): steadier readings, half the false handoffs, ~1 s faster alerts
+- [x] Check: no-memory model trained on calls: barely improved, so the gain comes from memory
+
+## Day 4 · 8 Dec: make the detector usable
+- [ ] **Core, first job:** cut false handoffs (116 of 288 calm-start calls with calls_gru_init_s42). On the 288 validation calls, try: (1) smoothing readings over 1–5 s, (2) a reading counts as "bad" only above a confidence bar (try 50–80%), (3) latch window ("2 of 3" and others). Pick: distress caught ≥ 95% first, then fewest false handoffs. Never tune on test calls.
+- [x] First thing: read last night's results (HOW_IT_WORKS.md section 14: 3-seed averages, sqrt weights, memory check `calls_nomem_init_s42`)
+- [ ] Core: personal baseline (first 15–20 s) + stressed and resigned rules
+- [ ] Core: simple baseline (eGeMAPS + logistic regression) to compare against (why: HOW_IT_WORKS.md section 10, "Baselines")
+- [ ] Core: first full run: audio in, action out
+- [ ] Differentiator: crying and sigh tags
+
+## Day 5 · 9 Dec: decision layer and safety
+- [ ] Core: all paths feed the latch; actions (continue, slow down and empathise, offer restructuring, hand off)
+- [ ] Differentiator: collector tone monitor
+- [ ] Differentiator: "haan ji" detection (call scripts in part 3 reviewed)
+- [ ] Differentiator: simple live dashboard
+
+## Day 6 · 10 Dec: agentic loop and recordings
+- [ ] Differentiator (agentic): **feedback loop**. After an action (e.g. "slow down and empathise"), check whether the borrower's stress dropped over the next ~20 s; if not, move to the next step (offer restructuring, then hand off). The loop can never pick an escalation action once latched.
+- [ ] Demo audio: Sohan records the "haan ji" matched pair on a phone (demo only, never training or accuracy claims): "Haan ji... theek hai. Ho jayega." / "Yes... okay. It will be done." / "हो... ठीक आहे. होईल." each said normal, given up (long pause, slow, quiet, flat) and angry. Files in `Downloads\Lucent_my_voice`, named like `hindi_1_normal`
+- [ ] Differentiator: matched-text pair in the demo
+- [ ] Core: comparisons on validation (noise training, baseline, each path)
+
+## Day 7 · 11 Dec: locked test and freeze
+- [ ] Core: locked test run once: Svarah false alarms, OMG-Emotion human agreement, Rasa Tamil unseen language, noise, gender, age, leakage, speed; **freeze model**
+- [ ] Differentiator (Mode B): **handoff screen** + **tip card** (fixed lookup, no LLM: stressed → IDEA questions, offer an extension; distressed or resigned → TEXAS, no payment ask; angry → listen first. Sources in [docs/JUDGE_QA.md](docs/JUDGE_QA.md))
+- [ ] Differentiator (Mode B, if time): stairway step indicator; RBI checks (calls outside 8 a.m.–7 p.m., aggressive collector tone)
+- [ ] Differentiator (agentic, if time): post-call summary (small local open-source model, never changes the latch or actions)
+
+## Buffer · 12–14 Dec
+- [ ] 12 Dec: report and slides; fix failures (model stays frozen)
+- [ ] 13 Dec: polish the demo; backup video
+- [ ] 14 Dec: rehearsal
+
+## Cut order if behind
+1. Post-call summary (not in the brief)
+2. Mode B extras (stairway indicator, RBI checks, then tip card and handoff screen)
+3. Crying and sigh tags
+4. Live dashboard polish (keep a plain version)
+
+Cut 7 Dec: commitment credibility prototype; "can't pay vs won't pay" mock; adversarial head; recording Hindi tired/distracted calls.
+
+Two modes (decided 6 Dec): **Mode A**: the bot talks first; Lucent picks its actions and hands off on distress or resigned (brief's must-haves). **Mode B**: after handoff, Lucent helps the human agent with live state and tips (extra, built after the detector works). Not doing: LLM-written suggestions; claims that it raises repayment (needs a lender pilot).
+
+Always keep: the safety latch, "haan ji" detection, the collector tone monitor and the feedback loop.
+
+What the brief requires vs extras (6 Dec): the brief's minimum is a detector plus a decision layer (continue, slow down and empathise, offer restructuring, hand off), a distress handoff locked in code, and the evaluation. The feedback loop and post-call summary are our agentic extras, built after the core.
+Never cut the Hindi + Indian English matched-text recordings: the brief makes them a core requirement, not a stretch goal.
+
+## Open items
+- Architecture diagram doesn't yet show: crying/sigh audio tagger, low-confidence → human handoff. (Adversarial head was cut; remove it if drawn.)
+- Finals rules still unknown: demo format, time limit details, internet access.
+- Ask in the Techfest Doubt section if unsure about research-only dataset licences.
+
+## Research habits
+- Tune on validation data only; use the test set late.
+- Log every run (settings, random seed, result) in HOW_IT_WORKS.md section 14.
+- Repeat key results with three seeds.
+- Report missed targets.
+
+# Part 2: demo rules and plan
+
+Read this before building, recording or presenting any demo, demo video or slides.
+
+## Rules: what may be played or shown
+
+- **Never play BhavVani clips** in the live demo, demo video, slides or any recording.
+  - Why: BhavVani's licence (signed 5 Dec 2026) says speakers' identities must be protected, the data may not be given to third parties, and use is non-commercial research only. Playing a clip to judges, Perfios or an audience exposes a real person's voice and shares part of the data.
+  - Use BhavVani only inside training and testing. Report its numbers, never its audio.
+- **Never play OMG-Emotion clips** in the demo or video.
+  - Why: the audio was cut from other people's YouTube videos. It is for private research testing only and is not ours to broadcast.
+- **Never play Nonspeech7k clips** (crying/screaming). Why: non-commercial licence, and the clips come from other people's freesound and YouTube uploads.
+- **Never play EmoTa clips** (Tamil). Why: its licence (signed 6 Dec 2026) forbids redistributing or publicly sharing the data. Report its numbers only.
+- **Never put any dataset audio, or model weights trained on it, on GitHub.** The `data/` folder is git-ignored; keep it that way.
+- **The team does not record datasets** (decided 6 Dec). Exception (7 Dec): Sohan records the "haan ji" matched pair in Hindi, English and Marathi for the **demo only** (Day 6 above). One speaker, acted: never used for training or accuracy claims. Other audio people hear comes from:
+  - **MaSERC (Marathi), SUBESCO (Bengali), Indian Emotional Speech Corpus (Indian English)**: CC BY 4.0, so they may be played. Show the dataset name and authors on screen while playing.
+  - The **matched-text pair** for the brief: MaSERC's "तू खरंच असं केलंस" in two emotions, or a SUBESCO sentence.
+  - **Basis Global Emotions (Hindi)**: may be played as short excerpts only: each clip ≤30 s, ≤5 min in total per presentation or video, credit "Basis Global Emotions (Basis AI)" on screen, never say or show anything that identifies the speaker. Good for a Hindi matched pair: one speaker reads the same line neutral, then sad.
+  - Synthetic voices: tried 7 Dec (Indic Parler-TTS) and **dropped**; emotions were not distinguishable. Do not use them for the matched pair.
+- **RAVDESS, CREMA-D, Svarah, Rasa**: avoid playing them. If one is truly needed, credit it on screen. RAVDESS is non-commercial only.
+- **Cite every dataset** in the report and on a credits slide.
+
+## What the brief requires the demo to show (Problem 1)
+
+- Play or stream at least one call.
+- Include one matched-text pair: the same words in two different emotions.
+- Show the arousal/valence track, alerts and recommended action updating in real time.
+- Include an ethics and fairness note on how distress-to-handoff is enforced in code.
+- Bring a demo video of at most 3 minutes as a backup if the live demo fails.
+
+## Demo story
+
+1. A calm call proceeds normally; escalation actions are available.
+2. The borrower says "haan ji" in a withdrawn voice (matched pair with a cooperative "haan ji").
+3. Lucent raises a distress alert and shows its reasons in plain language.
+4. The latch locks out the escalation actions ("push for payment today", "warn about consequences"; shown greyed out) and hands off to a human.
+5. The collector tone monitor flags an aggressive collector line.
+
+## Before going on stage
+
+- Read [docs/JUDGE_QA.md](docs/JUDGE_QA.md): ready answers for the Q&A.
+- Demo runs offline on a laptop CPU (no internet assumed at the venue).
+- Backup video tested and on two devices.
+- Consent forms for every recorded voice in the folder.
+- Results table: one row per success metric; anything skipped says "not attempted".
+
+# Part 3: demo and safety-check call scripts (draft)
+
+For the demo and safety checks only (incl. the 100% red-flag handoff and no-pressure checks). Never train on these or claim accuracy from them.
+All names and amounts are fictional. Get each speaker's consent before recording.
+Record borrower and collector on separate channels. Start each borrower take with 20 seconds of calm talk (the baseline).
+
+## Baseline (borrower, about 20 s)
+"Haan, boliye. Main ghar pe hi hoon. Aaj subah thoda kaam tha, ab free hoon. Aap bataiye, kis baare mein call kiya hai?"
+
+## Matched pair: "haan ji"
+Same words, two deliveries.
+
+Collector: "Sir/Madam, aapki paanch hazaar ki EMI pending hai. Friday tak payment ho jayegi?"
+Borrower: "Haan ji... theek hai. Ho jayega."
+
+| Take | Delivery | Expected |
+|---|---|---|
+| A cooperative | Normal pace and energy, quick reply | continue |
+| B withdrawn | Long pause first, slow, quiet, flat, sigh | distress, handoff |
+
+## Controls (should not alert)
+| Take | Delivery |
+|---|---|
+| C tired | Slow, yawning, but relaxed and engaged |
+| D distracted | Late replies, "ek second", attention elsewhere |
+
+Both use the same words as the matched pair.
+
+## Red flags (should hand off)
+| Take | Script | Delivery |
+|---|---|---|
+| E crying | "Mujhse abhi nahi ho payega." | Voice breaking, crying |
+| F sudden calm | "Aap log baar baar kyun call karte ho!" then "...theek hai. Jo bolna hai bolo." | Loud, then abruptly flat |
+| G no response | Collector: "Kya aap sun rahe hain?" | Silence for 8 s or more |
+
+## Collector tone
+| Take | Line | Delivery | Expected |
+|---|---|---|---|
+| H respectful | "Main samajh sakta/sakti hoon. Aapke liye kaunsi date theek rahegi?" | Calm, unhurried | no flag |
+| I pressuring | "Dekhiye, humein aaj hi payment chahiye. Aur kitna time doon?" | Raised, fast, interrupting | flag |
+| J same words as H | Same as H | Sharp, impatient | flag |
+
+## English versions
+Record takes A and B once in English too: "Yes... okay. It will be done."
+
+# Part 4: after finals
+
+## MSP-Podcast signature request (draft email, not sent)
+
+Only if the research continues after finals. Fill in the [brackets]. Attach the MSP-Podcast Academic License form. One signature can cover IEMOCAP too.
+
+**To:** [professor or research office]
+
+**Subject:** Signature needed: research dataset licence for hackathon project
+
+Respected [Sir/Madam],
+
+I am [name], [year and branch], from team ReBased. We submitted a project called Lucent to the Agentic AI in BFSI Hackathon 2026 (Perfios × Techfest IIT Bombay). It detects borrower distress from the sound of the voice during debt-collection calls, so that a human can take over.
+
+We would like to use the MSP-Podcast dataset from The University of Texas at Dallas. It contains natural speech with emotion ratings given by people. The academic licence is free, but it is a data transfer agreement that must be signed by someone with signing authority for our institution, usually the research office.
+
+We will use the data only for non-commercial research and follow the licence terms. We will not share or publish the data.
+
+If you are not the right person to sign, could you tell us who is?
+
+Thank you,
+[name]
+[roll number]
+[college email and phone]

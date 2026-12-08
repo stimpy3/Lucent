@@ -8,7 +8,7 @@ state is one of calm / angry / distressed, or blank (no state label, e.g. OMG, n
 Also runs leak checks: speaker overlap, and identical audio files in two parts.
 
 Usage: python -I scripts/make_splits.py            (from the project folder)
-Rules and reasons: docs/protocol.md, docs/splits.md.
+Rules and reasons: docs/DATASETS.md sections 3-4.
 """
 import csv
 import hashlib

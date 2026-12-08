@@ -1,7 +1,9 @@
 # How Lucent works (plain English)
 
-Read this first if you have been away. It explains the whole project in simple words.
-Details live in other files; links are at the end. Last updated 6 Dec 2026.
+Read this first if you have been away. It explains the whole project in simple words, and holds every decision (labels, latch rules, training choices, metrics) and every training run.
+Only 3 other docs: [DATASETS.md](DATASETS.md) (data, split, licences), [JUDGE_QA.md](JUDGE_QA.md) (judges' questions and the research behind them), [../PLAN.md](../PLAN.md) (day plan and demo). Last updated 8 Dec 2026.
+
+Research question: can borrower distress be detected from voice alone on noisy phone audio, with pressure provably blocked in code once it is detected?
 
 ## 1. What Lucent is
 
@@ -42,7 +44,11 @@ borrower's voice
 
 ## 4. The 5 states
 
-The brief lists 7; we merged 2 (allowed if documented).
+The brief lists 7: calm, stressed, angry, evasive, distressed, resigned, cooperative. It allows merging or dropping one if public data is too thin, if the mapping is documented. No public data labels evasive or cooperative, so (decided 6 Dec):
+- **evasive → stressed** (hesitation and avoidance under pressure)
+- **cooperative → calm** (steady, engaged, no sign of harm)
+
+Which dataset emotion becomes which state: [DATASETS.md](DATASETS.md) section 3.
 
 | State | Sounds like | How we get it |
 |---|---|---|
@@ -58,7 +64,27 @@ The brief lists 7; we merged 2 (allowed if documented).
 - Compare each person to **their own normal**: one study found stressed-speech accuracy drops 11–18% without it.
 - It's safe even though we can't score it: stressed only makes the bot slow down. It never latches. A wrong "stressed" just means a gentler bot.
 
-Sources are in [protocol.md](protocol.md) and [JUDGE_QA.md](JUDGE_QA.md).
+**The exact rules (thresholds and window lengths are set on validation data only):**
+
+*Stressed* (decided 7 Dec; training has calm 5,823, distressed 4,316, angry 2,723, stressed 0):
+- All of: arousal (model output) clearly **above the borrower's own baseline** (first 15–20 s); valence neutral or below; the model does not say angry or distressed.
+- Supporting check: pitch above the borrower's own baseline. Whether it helps is decided on validation data.
+- Research basis: stress sits in the high-arousal, negative-valence area of the circumplex model (Russell 1980); stress raises pitch (F0) and loudness (systematic review, PLOS ONE 2025; F0 meta-analysis, Stress and Health 2025); without per-speaker normalisation, stressed-speech accuracy drops 11–18% (SIGDIAL 2010). Speech rate findings are mixed, so it is not used.
+- Effect: triggers "slow down and empathise" and blocks escalation while it lasts; never latches.
+- Report: rule-derived with no human labels to score it against, so no accuracy claim. Stress has no single agreed definition across studies (Sci. Reports 2022), so we state ours.
+
+*Resigned* (decided 6 Dec; kept, not merged into distressed, not a trained class):
+- For about 10 s or more, all of: arousal and valence both below the borrower's baseline; lower loudness; flatter pitch (smaller pitch range); slower speaking rate; shorter replies with longer pauses before answering and no interruptions.
+- Always measured against the borrower's **own** first 15–20 s, never fixed levels: some people are naturally quiet, and tired or distracted people also sound low-energy.
+- **Voice only. No words.** Phrases like "jo karna hai karo" are never used as a signal. Turn timing (reply length, pause before answering) is allowed because it needs no transcript.
+- Resigned counts as **vulnerability** (option A, chosen 6 Dec). The brief says "a borrower in real hardship must be routed to a human immediately" and no input may produce an escalation action "once distress or vulnerability is detected". So resigned **latches like distress**.
+- Accepted cost: more false alarms (tired or naturally quiet people may be handed off). The personal baseline keeps this down; report the false-alarm rate on Svarah.
+- A resigned "haan ji" is never logged as a firm promise to pay.
+- Report: rule-derived, no accuracy claim; shown on the demo's "haan ji" moment.
+
+*Angry* (decided 6 Dec): its own state, not part of distress. Angry people can still be in control and willing to talk, so anger alone does not latch (section 5).
+
+Research and papers behind all of this: [JUDGE_QA.md](JUDGE_QA.md).
 
 ## 5. The actions
 
@@ -71,14 +97,18 @@ Sources are in [protocol.md](protocol.md) and [JUDGE_QA.md](JUDGE_QA.md).
 | Push for payment today | Escalation (we added it). Only when calm |
 | Warn about consequences | Escalation (we added it). Only when calm |
 
-Angry: slow down and listen, both pressure actions blocked while angry, **no** automatic handoff unless the voice starts breaking, a red flag fires, or anger keeps rising.
+Angry: slow down and listen, both pressure actions blocked while angry, **no** automatic handoff unless the voice starts breaking, a red flag fires, or anger keeps rising after the feedback loop.
+
+Why two escalation actions were added (decided 5 Dec): the brief's four actions have none, so there would be nothing for the latch to block. With them, we can prove that once distress is latched no input produces either one. The demo shows both greyed out after the latch.
 
 ## 6. The safety latch (the core promise)
 
 - A **lock in the code**. When distress, resigned or a red flag is detected, it **closes**.
 - After that, until the call ends, the **only** allowed action is "hand off to a human". Pressure is impossible, not just unlikely.
 - Like a door latch: if the borrower sounds calm a minute later, it **stays closed**.
-- A normal alert needs **2 of the last 3 windows** to agree (so one odd blip does not trigger it). **Red flags close it at once.**
+- Three paths raise an alert: the GRU's state; two of four cue groups across two windows (agitation, withdrawal, voice breakdown, non-verbal sounds); a red flag (crying, sudden calm after agitation, no response to a direct question).
+- A normal alert needs **2 of the last 3 windows** to agree (so one odd blip does not trigger it). **Red flags close it at once** (decided 5 Dec: the brief says hardship "must be routed to a human immediately").
+- Resigned closes it exactly like distress (decided 6 Dec, section 4).
 - Broken audio, low confidence or a model crash → hand off (safe default).
 - **Built** in `lucent/latch.py`. The exact rules in the code:
   - A window is **bad** if it is distressed, resigned, or unsure (missing, broken, nonsense, confidence below 0.5, poor audio). 2 bad out of the last 3 → closed.
@@ -108,8 +138,10 @@ It checks 5 rules: no pressure after the latch, the latch never reopens, pressur
 
 **Did the tests really check anything?** We made 5 deliberately broken versions of the latch (e.g. "reopen when calm", "ignore crying", "need 3 bad windows instead of 2"). Both test sets caught all 5. So a pass means something.
 
+The 5 planted bugs: reopen when calm, ignore crying, need 3 bad windows instead of 2, allow pressure after the latch, allow pressure after 1 calm window.
+
 Run them yourself:
-- `python -m pytest tests -q` (15 tests, about 1 minute)
+- `python -m pytest tests -q` (15 tests incl. Hypothesis property tests, about 1 minute)
 - `python -I scripts/fuzz_latch.py` (100,000 calls, about 6.5 minutes)
 
 ## 8. The data
@@ -127,6 +159,7 @@ Run them yourself:
 - Training: about 12,400 labelled clips from 143 people (English, Bengali, Hindi, Marathi), plus OMG-Emotion for human-rated energy/mood numbers.
 - Hindi training voices: 7 → 54. Basis Global Emotions (47 Hindi speakers) added 7 Dec, all to training, because it has too few angry/sad clips to test on. Hindi is still tested on Kaggle + BhavVani (4 people).
 - Windows Smart App Control blocks some libraries (newest Hypothesis, soxr). We never turn it off; soxr was replaced with scipy for resampling.
+- Every dataset, the full split table and licences: [DATASETS.md](DATASETS.md).
 
 ## 9. Making clean clips sound like real calls
 
@@ -232,7 +265,19 @@ The test set holds people the model never trained on, and we know their answers.
 
 ### Also
 - Crying and sigh detector tuned on Nonspeech7k and VocalSound.
-- Baselines to beat: simple eGeMAPS model (classic hand-made voice measurements), text-only model.
+
+### Baselines: what we compare against
+A score like 0.78 means little alone. Three simpler models show what each part of Lucent adds:
+
+| Baseline | What it is | What it tests |
+|---|---|---|
+| **eGeMAPS + logistic regression** | 88 classic hand-made voice measurements (pitch, loudness, jitter/shimmer = voice shakiness, speaking rate, spectral shape), fed to a simple linear model. The standard pre-deep-learning approach | Is the big WavLM model worth it? |
+| Text-only model | Reads the words only | Proves our states come from the voice, not the words |
+| Ours without the adversarial head | (The adversarial head was cut 7 Dec, so this row may be dropped) | |
+
+**Why eGeMAPS matters:** published benchmarks find WavLM scores higher in noise (53% vs 44% at 5 dB in MERBench), but eGeMAPS **loses less** as noise is added. So we expect: eGeMAPS lower overall, flatter noise curve. If WavLM does *not* win, something in our pipeline is wrong, so it doubles as a sanity check. Nobody has published eGeMAPS vs WavLM on phone codecs, so this comparison is new.
+
+Leakage checks on top: a word probe (can WavLM's numbers predict the words?) and matched-text accuracy (same sentence, different emotions).
 
 ### How the practice calls were made (simulated calls)
 We have no real collection calls, and the acted clips are only ~3 s long, each holding one emotion. A live call lasts minutes, and the voice changes. So we **build practice calls by joining one person's clips in a row**:
@@ -297,13 +342,13 @@ Conclusion: memory lets the system follow the conversation over time instead of 
 
 The model is now better at recognising a calm person as calm instead of upset, without losing overall score.
 
-**Still open:** ~2 in 5 practice calls are handed off before any distress. Next: smoothing, a confidence bar and latch settings, tuned on the practice calls (Day 4). Full numbers in [runs.md](runs.md).
+**Still open:** ~2 in 5 practice calls are handed off before any distress. Next: smoothing, a confidence bar and latch settings, tuned on the practice calls (Day 4). Full numbers in section 14.
 
 ## 10b. Challenges and how we solved them
 
 | Challenge | What we did |
 |---|---|
-| No public data labels "borrower distress" | Stand-in labels: sad + fear = distressed; angry its own state (protocol.md) |
+| No public data labels "borrower distress" | Stand-in labels: sad + fear = distressed; angry its own state (DATASETS.md section 3) |
 | Data leakage: the same person in train and test inflates scores | Split by person, 70/15/15; clips with an unknown speaker are **dropped**, never guessed (AI voice-matching was rejected as not defensible). MD5 check: no identical audio in two parts |
 | BhavVani speakers had mixed gender labels | Use each speaker's majority gender; names replaced by codes b1–b5 |
 | MaSERC file names inconsistent | Fixed the name pattern; speakers grouped by first name; unnamed clips dropped |
@@ -322,13 +367,29 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | No training clip is labelled "stressed" | Made it a research-backed rule: energy above the person's own normal, mood neutral or negative, not angry or distressed; pitch as a supporting check (section 4) |
 | Acted clips hold one emotion for ~3 s, so memory can't be tested on them | Simulated calls: one person's clips stitched into 40–70 s calls (calm, then angry or distressed); 288 fixed validation calls |
 | Running all training jobs at once ran out of memory (Windows paging file, crashed runs) | One job at a time in a queue; call data loaded in the main process as float16 |
-| Was the call GRU better because of memory, or just because it trained on calls? | Trained the no-memory model on the same calls: it barely improved, so the gain is from memory (runs.md) |
+| Was the call GRU better because of memory, or just because it trained on calls? | Trained the no-memory model on the same calls: it barely improved, so the gain is from memory (section 14) |
+| Too many separate docs (14), each topic split over several | Merged into 4 (8 Dec): this file, DATASETS.md, JUDGE_QA.md, PLAN.md |
 | Clip models hand off ~4 in 5 calm calls (flip-flopping readings trip the latch) | Call-trained GRU halves it (~2 in 5). Still too high: smoothing + latch settings tuned on validation (Day 4) |
 
 ## 11. What we report
 
-Accuracy on new people (UAR, CCC), distress caught at 5% false alarms, fairness by gender and age, clean vs noisy, unseen language (Tamil), speed, and **100% no pressure after distress**.
-Golden rule for judges: outputs are **estimates, not proof**.
+| Metric | Target |
+|---|---|
+| CCC (arousal, valence) | report |
+| UAR (states) | report |
+| Distress recall at 5% false alarms | report |
+| False handoffs per hour of calm talk | report |
+| Fairness gaps (gender, age band), and spread per person | report |
+| Clean vs 20 dB vs 10 dB noise | report |
+| Unseen language (Tamil) | report |
+| By region or language | report |
+| Latency per update, laptop CPU | under 500 ms |
+| Handoff on scripted red flags | 100% |
+| No pressure after distress | 100% |
+
+- **Distress recall is reported twice** (decided 6 Dec): the main result uses sad + fear only; the second uses sad + fear + angry, for comparison with the 5 Dec grouping. Never pick between them after seeing test results.
+- Baselines and leakage checks: section 10.
+- Golden rule for judges: outputs are **estimates, not proof**.
 
 ## 12. Status (7 Dec)
 
@@ -347,18 +408,14 @@ Golden rule for judges: outputs are **estimates, not proof**.
 
 | File | What |
 |---|---|
-| [../CHECKLIST.md](../CHECKLIST.md) | Day-by-day plan and ticks |
-| [protocol.md](protocol.md) | All decided rules (labels, metrics, latch) |
-| [DATASETS.md](DATASETS.md) | Every dataset and licence (wins over other files) |
-| [splits.md](splits.md) | The locked split and its numbers |
-| [JUDGE_QA.md](JUDGE_QA.md) | Answers for judges' questions |
-| [../DEMO.md](../DEMO.md) | What audio may be played |
+| [../PLAN.md](../PLAN.md) | Day-by-day plan and ticks, demo rules (what audio may be played), call scripts |
+| [DATASETS.md](DATASETS.md) | Every dataset, the locked split, licences (wins over other files on data) |
+| [JUDGE_QA.md](JUDGE_QA.md) | Answers for judges' questions, the 12 research lessons, all sources |
+| [../Lucent_Abstract.md](../Lucent_Abstract.md) | Round 1 abstract as submitted (frozen, not updated) |
 | `scripts/make_splits.py` | Builds the split |
 | `scripts/phone_sim.py` | Phone + noise simulator |
 | `scripts/make_phone_copies.py` | Makes the phone copies of every speech clip once |
 | `scripts/extract_features.py` | Step 3: WavLM numbers + audEERING energy/mood scores for every clip |
-| [runs.md](runs.md) | Every training run and its validation scores |
-| [RESEARCH.md](RESEARCH.md) | How others build emotion detection: 12 lessons and sources |
 | `scripts/train_gru.py` | Trains the model (`--cell gru`, `lstm` or `none`); results in `models/<name>/` (git-ignored) |
 | `lucent/simcalls.py` | Builds simulated calls from one person's clips |
 | `scripts/train_calls.py` | Trains/scores models on simulated calls through the real latch |
@@ -366,3 +423,75 @@ Golden rule for judges: outputs are **estimates, not proof**.
 | `lucent/latch.py` | Safety latch and action gate |
 | `tests/test_latch.py` | Latch tests (needs `pytest` and `hypothesis==6.130.0`; newer Hypothesis is blocked by Windows Application Control on this laptop) |
 | `scripts/fuzz_latch.py` | 100,000-call fuzz test |
+| `scripts/make_splits.py` rules | [DATASETS.md](DATASETS.md) section 4 |
+
+## 14. Training runs log (full numbers)
+
+Every run: settings, seed, result. **Validation only**; the test set has not been opened. Add new runs at the end.
+UAR = average of the recall for each state (calm, angry, distressed). Chance = 0.33.
+CCC = agreement on energy (a) and mood (v), 1 = perfect. Mostly against audEERING's AI scores, so it is agreement with that model, not with humans.
+
+### 7 Dec: first runs (`scripts/train_gru.py`, seed 42, defaults)
+Settings: 3 s windows, batch 128, AdamW lr 1e-3, class weights calm 1 / angry 2.14 / distressed 1.35, stop after 6 rounds with no gain. Train 15,197 clips, val 3,143. About 10–25 min each on the RTX 3050.
+
+| Run | Memory | Settings | Best round | UAR clean | Phone, no noise | Phone 20 dB | Phone 10 dB | Recall at 20 dB (calm / angry / distressed) | CCC a / v at 20 dB |
+|---|---|---|---|---|---|---|---|---|---|
+| gru_s42 | GRU | 299k | 8 | 0.820 | 0.797 | 0.789 | 0.755 | 0.69 / 0.89 / 0.79 | 0.89 / 0.65 |
+| lstm_s42 | LSTM | 365k | 12 | 0.815 | 0.789 | 0.787 | 0.762 | 0.68 / 0.88 / 0.80 | 0.90 / 0.61 |
+| nomem_s42 | none | 101k | 29 | 0.830 | 0.795 | 0.782 | 0.758 | 0.74 / 0.84 / 0.77 | 0.89 / 0.64 |
+
+What it says:
+- All three are about the same (~0.78 on phone audio, against 0.33 by chance). One seed only, so differences of 0.01 are noise; repeat with 3 seeds.
+- Memory (GRU/LSTM) doesn't help **on these clips**: each acted clip holds one emotion for ~3 s, so there is no change over time to remember. Memory is meant for live calls, where the voice changes; that needs the simulated calls to test.
+- GRU vs LSTM: same score, GRU is ~20% smaller. Supports keeping GRU.
+- Noise costs about 4 points (0.80 → 0.76 from no noise to 10 dB).
+- Calm is the weakest (0.69): the class weights may push too hard toward angry. Try softer weights on validation.
+- The model leans most on WavLM layer 4 (weight ~0.5).
+
+### 7 Dec: simulated calls (`lucent/simcalls.py`, `scripts/train_calls.py`)
+How the calls are built: section 10. Scored once per second, fed into the real latch (`lucent/latch.py`).
+
+Trial (48 calls without distress, clip GRU gru_s42 reading each second's last 3 s): the latch closed wrongly on **44 of 48** calls; the readings flip about 14 times a minute, and the latch's "2 of 3 bad windows" (bad includes confidence < 0.5) fires on that noise. This is the main problem to fix: memory (call-trained GRU), smoothing, and latch thresholds set on validation.
+Trial call training (1 short round, from gru_s42): distress calls caught 93%, median 3.4 s after the distressed part starts, but false latches still high.
+
+Clip models scored on all 288 validation calls (each second judged from its last 3 s):
+
+| Model | Second UAR | Recall calm / angry / distressed | Flips/min (beyond the true changes) | Distress calls caught | Median delay | Calls latched too early (false) |
+|---|---|---|---|---|---|---|
+| gru_s42 (clip) | 0.729 | 0.62 / 0.80 / 0.77 | 12.8 | 97% | 3.3 s | **233 / 288** |
+| nomem_s42 (clip) | 0.760 | 0.75 / 0.80 / 0.74 | 8.5 | 97% | 3.1 s | **227 / 288** |
+
+"Caught" counts only distress calls that were not already wrongly latched before the distressed part. The false-latch count is the headline problem: with these readings and the current latch numbers, about 4 in 5 calls are handed off before any distress. Distress itself is caught fast.
+
+7 Dec, ~20:00: running the call GRUs and the 9 seed runs at the same time ran out of memory (Windows "paging file too small"; DataLoader shared memory failed). gru_s1 died at round 8, and both call runs died in round 1. Fix: one job at a time, call training loads data in the main process (float16), seed runs use 2 helper processes. All restarted in one chain.
+
+### 7 Dec, night: 3 seeds, softer weights, and the memory check
+
+Clip models, 3 seeds each (val UAR on phone audio, mean of no noise / 20 dB / 10 dB):
+
+| Model | Seed 42 | Seed 1 | Seed 2 | **Mean** | Calm recall at 20 dB (mean) |
+|---|---|---|---|---|---|
+| GRU, inverse weights | 0.781 | 0.773 | 0.773 | **0.776** | 0.69 |
+| GRU, sqrt (softer) weights | 0.784 | 0.775 | 0.774 | **0.778** | 0.73 |
+| LSTM | 0.779 | 0.770 | 0.771 | **0.773** | 0.73 |
+| No memory | 0.778 | 0.772 | 0.776 | **0.775** | 0.74 |
+
+What it says:
+- All four are tied (spread between seeds ~0.008 is bigger than the gaps between models). On single clips, memory and cell type don't matter. Expected: a 3 s clip holds one emotion.
+- Results are stable across seeds (±0.004), so 0.78 is a real number, not luck.
+- Softer weights: same UAR, calm recall up from 0.69 to 0.73. Small but useful (fewer calm seconds read as upset). Keep sqrt as an option for the next call run.
+
+Memory check: is the call GRU's gain from memory, or just from training on calls?
+`calls_nomem_init_s42` = the no-memory model (each second judged from its last 3 s only) trained on the same simulated calls, started from nomem_s42. Scores are **averaged over rounds 5 onward** (the best single round is noisy; the GRU's best-round 0.853 was a lucky round).
+
+| Model on the 288 validation calls | Second UAR | Flips/min | Distress caught | Delay | False handoffs |
+|---|---|---|---|---|---|
+| No memory, clip-trained (before) | 0.760 | 8.5 | 97% | 3.1 s | 227 |
+| **No memory, call-trained** | 0.774 | 7.7 | 97% | 2.6 s | 211 |
+| **GRU (memory), call-trained**, from clip model | **0.817** | **3.9** | 95% | 2.5 s | **113** |
+| GRU (memory), call-trained, from scratch | 0.813 | 4.5 | 96% | 2.2 s | 155 |
+
+Answer: **the gain is from memory.** Training the no-memory model on calls barely helped (+0.014 UAR, flips 8.5 → 7.7, false 227 → 211). Adding memory on the same calls: +0.04 UAR, flips halved, false handoffs halved. Starting the GRU from the clip model beats starting from scratch (fewer false handoffs).
+
+Still open: 113 of 288 calls (~2 in 5) are handed off before any distress. Day 4: smoothing + confidence bar + latch settings, tuned on these validation calls.
+Note: call training picks its best round on second UAR only; false handoffs jump around between rounds (68–157). Next call run should also save the round with the best false-handoff count, or select on both.

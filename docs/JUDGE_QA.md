@@ -1,9 +1,12 @@
-# Lucent: answers for judges (Q&A defences)
+# Lucent: answers for judges, and the research behind them
 
 Read this before the presentation, the demo and the 5-minute Q&A. Keep answers short and honest.
-Decisions behind these answers live in [protocol.md](protocol.md) and [DATASETS.md](DATASETS.md); if they change, update this file.
+Part 1 is the answers. Part 2 is what others found when building emotion detection, and what Lucent takes from it. Part 3 is every source.
+Decisions behind these answers live in [HOW_IT_WORKS.md](HOW_IT_WORKS.md) and [DATASETS.md](DATASETS.md); if they change, update this file.
 
 **Golden rule:** Lucent's outputs are **estimates from the voice, not proof** of anyone's feelings or intentions. That is why the safe action (human handoff) wins whenever we are unsure.
+
+# Part 1: answers
 
 ## The 7 states
 
@@ -40,9 +43,10 @@ Decisions behind these answers live in [protocol.md](protocol.md) and [DATASETS.
 | Why no self-recorded calls? The brief recommends them. | The team chose public data instead of amateur acting. Indian-language same-sentence sets: MaSERC (Marathi, 134 speakers) and SUBESCO (Bengali). Indian English: we tried AI voices (Indic Parler-TTS); we could not hear the emotions apart ourselves, so we did not use them. Stated as a limitation. |
 | Where do arousal/valence labels come from? | Auto-scores from the audEERING model (trained on MSP-Podcast). Agreement with them is agreement with that model, not with humans. OMG-Emotion gives a human-rated check. |
 | Does it work on languages it never heard? | Tamil is test-only, never used for training or tuning: Rasa Tamil (2 speakers) plus EmoTa (22 speakers, 11 men, 11 women), so 24 speakers. Limit: acted speech, EmoTa speakers are young (22–27) and Sri Lankan. |
-| GitHub projects get 90%+ on RAVDESS. Why is yours only ~78%? | Most split clips randomly, so the same actor is in training and test and the model learns the voice, not the emotion. Done properly on new speakers, a RAVDESS model scores ~46% on 8 classes. Our split keeps every person in one set only (see [RESEARCH.md](RESEARCH.md), lesson 1). |
+| GitHub projects get 90%+ on RAVDESS. Why is yours only ~78%? | Most split clips randomly, so the same actor is in training and test and the model learns the voice, not the emotion. Done properly on new speakers, a RAVDESS model scores ~46% on 8 classes. Our split keeps every person in one set only (lesson 1 below). |
 | Won't it drop on real calls? | Yes, expected: one model fell from 63% (acted) to 45.6% (real emergency calls). We measure the drop on OMG-Emotion (natural speech) and report it. The handoff relies on "distressed or not", the most reliable kind of decision. |
-| Is your Hindi test speaker-independent? | BhavVani's own split reuses the same speakers, so we re-split by named speaker (see protocol.md). |
+| Is your Hindi test speaker-independent? | BhavVani's own split reuses the same speakers, so we re-split by named speaker (DATASETS.md section 4). |
+| Why not just use eGeMAPS, the classic features? | It's our baseline. WavLM should beat it, especially in noise; eGeMAPS loses less as noise rises (lesson 7). Nobody has published the comparison on phone codecs, so ours is new. |
 
 ## Safety and the agent
 
@@ -53,11 +57,52 @@ Decisions behind these answers live in [protocol.md](protocol.md) and [DATASETS.
 | How do you know your tests aren't just weak? | We planted 5 bugs on purpose (reopen when calm, ignore crying, need 3 bad windows instead of 2, allow pressure after the latch, allow pressure after 1 calm window). The tests caught all 5. |
 | What if the model crashes or the audio breaks? | That window counts as "unsure". Two unsure windows out of three, or any error inside the gate, hands off to a human. Failing means handing off, never pushing. |
 | Why a 5% false-alarm rate? | A fixed, strict point for fair comparison. It can relax to 10–15%, since a false alarm only costs a human handoff. |
-| Isn't emotion AI on employees banned? (collector tone monitor) | In the EU, reading employees' emotions at work is banned; reading customers' is high-risk but allowed. India has no such ban, but our tone monitor is framed as an **RBI conduct check** (aggression, threats; RBI recovery-agent circular 2022), not as judging the collector's emotions, and it only advises. See [RESEARCH.md](RESEARCH.md), lesson 11. |
+| Isn't emotion AI on employees banned? (collector tone monitor) | In the EU, reading employees' emotions at work is banned; reading customers' is high-risk but allowed. India has no such ban, but our tone monitor is framed as an **RBI conduct check** (aggression, threats; RBI recovery-agent circular 2022), not as judging the collector's emotions, and it only advises. See lesson 11 below. |
 | How did you set the handoff thresholds? | Like wake-word systems ("Hey Siri"): smooth the score over a few seconds, then pick the threshold on validation calls only. We report misses and false handoffs per hour of calm talk. |
 | Complaints per 1,000 calls? | A rate a lender measures in a pilot, not something we can measure. |
 
-## References to cite
+# Part 2: what others found, and what Lucent takes from it
+
+Research done 7 Dec 2026 (web search of papers, benchmarks, GitHub, vendors, law). Numbers are as the sources report them; check the paper before quoting one on a slide.
+
+## The 12 lessons, short
+
+| # | What others found | What it means for Lucent | Status |
+|---|---|---|---|
+| 1 | Many GitHub/student projects report 90%+ on RAVDESS because they **split randomly**, so the same actor is in train and test and the model learns the voice, not the emotion. Done properly (new speakers), a RAVDESS model scored 46% on 8 classes. | Our split keeps every person in one set only, so 0.78 is the honest kind of number. Say this to judges: "our number is lower than GitHub projects because we don't cheat." | ✅ done |
+| 2 | Models trained on **acted** speech drop a lot on **real** speech. Same model: 63% on acted (IEMOCAP) vs 45.6% on real emergency calls (4 classes). | Expect a drop on OMG-Emotion (real speech) on 11 Dec. Present it as a known gap, not a surprise. | plan |
+| 3 | On real, natural speech the best 2024 challenge system scored only ~36% (8 classes, MSP-Podcast). **Coarse tasks** (upset vs not) work much better than fine labels. | Our choice of 3 trained states + rules is right. The handoff depends on "distressed or not", the most reliable kind of decision. | ✅ fits |
+| 4 | Wake-word systems ("Hey Siri") face our exact problem: a jumpy score that must fire rarely and correctly. They **smooth scores over a window, then threshold**, and tune to a **fixed false-alarm rate** (e.g. 1 per hour), then report misses at that rate. | Use the same recipe. Also report **false handoffs per hour of calm talk**, a number a lender understands. | Day 4 |
+| 5 | **Personal baseline** helps: normalising by each speaker's own neutral speech raised accuracy 69.8% → 72.8% (Rahman & Busso 2012); per-speaker adaptation gave up to 13.5% relative gain on mood (Sridhar & Busso). | Supports the first 15–20 s baseline and the stressed rule. | Day 4 |
+| 6 | Transformer models (like WavLM) are **fair across men vs women but not across individual speakers**: some people are always read wrong (Wagner et al. 2023). | In the locked test, report the spread per person, not only the average. The personal baseline is our answer. | Day 7 |
+| 7 | WavLM beats hand-made features (eGeMAPS) in noise (53% vs 44% at 5 dB in one benchmark), but eGeMAPS **drops less** when noise is added. | Our eGeMAPS baseline should show the same: lower score, flatter noise curve. If WavLM doesn't win, something is wrong. | Day 4 |
+| 8 | Models secretly use **the words**: part of their mood (valence) accuracy comes from what is said, not how (Wagner 2023; Derington et al.). | Our matched-text pair (same sentence, different voice) is exactly the test for this shortcut. A strong demo point. | Day 6 |
+| 9 | **Humans disagree** on emotion: one 2025 benchmark found very low agreement between raters (Cronbach's α 0.14) on fine-grained labels. | Never claim "detects emotion like a human"; claim "flags likely distress, a human decides". The handoff design already does this. | ✅ fits |
+| 10 | Real deployments exist but evidence is thin: a crisis-hotline study (164 real calls, 8 kHz phone audio) reached 75% accuracy on high vs low risk; an addiction-helpline prototype; Cogito (call centres) publishes only company-reported results. Vendors selling "vulnerability detection" for debt collection show no independent accuracy. | Our honest evaluation (locked test, false alarms, missed targets) is itself a differentiator vs vendors. | ✅ fits |
+| 11 | **Law (EU AI Act):** reading **customers'** emotions in a call centre is "high-risk" (allowed, heavily regulated). Reading **employees'** emotions at work is **banned** in the EU (except medical/safety). | Our **collector tone monitor** reads the employee's voice. In India there's no such ban (check the DPDP Act 2023), but frame it as checking **RBI conduct rules** (no aggression, no threats), not the collector's emotions, and keep it advisory. | ✅ in Part 1 |
+| 12 | Strong ready-made alternatives exist: **emotion2vec** (emotion-specific pretraining, beats general models with just a linear layer), the audEERING model we already use, SpeechBrain recipes. | No time to switch now. Mention it as future work: "swap WavLM for emotion2vec". | note only |
+
+## What other projects usually get wrong (and we avoid)
+
+| Common mistake | Ours |
+|---|---|
+| Random split (speaker leakage) | Speaker split, test set locked (DATASETS.md section 4) |
+| Only clean studio audio | Phone codecs + noise copies (`scripts/phone_sim.py`) |
+| Report accuracy only | UAR, per-class recall, flips/min, false handoffs, delay |
+| Tune on the test set | Validation only; test opened once on 11 Dec |
+| One clip = one answer | Live, second-by-second over a whole call, with a latch |
+| One run, best seed | 3 seeds per setting (HOW_IT_WORKS.md section 14) |
+| No safety story | Latch in code, fuzz-tested (100,000 calls, 0 rule breaks) |
+
+## What we could not find
+
+- **Forum discussions** (Reddit etc.): the searches returned no useful threads, only papers and vendor blogs. Practitioner view in the papers: the hard part is real, noisy audio, not the model.
+- **A study of emotion detection on Indian debt-collection calls**: none found. Closest: Hindi SER (BhavVani paper, ~8% gain on unseen speakers with their model), cross-corpus Indian languages (Hindi 58.8%, Telugu 69.8%, Kannada 45.5%).
+- **eGeMAPS vs WavLM on phone codecs specifically**: none found; our own comparison will be new.
+
+# Part 3: sources
+
+## Papers to cite for our decisions
 - Laukka, Neiberg, Forsell, Karlsson & Elenius (2011). Expression of affect in spontaneous speech: acoustic correlates and automatic detection of irritation and resignation. *Computer Speech & Language* 25, 84–104.
 - Stressed rule (7 Dec):
   - Russell (1980). A circumplex model of affect. *Journal of Personality and Social Psychology* 39(6), 1161–1178.
@@ -75,3 +120,46 @@ Decisions behind these answers live in [protocol.md](protocol.md) and [DATASETS.
 - Mode B helper: Money Advice Trust TEXAS and IDEA protocols (UK govt Debt Management Vulnerability Toolkit V2); Bristol PFRC and Money Advice Trust, "21 steps: vulnerability and debt collection"; FBI Behavioral Change Stairway Model; FCA FG21/1 (2021); RBI circular RBI/2022-23/108 on recovery agents (12 Aug 2022: no calls before 8 a.m. or after 7 p.m., no intimidation).
 - Empathy evidence is indirect: Choi et al. 2024 (AI callers less effective than humans, rated less empathetic); Zhou 2024 (algorithmic call decisions, higher repayment). No published proof yet that empathy alone raises repayment.
 - Cummins et al. (2015). A review of depression and suicide risk assessment using speech analysis. *Speech Communication* 71, 10–49.
+
+## Research links (Part 2)
+
+Real-world / calls
+- Deschamps-Berger et al. 2021, real emergency calls (CEMO): https://arxiv.org/abs/2110.14957
+- Addiction helpline real-time SER (ACM): https://dl.acm.org/doi/full/10.1145/3777490.3777495
+- Negative emotion in customer support (WASSA 2026): https://aclanthology.org/2026.wassa-1.19.pdf
+- Crisis hotline suicide risk from voice (JMIR 2025): https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12038290/
+- Acted vs natural, anger in customer calls (RANLP 2025): https://aclanthology.org/2025.ranlp-1.61
+- Cross-corpus study (Milner et al. 2022): https://arxiv.org/abs/2207.02104
+- Cogito (company-reported): https://news.mit.edu/2016/startup-cogito-voice-analytics-call-centers-ptsd-0120 , https://www.technologyreview.com/2017/01/31/154294/socially-sensitive-ai-software-coaches-call-center-workers/
+
+Benchmarks and models
+- EmoBox (32 datasets, 14 languages): https://arxiv.org/abs/2406.07162 , https://github.com/emo-box/EmoBox
+- EMO-SUPERB: https://arxiv.org/abs/2402.13018
+- Odyssey 2024 challenge (natural speech): https://www.isca-archive.org/odyssey_2024/goncalves24_odyssey.html , 1st place: https://arxiv.org/html/2405.20064v1
+- Wagner et al. 2023, transformers, valence, fairness (audEERING model): https://arxiv.org/abs/2203.07378
+- emotion2vec: https://arxiv.org/abs/2312.15185 (code: github.com/ddlBoJack/emotion2vec)
+- MERBench (noise, eGeMAPS vs WavLM): https://arxiv.org/pdf/2401.03429
+- SpeechBrain IEMOCAP model: https://huggingface.co/speechbrain/emotion-recognition-wav2vec2-IEMOCAP
+- EmoNet-Voice (rater agreement): https://arxiv.org/pdf/2506.09827
+
+Pitfalls and testing
+- Speaker leakage / what models learn: https://arxiv.org/pdf/2610.33952 , https://neurips.cc/virtual/2026/180626
+- Honest RAVDESS model (46%, unseen speakers): https://huggingface.co/srinathlaka/speech-emotion-recognition
+- Testing correctness, fairness, robustness (Derington et al.): https://arxiv.org/abs/2312.06270
+
+Personal baseline
+- Speaker normalisation for SSL SER: https://arxiv.org/abs/2202.01252
+- Rahman & Busso 2012: https://msp.utdallas.edu/publications/Rahman_2012.pdf
+
+Smoothing and false alarms
+- Keyword spotting overview: https://arxiv.org/pdf/2111.10592
+- Max-pooling LSTM KWS (smoothing window, lockout): https://arxiv.org/pdf/1705.02411
+- Kalman smoothing for SER (2026): https://arxiv.org/abs/2601.18908
+
+Hindi / Indian
+- BhavVani / CAMuLeNet: https://arxiv.org/abs/2406.08931
+- Cross-corpus Indian SER (IIETA 2024): https://iieta.org/journals/ria/paper/10.18280/ria.380318
+
+Law
+- EU AI Act, workplace emotion recognition ban: https://fpf.org/blog/red-lines-under-eu- , https://cms.law/en/gbr/legal-updates/eu-commission-issues-guidelines-on-prohibited-ai-practices-part-ii
+- Customer emotion AI is high-risk (dates disputed between sources; check the official text): https://www.cxtoday.com/contact-center/contact-center-emotion-ai-eu-rules/
