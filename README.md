@@ -27,9 +27,8 @@ Python 3.11. CPU is enough for running the model and the demo. For training on a
 
 The trained model is **not in git**. It is a private repo on Hugging Face: [`lucent-rebased/calls_gru_varied_s42`](https://huggingface.co/lucent-rebased/calls_gru_varied_s42) (v1, current). Its model card has the results and known limits.
 
-1. Make a Hugging Face account and ask Sohan to add you to the `lucent-rebased` organisation.
-2. Log in once on your laptop: `hf auth login` (paste a read token from huggingface.co/settings/tokens).
-3. The code downloads it by itself on first use (the model is about 1.2 MB; WavLM, which it listens through, is a few hundred MB from Microsoft).
+1. Log in once on your laptop: `hf auth login` (paste a read token from huggingface.co/settings/tokens).
+2. The code downloads it by itself on first use (the model is about 1.2 MB; WavLM, which it listens through, is a few hundred MB from Microsoft).
 
 ## 3. Run the model on a recording
 
