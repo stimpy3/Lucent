@@ -11,3 +11,14 @@ Only 4 docs (merged 8 Dec to keep each topic in one place; don't add new doc fil
 Also: [Lucent_Abstract.md](Lucent_Abstract.md) (Round 1 abstract, frozen) and [docs/Perfios_Problem_Statement.pdf](docs/Perfios_Problem_Statement.pdf) (the official brief).
 
 Datasets live in `data/` (git-ignored). Never commit data or model weights.
+
+## What goes where (one question decides it)
+| If it is about… | Put it in |
+|---|---|
+| **Data**: a dataset, who's in it, the split, licences, data bias/balance problems | DATASETS.md (section 9 = data challenges) |
+| **Model, training, testing**: a run, a result, a test of a cause, a training/test challenge | HOW_IT_WORKS.md (section 14 = runs and tests; "Challenges" table = one row per problem and fix) |
+| **A source or a judge's likely question** | JUDGE_QA.md |
+| **What to do and when, and the demo** | PLAN.md |
+| **Graphs** | Never written by hand: `scripts/make_report.py` rebuilds `docs/report/Lucent_training_report.pdf` from saved results |
+
+A challenge that is both (e.g. Hindi calm misread): full detail where its fix lives, one line pointing there in the other doc.

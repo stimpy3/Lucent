@@ -172,3 +172,38 @@ Rules for every licensed dataset: never put data or weights trained on licensed 
 
 ## 8. Citations
 Cite every dataset above that is used, in the report and on a credits slide.
+
+## 9. Data challenges: bias and balance (8 Dec 2026)
+Every data problem we hit, what we did, and whether it is fixed. Numbers are measured from `data/splits.csv` and validation results (test set not opened). Fixed = solved and checked; Partly = reduced or only checked later; Open = not solved yet.
+
+### Who is in the data
+| Challenge | Numbers | What we did | Status |
+|---|---|---|---|
+| Same person in training and test makes scores look too good | | Split by person (70/15/15); clips with unknown speaker dropped, never guessed; MD5 check: no identical audio in two parts | Fixed |
+| **Few speakers for some languages** | Training people: English 79, Hindi 54, Marathi 45, Bengali 12. Validation Hindi: only **2 people**; test Hindi: 4; Marathi test: 9 people, 55 clips | Added Basis (+47 Hindi voices, all to training). Small-sample results are reported with that warning | Partly: Hindi results rest on very few people |
+| **A few people make most of the clips** | Top 3 people (all BhavVani) = 3,098 of 12,862 training clips (24%); top 10 = 38%. About 2,100 of 2,548 Hindi calm clips come from 7 actors | Nothing yet: training balances emotions, not people | **Open.** Candidate fixes: weight each person equally in training; speaker normalisation |
+| **Speaker-specific voice**: some people's normal voice sounds "distressed" | 3 of 24 validation people: calm read as distressed 37% of the time (others 4%) | Speaker normalisation (PLAN.md, today's step 1) | **Open, being tested** |
+| **Language-specific error** | Calm seconds read as distressed: Bengali 2%, English 7–17%, Hindi 27–29% (only 2 people) | Same fix as above; more Hindi speakers if possible | **Open** |
+| Gender balance | Training people: 74 M, 71 F, 45 unknown (MaSERC gives no gender). Validation 12/12, test 25/25 | Kept balanced where known; results reported by gender | Partly: 45 people have no gender |
+| Age | Actors are mostly young (Kaggle 22–24, EmoTa 22–27); most sets give no age | Stated as a limit; the brief asks for age bands | Open (data doesn't exist) |
+| Unseen language | | Tamil (24 people) is test-only, never trained or tuned on | Fixed by design |
+
+### What the clips say and how they sound
+| Challenge | Numbers | What we did | Status |
+|---|---|---|---|
+| **Emotion imbalance** | Training clips: calm 5,823, distressed 4,316, angry 2,723 | Class weights (rare emotions count more). Full weights pushed calm people to "upset"; softer (square-root) weights lifted calm recall 0.69 → 0.73 with the same overall score | Fixed |
+| Basis has very few angry/sad clips | ~70 angry/distressed clips in total | All 47 Basis people go to training, so val/test aren't left with 2 clips each | Fixed |
+| No data is labelled "borrower distress" | | Stand-in: acted sad + fear = distressed (section 3) | Partly: acted ≠ real; checked on natural speech (OMG-Emotion) at the locked test |
+| No clips labelled "stressed" | | Rule instead: energy above the person's own normal, not angry or distressed | Fixed by design |
+| Same sentences spoken many times: the model could learn words instead of voice | CREMA-D 12 sentences, Kaggle 10, SUBESCO 10, MaSERC 1 | Matched-text test (same words, different emotions) is planned; split by person | Partly: test not run yet |
+| Acted emotion is stronger than real emotion | | Test on natural speech at the locked test (OMG-Emotion, Svarah for false alarms) | Partly |
+| Studio audio, but real calls are phone audio | | Phone simulation (8 kHz, phone band, G.711/AMR-NB codec, noise from the clip's own split) | Fixed (simulated, not real phone lines) |
+| Each recording set sounds different (studio, microphone) | | Not measured on its own. Possible that some of the language gap is a studio gap | Open, hypothesis |
+
+### Practice calls (made from clips)
+| Challenge | What we did | Status |
+|---|---|---|
+| Clips are 3 s with one emotion; calls change mood | Practice calls: one person's clips joined into a call with a storyline | Fixed |
+| **Timing shortcut**: every call's calm start lasted 15–25 s, so the model learned "distress comes at ~20 s" | Random 5–60 s start, distressed-then-calm storyline, retrained; the pattern is gone | Fixed |
+| Could the joins between clips cause wrong readings? | Checked: wrong readings are spread evenly, not at joins | Checked: not a cause |
+| Practice calls always open calm, which flatters any "compare with the first seconds" idea | "Starts distressed" test calls (distress from the first second) | Fixed for testing |

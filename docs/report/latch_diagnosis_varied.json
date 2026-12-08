@@ -1,0 +1,23 @@
+{
+  "false_handoffs": 127,
+  "cause": {
+    "only distressed readings": 83,
+    "both": 24,
+    "only unsure readings": 20
+  },
+  "during": {
+    "opening calm": 109,
+    "angry part": 8,
+    "calm part": 10
+  },
+  "readings": {
+    "readings": 22501,
+    "unsure (<50%)": 402,
+    "unsure but top = calm": 209
+  },
+  "states": [
+    "calm",
+    "angry",
+    "distressed"
+  ]
+}

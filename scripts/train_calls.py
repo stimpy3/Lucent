@@ -40,8 +40,50 @@ def av_lookup():
             for r in csv.DictReader(open(DATA / "feats" / "audeering.csv", encoding="utf-8"))}
 
 
+def global_mean(n_clips=3000, seed=0):
+    """Average WavLM features (3, 768) over a sample of TRAINING clips and copies: 'people in general'."""
+    from lucent.simcalls import TRAIN_VERSIONS, feat_path
+    rng = random.Random(f"gmean-{seed}")
+    paths = sorted({p for pool in build_pools("train").values() for ps in pool.values() for p in ps})
+    tot, n = np.zeros((3, 768)), 0
+    for p in rng.sample(paths, min(n_clips, len(paths))):
+        f = feat_path(rng.choice(TRAIN_VERSIONS), p)
+        if not f.exists():
+            f = feat_path("clean", p)
+        x = np.load(f).astype(np.float64)
+        tot += x.sum(0)
+        n += len(x)
+    return (tot / n).astype(np.float32)
+
+
+def speaker_normalise(x, gmean, k):
+    """Speaker normalisation, causal (8 Dec). Each step's features minus the caller's 'normal' plus the
+    global mean, where normal = running average of the call so far, pulled towards the global mean:
+        normal_t = (sum of x up to t + k * gmean) / (t + k)
+    Early in a call normal ~ gmean, so a borrower distressed from the first word is compared with
+    people in general, not with their own distressed voice. k (steps of 0.1 s) = how many steps of
+    the caller's own voice count as much as the prior. x: (B, T, 3, 768)."""
+    n = torch.arange(1, x.shape[1] + 1, device=x.device, dtype=x.dtype)[None, :, None, None]
+    normal = (x.cumsum(1) + k * gmean) / (n + k)
+    return x - normal + gmean
+
+
+def load_call_model(model_dir, dev):
+    """Load a call-trained model with its config (incl. speaker normalisation if it was trained with it)."""
+    model_dir = Path(model_dir)
+    cfg = json.load(open(model_dir / "config.json"))
+    model = Net(cfg.get("cell", "gru"), 128).to(dev)
+    model.load_state_dict(torch.load(model_dir / "best.pt", map_location=dev))
+    if cfg.get("norm_k"):
+        model.norm_k = cfg["norm_k"]
+        model.gmean = torch.from_numpy(np.load(model_dir / "gmean.npy")).to(dev)
+    return model
+
+
 def stream_forward(model, x, mask):
     """Per-step outputs from a GRU/LSTM reading the whole call in order (causal)."""
+    if getattr(model, "norm_k", 0):
+        x = speaker_normalise(x, model.gmean, model.norm_k)
     x = (x * torch.softmax(model.lw, 0)[None, None, :, None]).sum(2)
     if model.cell == "none":
         # No memory: each step sees only the average of its last 3 s (WIN steps), like the clip model,
@@ -150,7 +192,10 @@ def main():
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--lr", type=float, default=5e-4)
     ap.add_argument("--val_per_speaker", type=int, default=12)
+    ap.add_argument("--timing", default="fixed", choices=["fixed", "varied"], help="varied = random opening 5-60 s (8 Dec)")
     ap.add_argument("--workers", type=int, default=0, help="0 = load in the main process (Windows shared memory failed with workers, 7 Dec)")
+    ap.add_argument("--norm_k", type=int, default=0,
+                    help="speaker normalisation strength in 0.1 s steps (0 = off; 200 = caller's own 20 s weigh as much as the prior)")
     a = ap.parse_args()
     random.seed(a.seed)
     np.random.seed(a.seed)
@@ -158,7 +203,7 @@ def main():
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     out = ROOT / "models" / a.name
     out.mkdir(parents=True, exist_ok=True)
-    val = fixed_calls("val", a.val_per_speaker)
+    val = fixed_calls("val", a.val_per_speaker, timing=a.timing)
     print(f"{len(val)} validation calls, {sum(len(c['clips']) for c in val)} clips", flush=True)
 
     if a.eval_only:
@@ -173,6 +218,11 @@ def main():
     model = Net(a.cell, 128).to(dev)
     if a.init:
         model.load_state_dict(torch.load(a.init, map_location=dev))
+    if a.norm_k:
+        g = global_mean()
+        np.save(out / "gmean.npy", g)
+        model.norm_k, model.gmean = a.norm_k, torch.from_numpy(g).to(dev)
+        print(f"speaker normalisation on: k = {a.norm_k} steps", flush=True)
     train_pools = build_pools("train")
     av = av_lookup()
     counts = np.zeros(len(STATES))
@@ -185,7 +235,7 @@ def main():
     lw.writerow(["epoch", "loss", "second_uar", "flips_per_min", "latch_caught", "latch_delay", "latch_false", "minutes"])
     best, best_ep, t0, cw = -1, 0, time.time(), None
     for ep in range(1, a.epochs + 1):
-        calls = [make_call(rng, s, train_pools[s]) for s in (rng.choice(spks) for _ in range(a.calls_per_epoch))]
+        calls = [make_call(rng, s, train_pools[s], timing=a.timing) for s in (rng.choice(spks) for _ in range(a.calls_per_epoch))]
         if cw is None:  # class weights from the steps of the first round's calls (biggest / this)
             for c in calls[:500]:
                 for _, st, _ in c["clips"]:

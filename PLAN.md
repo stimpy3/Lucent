@@ -31,12 +31,19 @@ Tick a box by changing `[ ]` to `[x]`.
 - [x] Check: no-memory model trained on calls: barely improved, so the gain comes from memory
 
 ## Day 4 · 8 Dec: make the detector usable
-- [ ] **Core, first job:** cut false handoffs (116 of 288 calm-start calls with calls_gru_init_s42). On the 288 validation calls, try: (1) smoothing readings over 1–5 s, (2) a reading counts as "bad" only above a confidence bar (try 50–80%), (3) latch window ("2 of 3" and others). Pick: distress caught ≥ 95% first, then fewest false handoffs. Never tune on test calls.
+- [x] **Core, first job:** cut false handoffs. Done 8 Dec, partly: diagnosis found a timing shortcut (fixed with varied-timing calls, model retrained); latch tuning checked on held-out halves overfits (only 89% distress caught on unseen people), so the current rule stays (127 of 288 false, 97.5% caught on the worse half). Most false handoffs are in the calm opening; 3 people's calm voice reads as distressed → speaker normalisation is the next fix (step 1 below; HOW_IT_WORKS.md section 14)
 - [x] First thing: read last night's results (HOW_IT_WORKS.md section 14: 3-seed averages, sqrt weights, memory check `calls_nomem_init_s42`)
-- [ ] Core: personal baseline (first 15–20 s) + stressed and resigned rules
-- [ ] Core: simple baseline (eGeMAPS + logistic regression) to compare against (why: HOW_IT_WORKS.md section 10, "Baselines")
-- [ ] Core: first full run: audio in, action out
-- [ ] Differentiator: crying and sigh tags
+- [x] Core: simple baseline (eGeMAPS + logistic regression): 0.55 vs our 0.78 on phone audio (why: HOW_IT_WORKS.md section 10, "Baselines")
+- [x] Training and validation report: `docs/report/Lucent_training_report.pdf` (rebuilt by `scripts/make_report.py`; plain captions, held-out latch result)
+- [x] Quick checks on false handoffs: not caused by clip joins; Hindi calm read as distressed most (27–29% of seconds); flat loudness is the steadiest link; a baseline on the model's output only gives 127 → 111 (HOW_IT_WORKS.md section 14)
+
+**Rest of today, in priority order (set 8 Dec evening):**
+1. [ ] **Core, top priority: speaker normalisation** (the brief: "normalise speakers without turning the model into a demographic proxy"). Adjust each voice's features to that person's normal *before* the model hears it, then retrain and re-run the false-handoff count and the held-out latch check. Must also pass the **"starts distressed"** test (a borrower distressed from the first word must still be handed off), and must not hurt the gender/language fairness numbers
+2. [ ] Explainability: moved to Part 2, "Explaining each alert" (demo work, after the detector). Discuss before building
+3. [ ] Decide the handoff rule: keep the current rule (127 false, 97.5% caught on unseen half) or "distressed only if ≥ 80% sure" (91, 94.2%). Re-check after step 1
+4. [ ] Core: stressed and resigned rules
+5. [ ] Core: first full run: audio in, action out
+6. [ ] Differentiator: crying and sigh tags (first to move to Day 5 if behind)
 
 ## Day 5 · 9 Dec: decision layer and safety
 - [ ] Core: all paths feed the latch; actions (continue, slow down and empathise, offer restructuring, hand off)
@@ -124,6 +131,13 @@ Read this before building, recording or presenting any demo, demo video or slide
 3. Lucent raises a distress alert and shows its reasons in plain language.
 4. The latch locks out the escalation actions ("push for payment today", "warn about consequences"; shown greyed out) and hands off to a human.
 5. The collector tone monitor flags an aggressive collector line.
+
+## Explaining each alert (idea, 8 Dec; build after the detector work)
+
+- **The rule (exact):** show which rule fired and when, e.g. "handed to a human at 50 s: 2 of the last 3 seconds read distressed". The rule is our code, so this is fully accurate.
+- **Plain voice reasons (supporting):** every second, measure loudness, how much loudness goes up and down, pitch and speech speed (eGeMAPS); compare with the caller's first seconds; turn big changes into fixed sentences (no AI), e.g. "loudness went flat, pitch dropped, speech slowed". Shown beside the readings. Honest limit: these go along with the model's decision, they don't prove it used them.
+- **Proof for the report and judges (not a demo piece):** take ~200 calm validation clips, make loudness flat (plus an evenly-quieter copy as a fair comparison), run both through the phone simulation and the model, compare readings. Backs or drops the "flat loudness → distressed" claim.
+- Check the per-second measurements fit the 500 ms latency budget before building.
 
 ## Before going on stage
 

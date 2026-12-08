@@ -1,0 +1,96 @@
+{
+ "model": "calls_gru_varied_s42",
+ "what": "calm seconds read as distressed (top reading), validation practice calls",
+ "by_seconds_since_join": {
+  "0": {
+   "wrong": 556,
+   "seconds": 6420,
+   "rate": 0.0866
+  },
+  "1": {
+   "wrong": 549,
+   "seconds": 6080,
+   "rate": 0.0903
+  },
+  "2": {
+   "wrong": 336,
+   "seconds": 3136,
+   "rate": 0.1071
+  },
+  "3": {
+   "wrong": 118,
+   "seconds": 1432,
+   "rate": 0.0824
+  }
+ },
+ "by_source": {
+  "('crema-d', 'HAP')": {
+   "wrong": 404,
+   "seconds": 5038,
+   "rate": 0.0802
+  },
+  "('crema-d', 'NEU')": {
+   "wrong": 352,
+   "seconds": 4846,
+   "rate": 0.0726
+  },
+  "('hindi_kaggle', 'happy')": {
+   "wrong": 169,
+   "seconds": 632,
+   "rate": 0.2674
+  },
+  "('hindi_kaggle', 'neutral')": {
+   "wrong": 167,
+   "seconds": 571,
+   "rate": 0.2925
+  },
+  "('ravdess', '01')": {
+   "wrong": 61,
+   "seconds": 604,
+   "rate": 0.101
+  },
+  "('ravdess', '02')": {
+   "wrong": 135,
+   "seconds": 1326,
+   "rate": 0.1018
+  },
+  "('ravdess', '03')": {
+   "wrong": 206,
+   "seconds": 1196,
+   "rate": 0.1722
+  },
+  "('subesco', 'HAPPY')": {
+   "wrong": 33,
+   "seconds": 1465,
+   "rate": 0.0225
+  },
+  "('subesco', 'NEUTRAL')": {
+   "wrong": 32,
+   "seconds": 1390,
+   "rate": 0.023
+  }
+ },
+ "by_phone_condition": {
+  "amrnb_10": {
+   "wrong": 563,
+   "seconds": 5300,
+   "rate": 0.1062
+  },
+  "amrnb_20": {
+   "wrong": 514,
+   "seconds": 5923,
+   "rate": 0.0868
+  },
+  "amrnb_clean": {
+   "wrong": 482,
+   "seconds": 5845,
+   "rate": 0.0825
+  }
+ },
+ "false_handoff_trip_seconds_since_join": {
+  "n": 118,
+  "under_1s": 32,
+  "1_to_2s": 48,
+  "2s_plus": 38
+ }
+}

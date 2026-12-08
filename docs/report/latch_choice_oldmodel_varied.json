@@ -1,0 +1,173 @@
+{
+  "setting": {
+    "smooth": 1,
+    "unsure": 0.45,
+    "dbar": 0.8,
+    "rule": [
+      2,
+      3
+    ]
+  },
+  "result_all": {
+    "false": 91,
+    "false_rate": 0.3159722222222222,
+    "caught": 0.9553571428571429,
+    "delay": 3.200000000000003,
+    "false_per_hour": 17.603722789727943,
+    "calls": 288
+  },
+  "today": {
+    "false": 137,
+    "false_rate": 0.4756944444444444,
+    "caught": 0.967741935483871,
+    "delay": 2.5500000000000043,
+    "false_per_hour": 26.50230793618383,
+    "calls": 288
+  },
+  "cross_check": {
+    "picked_on_A": {
+      "setting": {
+        "smooth": 5,
+        "unsure": 0.35,
+        "dbar": 0.8,
+        "rule": [
+          3,
+          4
+        ]
+      },
+      "on_A": {
+        "false": 14,
+        "false_rate": 0.09722222222222222,
+        "caught": 0.9710144927536232,
+        "delay": 7.300000000000026,
+        "false_per_hour": 5.514585202529706,
+        "calls": 144
+      },
+      "on_B": {
+        "false": 32,
+        "false_rate": 0.2222222222222222,
+        "caught": 0.8688524590163934,
+        "delay": 7.200000000000003,
+        "false_per_hour": 12.164345374486548,
+        "calls": 144
+      }
+    },
+    "picked_on_B": {
+      "setting": {
+        "smooth": 5,
+        "unsure": 0.35,
+        "dbar": 0.8,
+        "rule": [
+          3,
+          4
+        ]
+      },
+      "on_B": {
+        "false": 32,
+        "false_rate": 0.2222222222222222,
+        "caught": 0.8688524590163934,
+        "delay": 7.200000000000003,
+        "false_per_hour": 12.164345374486548,
+        "calls": 144
+      },
+      "on_A": {
+        "false": 14,
+        "false_rate": 0.09722222222222222,
+        "caught": 0.9710144927536232,
+        "delay": 7.300000000000026,
+        "false_per_hour": 5.514585202529706,
+        "calls": 144
+      }
+    }
+  },
+  "neighbours": [
+    {
+      "setting": {
+        "smooth": 2,
+        "unsure": 0.45,
+        "dbar": 0.8,
+        "rule": [
+          2,
+          3
+        ]
+      },
+      "false": 84,
+      "false_rate": 0.2916666666666667,
+      "caught": 0.9391304347826087,
+      "delay": 3.900000000000004,
+      "false_per_hour": 16.249590267441178,
+      "calls": 288
+    },
+    {
+      "setting": {
+        "smooth": 1,
+        "unsure": 0.4,
+        "dbar": 0.8,
+        "rule": [
+          2,
+          3
+        ]
+      },
+      "false": 89,
+      "false_rate": 0.3090277777777778,
+      "caught": 0.9553571428571429,
+      "delay": 3.200000000000003,
+      "false_per_hour": 17.216827783360298,
+      "calls": 288
+    },
+    {
+      "setting": {
+        "smooth": 1,
+        "unsure": 0.5,
+        "dbar": 0.8,
+        "rule": [
+          2,
+          3
+        ]
+      },
+      "false": 104,
+      "false_rate": 0.3611111111111111,
+      "caught": 0.9523809523809523,
+      "delay": 3.200000000000003,
+      "false_per_hour": 20.11854033111765,
+      "calls": 288
+    },
+    {
+      "setting": {
+        "smooth": 1,
+        "unsure": 0.45,
+        "dbar": 0.7,
+        "rule": [
+          2,
+          3
+        ]
+      },
+      "false": 106,
+      "false_rate": 0.3680555555555556,
+      "caught": 0.9528301886792453,
+      "delay": 3.0,
+      "false_per_hour": 20.5054353374853,
+      "calls": 288
+    },
+    {
+      "setting": {
+        "smooth": 1,
+        "unsure": 0.45,
+        "dbar": 0.8,
+        "rule": [
+          3,
+          4
+        ]
+      },
+      "false": 79,
+      "false_rate": 0.2743055555555556,
+      "caught": 0.9487179487179487,
+      "delay": 4.200000000000017,
+      "false_per_hour": 15.282352751522062,
+      "calls": 288
+    }
+  ],
+  "model": "calls_gru_init_s42",
+  "timing": "varied",
+  "min_caught": 0.95
+}

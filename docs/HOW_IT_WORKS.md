@@ -277,6 +277,8 @@ A score like 0.78 means little alone. Three simpler models show what each part o
 
 **Why eGeMAPS matters:** published benchmarks find WavLM scores higher in noise (53% vs 44% at 5 dB in MERBench), but eGeMAPS **loses less** as noise is added. So we expect: eGeMAPS lower overall, flatter noise curve. If WavLM does *not* win, something in our pipeline is wrong, so it doubles as a sanity check. Nobody has published eGeMAPS vs WavLM on phone codecs, so this comparison is new.
 
+**Result (8 Dec):** eGeMAPS 0.55 vs WavLM + GRU 0.78 on phone audio (+0.22). Unlike MERBench, eGeMAPS lost *more* to noise here (−0.09 vs −0.07 from clean to 10 dB): phone codecs damage pitch and voice-quality measurements. Full table in section 14.
+
 Leakage checks on top: a word probe (can WavLM's numbers predict the words?) and matched-text accuracy (same sentence, different emotions).
 
 ### How the practice calls were made (simulated calls)
@@ -370,6 +372,16 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | Was the call GRU better because of memory, or just because it trained on calls? | Trained the no-memory model on the same calls: it barely improved, so the gain is from memory (section 14) |
 | Too many separate docs (14), each topic split over several | Merged into 4 (8 Dec): this file, DATASETS.md, JUDGE_QA.md, PLAN.md |
 | Clip models hand off ~4 in 5 calm calls (flip-flopping readings trip the latch) | Call-trained GRU halves it (~2 in 5). Still too high: smoothing + latch settings tuned on validation (Day 4) |
+| I guessed false handoffs came from "unsure" readings, without checking | Measured first (8 Dec): 84 of 116 came from *confident* distressed readings. Rule since then: a guess is labelled a hypothesis and measured before any fix |
+| The call GRU learned the clock: in every practice call distress started ~20 s in, so it read calm people as distressed from ~15 s on | Practice calls now have a random 5–60 s opening and a distress → calm storyline (`--timing varied`); retrained; the clock pattern is gone (report page 9) |
+| Was memory's win just the clock shortcut? (only the GRU can track time) | Retrained both models on varied-timing calls: memory still wins (+0.03 per-second UAR, 40% fewer flip-flops, 32% fewer false handoffs) |
+| Training stopped too early (kept round 2) because the per-round score is noisy | Patience raised from 5 to 10 rounds for call training; scores reported as averages over rounds, not the best single round |
+| Tuning 192 latch settings on 288 calls could pick a lucky setting | Split validation people in half: pick on 12, score on the other 12. It did overfit: picked settings caught only 89% of distress on the unseen half. So we keep the current rule (97.5% on the worse half) and fix false handoffs in the model instead. Test set untouched |
+| 127 of 288 calls are falsely handed off with the current rule | Measured: 109 in the calm opening, 107 set off by distressed readings; 3 people's calm voice reads as distressed 37% of the time (others 4%) |
+| Were the glued clip joins in practice calls causing wrong readings? | Checked: wrong readings are spread evenly across each clip, not at joins. Not a cause |
+| Which calm voices get misread? | Hindi calm read as distressed 27–29% of seconds (Bengali 2%). Listening + numbers: flat loudness is the steadiest link (ρ ≈ −0.2); speed differences were mostly between two people |
+| Judging each caller against their first seconds, on the model's output | Dividing: 262 false (worse). Subtracting: 111 (small gain). Risk: a borrower distressed from the first word becomes their own "normal". So we moved to speaker normalisation on the features, retrained (testing) |
+| Class weights make the model over-say "distressed" (research: prior shift) | Undoing them: 127 → 65 false, but distress caught on the unseen half drops to 89%. Same trade-off as the latch dials. Since then models are compared by their whole trade-off (false handoffs at a fixed distress-caught level), as the brief asks |
 
 ## 11. What we report
 
@@ -419,6 +431,12 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | `scripts/train_gru.py` | Trains the model (`--cell gru`, `lstm` or `none`); results in `models/<name>/` (git-ignored) |
 | `lucent/simcalls.py` | Builds simulated calls from one person's clips |
 | `scripts/train_calls.py` | Trains/scores models on simulated calls through the real latch |
+| `scripts/tune_latch.py` | Diagnoses false handoffs and tunes the latch dials on validation calls (half-split check) |
+| `scripts/explain_calm_errors.py` | Which voice measurements (eGeMAPS, clip length) go with calm clips being read as distressed; within dataset and person, both halves |
+| `scripts/test_personal_baseline.py` | Quick test of a per-caller baseline on saved readings, plus "starts distressed" safety calls |
+| `scripts/check_calm_errors.py` | Where calm seconds get read as distressed: by time since a clip join, by dataset and acted emotion, by phone condition |
+| `scripts/egemaps_baseline.py` | Simple baseline: 88 eGeMAPS measurements + logistic regression |
+| `scripts/make_report.py` | Builds the training/validation report: `docs/report/Lucent_training_report.pdf` + PNG graphs |
 | `scripts/extract_basis.py` | Unpacks Basis Global Emotions (Hindi) to WAVs + labels |
 | `lucent/latch.py` | Safety latch and action gate |
 | `tests/test_latch.py` | Latch tests (needs `pytest` and `hypothesis==6.130.0`; newer Hypothesis is blocked by Windows Application Control on this laptop) |
@@ -495,3 +513,100 @@ Answer: **the gain is from memory.** Training the no-memory model on calls barel
 
 Still open: 113 of 288 calls (~2 in 5) are handed off before any distress. Day 4: smoothing + confidence bar + latch settings, tuned on these validation calls.
 Note: call training picks its best round on second UAR only; false handoffs jump around between rounds (68–157). Next call run should also save the round with the best false-handoff count, or select on both.
+
+### 8 Dec: simple baseline (eGeMAPS + logistic regression)
+`scripts/egemaps_baseline.py`: 88 eGeMAPS voice measurements (openSMILE, eGeMAPSv02 functionals) per clip, logistic regression with balanced class weights. Same clips, split and phone conditions as the clip models (train: clean + 2 phone copies, 38,586 measurements; val: 3,143 clips × 4 conditions). C picked on validation (0.01 / 0.1 / 1: 0.545 / 0.552 / 0.551).
+
+| Model | Studio clean | Phone, no noise | Phone 20 dB | Phone 10 dB | **Phone mean** |
+|---|---|---|---|---|---|
+| eGeMAPS + logistic regression | 0.610 | 0.570 | 0.561 | 0.524 | **0.552** |
+| WavLM + GRU (3-seed mean) | 0.819 | 0.794 | 0.783 | 0.750 | **0.776** |
+
+- WavLM + GRU beats the simple baseline by **+0.22 UAR** on phone audio. The big model is clearly worth it.
+- Noise: eGeMAPS loses 0.09 from clean to 10 dB (15% of its score), WavLM + GRU 0.07 (8%). So here the classic features drop **more**, not less. This differs from MERBench (eGeMAPS dropped less with added noise, JUDGE_QA.md, research lesson 7); our noise also goes through phone codecs, which damage pitch and voice-quality measurements.
+
+### 8 Dec: false handoffs, diagnosed and partly fixed
+**Diagnosis first** (`scripts/tune_latch.py`, yesterday's call GRU, old latch): of 116 false handoffs, 84 were tripped only by confident *distressed* readings, 24 by distressed + unsure, 8 only by unsure. So the starting guess (the "unsure" rule) was wrong. They happened mostly 15–40 s into calm parts. In calm-only calls, the model's distressed probability rose from ~0% to ~17% between 10 and 20 s: it had learned **when** distress usually starts in our practice calls (fixed 15–25 s opening), not only how it sounds.
+
+**Fix:** varied-timing practice calls (random 5–60 s opening, new distress → calm storyline), both for training and for a new set of 288 validation calls (same 24 people). Both models retrained the same way (from the clip models, patience 10). Averages over rounds 5+:
+
+| On varied-timing validation calls | Per-second UAR | Flips/min | False handoffs (of 288) | Distress caught |
+|---|---|---|---|---|
+| Yesterday's call GRU (fixed timing), old latch | n/a | n/a | 137 | 97% |
+| No memory, varied training | 0.785 | 7.9 | 224 | 97% |
+| **GRU, varied training** | **0.818** | **4.8** | **153** | 98% |
+
+Memory still wins after removing the shortcut, by less than before (the shortcut inflated yesterday's gap). Selected GRU = round 2 (`calls_gru_varied_s42`); the score per round is flat (0.81–0.83), so later rounds didn't help.
+
+**Latch tuning** on that model (192 settings: smoothing 1/2/3/5 s, unsure line 35–50%, distressed bar any/60/70/80%, rule 2 of 3 / 3 of 4 / 3 of 5):
+
+**Held-out check (the honest number).** The 24 validation people were split into two halves of 12 (balanced by dataset). A setting was picked on one half (plateau pick: its neighbours must also be good) and scored on the other half it was never picked on, both ways round. Result: **48 false handoffs, but only 89% of distress caught**. On all 24 people the same kind of pick had looked like 71 false at 96% caught, so tuning on all 24 overstated the safety. The tuning overfits on distress caught.
+
+So instead of one "best" setting, the options, with "worst half" = distress caught on the half the setting was not chosen on:
+
+| Setting (all: no smoothing, 2 of 3) | False handoffs (of 288) | Caught, all 24 | Caught, worse half | Median delay |
+|---|---|---|---|---|
+| **Current rule** (unsure < 50%, any distressed) | 127 | 98.9% | **97.5%** | 3.0 s |
+| Distressed counts only if ≥ 80% sure | 91 | 97.3% | 94.2% | 3.8 s |
+| Same + unsure < 40% | 60 | 95.1% | 91.2% | 3.85 s |
+
+("Caught" counts calls with distress that were not already handed off earlier, so the number of distress calls differs a little per row.)
+
+- **Decision for now: keep the current rule.** Only it stays above 95% caught on unseen people. Missing distress is the worse mistake. The "≥ 80% sure" option is close (94%) and is the team's call.
+- Where the 127 come from (diagnosis on this model): 109 happen in the calm opening; 107 are set off by distressed readings (83 only distressed, 24 both), 20 only by unsure readings.
+- Who: 22 of 24 people have at least one; the top 3 cause 32 (25%). Those 3 are read as distressed in 37% of their calm seconds, everyone else in 4%. Matches Wagner et al. 2023 (fair across sexes, not across individual speakers). For the other people a few short wrong seconds are enough to trip 2 of 3.
+- **Next fix: personal baseline** (judge each borrower against their own first seconds), then re-tune the latch with the same held-out check. It is a hypothesis until measured; we don't yet know how many false handoffs it removes.
+- `lucent/latch.py` unchanged.
+
+**Two quick checks on where the wrong readings come from** (`scripts/check_calm_errors.py`, same model and calls, calm parts only; result in `docs/report/calm_errors.json`):
+
+1. *Are wrong seconds bunched at the joins between glued clips?* **No.** Share of calm seconds read as distressed, by time since the clip started: 0–1 s 8.7%, 1–2 s 9.0%, 2–3 s 10.7%, 3 s+ 8.2%. The seconds that trip false handoffs are also spread out (32 / 48 / 38 of 118). So the way practice calls are glued together is not what causes the false handoffs.
+2. *Which calm clips are read as distressed?*
+
+| Calm clips from | People | Calm seconds read as distressed | Calls falsely handed off |
+|---|---|---|---|
+| SUBESCO (Bengali) | 4 | 2% | 27% |
+| CREMA-D (English) | 14 | 7–8% | 44% |
+| RAVDESS (English) | 4 | 10% neutral/calm, 17% happy | 52% |
+| Hindi Kaggle | 2 | 27–29% | 62% |
+| Phone line: quiet / some noise / loud noise | all | 8% / 9% / 11% | |
+
+- Hindi calm speech is read as distressed about 3–4× as often as English. Only 2 Hindi validation people, so this is a strong signal on a small sample; why it happens (the acting, the recordings, or too little Hindi calm in training) is not known yet.
+- Listening (8 Dec, `data/listen_calm_errors/`, code names only): misread Hindi calm clips sounded crisp and direct; correctly read ones sounded slow with stretched words. Tested with numbers (`scripts/explain_calm_errors.py`, 2,114 calm clip copies; Spearman ρ between each eGeMAPS value and the model's "distressed" reading, computed inside each dataset and each person, and kept only if it holds in both halves of the validation people; result in `docs/report/calm_error_features.json`):
+
+| Measure | Across all datasets | Inside each person | Hindi |
+|---|---|---|---|
+| Speech rate (beats per second) | 0.02, halves disagree | 0.03 | k3 (misread, 49% average reading) is a bit faster than k5 (11%): 3.61 vs 3.45 |
+| Length of voiced stretches ("stretched words") | −0.02, halves disagree | −0.03 | k3 0.17 s vs k5 0.22 s; inside each person ρ only −0.18 / 0.02 |
+| **Loudness variation** (how much loudness goes up and down) | **−0.24**, both halves −0.20 | **−0.18** | k3 flatter (0.70 vs 0.83); inside k3 ρ −0.27 |
+| Variation in spectral flux (how fast the sound changes) | −0.20, both halves | −0.11 | |
+
+  - The speed difference that was heard is real (k3 speaks faster, with shorter voiced stretches), but it is mostly a difference between the two people. Inside one person, speed hardly changes the reading. With 2 Hindi people we can't tell whether speed matters or something else about k3.
+  - The steadiest link: **calm clips with flat loudness are read as distressed**, in every dataset, inside each person and in both halves. This fits the usual description of sad speech as flatter (not checked against a source today). The link is modest (ρ ≈ −0.2), so the model uses many cues, not one simple rule.
+- **Quick personal-baseline test** (`scripts/test_personal_baseline.py`, saved readings, no retraining, latch rule unchanged; `docs/report/personal_baseline_quick.json`). Baseline = the caller's average reading over their first 10 s (decided before running).
+
+| Version | False handoffs (of 288) | Distress caught |
+|---|---|---|
+| No baseline (today) | 127 | 99% |
+| Divide readings by the baseline | **262 (worse)** | 100% of the 25 left |
+| Subtract the baseline "distressed" share (second try, after seeing the first) | 111 | 95% (93 of 98) |
+
+  - Why dividing failed (measured): a typical calm baseline is 83% calm, 5% angry, 7% distressed. Dividing by it boosts angry and distressed about 11–16× against calm, so later readings become unsure or tip to distressed (of the 262: 93 set off by unsure only, 83 by distressed only, 86 by both).
+  - Subtracting helps a little (−13%) and costs a little safety. Ceiling check: the 3 stand-out people cause 32 of 127, so a fix aimed only at unusual voices can't remove most false handoffs.
+  - "Starts distressed" calls (distress from the first second, 144 calls re-run through the model): the divide version still caught all 144, but the practice calls always open calm, which flatters any baseline method.
+  - Conclusion: a baseline on the model's output gives a small gain at best. A baseline on the voice features (normalise each caller's features, retrain) is untested.
+- **Class weights (research: "prior shift").** Papers on imbalanced training say a model trained to treat rare classes as more important over-predicts them in use, and the fix is to undo it on the output with Bayes' rule ([Tian et al. 2020](https://arxiv.org/abs/2010.11820); [Dockès et al. 2021](https://arxiv.org/abs/2107.09947)). The call model trained with weights calm 1, angry 7.1, distressed 4.74. Undoing them on the saved readings (no retraining):
+
+| Readings | False handoffs (of 288) | Caught (all) | Caught (worse half) |
+|---|---|---|---|
+| As now | 127 | 98.9% | 97.5% |
+| Weights half undone | 83 | 96.4% | 91.8% |
+| Weights fully undone | 65 | 95.0% | 89.1% |
+
+  - Same trade-off as the latch dials: fewer false handoffs, more missed distress on unseen people. Undoing the weights moves *along* the trade-off line; only a better model moves the *line*. So models are compared from now on by their whole trade-off (false handoffs vs distress caught), which is also what the brief asks: "distress-detection recall … at a stated false-alarm rate".
+  - Research also says neutral speech is often confused with sad, because neutral is often said in a low, flat tone ([Machine vs human on DES](https://arxiv.org/abs/1009.0108); [THAI-SER](https://arxiv.org/abs/2507.09618)). Our "distressed" includes sad, and our measured link (flat loudness → read as distressed) fits this. Speaker normalisation from each person's own speech is an established fix ([Busso et al. 2013, iterative feature normalisation](https://msp.utdallas.edu/publications/Busso_2013_2.pdf)).
+  - Acted training data transfers poorly to natural speech ([Milner et al. 2022](https://arxiv.org/abs/2207.02104)); our practice calls are acted, so real-call false handoffs are unknown until tested on natural speech and our own recordings.
+- Even 2–8% wrong seconds gives 27–44% false handoffs: a call has dozens of calm seconds and 2 bad out of 3 is enough. For the current rule to work, wrong "distressed" seconds on calm people must get close to zero. Noise makes this only a little worse.
+
+Graphs for all of this: `docs/report/Lucent_training_report.pdf` (`scripts/make_report.py`).
+

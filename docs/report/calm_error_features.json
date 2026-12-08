@@ -1,0 +1,95 @@
+{
+ "model": "calls_gru_varied_s42",
+ "clips": 2114,
+ "hindi_clips": 280,
+ "hindi_misread_clips": 79,
+ "hindi_ok_clips": 138,
+ "score_note": "rho > 0: higher value goes with more 'distressed' reading on calm clips",
+ "hypothesis": [
+  {
+   "feature": "loudnessPeaksPerSec",
+   "rho_all": 0.018,
+   "rho_half_A": 0.036,
+   "rho_half_B": -0.014,
+   "rho_hindi_only": 0.217,
+   "meaning": "syllable-like beats per second (speech rate)"
+  },
+  {
+   "feature": "VoicedSegmentsPerSec",
+   "rho_all": -0.083,
+   "rho_half_A": 0.026,
+   "rho_half_B": -0.202,
+   "rho_hindi_only": 0.128,
+   "meaning": "voiced stretches per second (speech rate)"
+  },
+  {
+   "feature": "MeanVoicedSegmentLengthSec",
+   "rho_all": -0.015,
+   "rho_half_A": -0.138,
+   "rho_half_B": 0.167,
+   "rho_hindi_only": -0.232,
+   "meaning": "average length of a voiced stretch (stretched words)"
+  },
+  {
+   "feature": "MeanUnvoicedSegmentLength",
+   "rho_all": 0.101,
+   "rho_half_A": 0.041,
+   "rho_half_B": 0.126,
+   "rho_hindi_only": -0.01,
+   "meaning": "average pause/unvoiced gap"
+  },
+  {
+   "feature": "clip_seconds",
+   "rho_all": 0.19,
+   "rho_half_A": 0.095,
+   "rho_half_B": 0.267,
+   "rho_hindi_only": 0.094,
+   "meaning": "clip length"
+  }
+ ],
+ "hindi_medians": {
+  "loudnessPeaksPerSec": {
+   "misread (>=50%)": 3.614,
+   "read ok (<10%)": 3.454
+  },
+  "VoicedSegmentsPerSec": {
+   "misread (>=50%)": 2.869,
+   "read ok (<10%)": 2.649
+  },
+  "MeanVoicedSegmentLengthSec": {
+   "misread (>=50%)": 0.174,
+   "read ok (<10%)": 0.215
+  },
+  "MeanUnvoicedSegmentLength": {
+   "misread (>=50%)": 0.143,
+   "read ok (<10%)": 0.135
+  },
+  "clip_seconds": {
+   "misread (>=50%)": 3.1,
+   "read ok (<10%)": 3.1
+  }
+ },
+ "exploratory_both_halves": [
+  {
+   "feature": "loudness_sma3_stddevNorm",
+   "rho_all": -0.235,
+   "rho_half_A": -0.195,
+   "rho_half_B": -0.208,
+   "rho_hindi_only": -0.356
+  },
+  {
+   "feature": "slopeUV0-500_sma3nz_amean",
+   "rho_all": -0.198,
+   "rho_half_A": -0.171,
+   "rho_half_B": -0.166,
+   "rho_hindi_only": -0.248
+  },
+  {
+   "feature": "spectralFlux_sma3_stddevNorm",
+   "rho_all": -0.196,
+   "rho_half_A": -0.156,
+   "rho_half_B": -0.165,
+   "rho_hindi_only": -0.334
+  }
+ ]
+}

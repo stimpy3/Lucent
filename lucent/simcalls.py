@@ -35,6 +35,17 @@ STORIES = {
     "angry_distress": [("angry", 8, 20), ("distressed", 10, 25)],
 }
 OPENING = ("calm", 15, 25)
+# "varied" timing (added 8 Dec): the first call GRU learned WHEN distress usually starts (~20 s
+# into a call, right after the fixed 15-25 s opening) and began reading calm people as distressed
+# from ~15 s on, whatever their voice. Varied calls make the timing useless as a clue.
+OPENING_VARIED = ("calm", 5, 60)
+STORIES_VARIED = {
+    "calm": [("calm", 20, 90)],
+    "angry": [("angry", 8, 30), ("calm", 10, 40)],
+    "distress": [("distressed", 10, 30)],
+    "angry_distress": [("angry", 8, 30), ("distressed", 10, 30)],
+    "distress_calm": [("distressed", 10, 25), ("calm", 10, 30)],
+}
 EVAL_VERSIONS = ["amrnb_clean", "amrnb_20", "amrnb_10"]
 TRAIN_VERSIONS = ["clean", "train1", "train2"]
 SKIP = {"svarah", "vocalsound", "nonspeech7k", "musan", "omg"}
@@ -60,14 +71,15 @@ def _steps(path):
     return np.load(feat_path("clean", path), mmap_mode="r").shape[0]
 
 
-def make_call(rng, speaker, pool, story=None, version=None, lengths=None):
+def make_call(rng, speaker, pool, story=None, version=None, lengths=None, timing="fixed"):
     """Return a call spec: {"speaker", "story", "clips": [(path, state, version)], "segments"}.
     Segment = (state, first second, last second) of the true storyline."""
     lengths = lengths if lengths is not None else {}
-    options = [s for s, parts in STORIES.items() if all(len(pool.get(st, [])) >= 2 for st, _, _ in parts)]
+    stories, opening = (STORIES_VARIED, OPENING_VARIED) if timing == "varied" else (STORIES, OPENING)
+    options = [s for s, parts in stories.items() if all(len(pool.get(st, [])) >= 2 for st, _, _ in parts)]
     story = story if story in options else rng.choice(options)
     clips, segments, t = [], [], 0.0
-    for state, lo, hi in [OPENING] + STORIES[story]:
+    for state, lo, hi in [opening] + stories[story]:
         target, start, last = rng.uniform(lo, hi), t, None
         while t - start < target:
             cands = [p for p in pool[state] if p != last] or pool[state]
@@ -87,15 +99,17 @@ def make_call(rng, speaker, pool, story=None, version=None, lengths=None):
     return {"speaker": list(speaker), "story": story, "clips": clips, "segments": segments}
 
 
-def fixed_calls(split, per_speaker=12, seed=0):
-    """The same calls every time (for validation/test): storylines rotate, phone conditions rotate."""
-    rng = random.Random(f"calls-{split}-{seed}")
+def fixed_calls(split, per_speaker=12, seed=0, timing="fixed"):
+    """The same calls every time (for validation/test): storylines rotate, phone conditions rotate.
+    timing="varied" gives a different, harder set (random opening 5-60 s, 5 storylines)."""
+    rng = random.Random(f"calls-{split}-{seed}" + ("-varied" if timing == "varied" else ""))
     pools = build_pools(split)
+    names = list(STORIES_VARIED if timing == "varied" else STORIES)
     calls, k = [], 0
     for spk in sorted(pools):
         for j in range(per_speaker):
-            story = list(STORIES)[j % len(STORIES)]
-            calls.append(make_call(rng, spk, pools[spk], story=story, version=EVAL_VERSIONS[k % 3]))
+            story = names[j % len(names)]
+            calls.append(make_call(rng, spk, pools[spk], story=story, version=EVAL_VERSIONS[k % 3], timing=timing))
             k += 1
     return calls
 
