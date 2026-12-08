@@ -30,7 +30,7 @@ import torch  # noqa: E402
 import torch.nn.functional as F  # noqa: E402
 from lucent.latch import CallGuard  # noqa: E402
 from lucent.simcalls import STATES, build_pools, fixed_calls, load_call, make_call  # noqa: E402
-from train_gru import WIN, Net, ccc  # noqa: E402
+from train_gru import FEAT_DIMS, FEAT_NAME, WIN, Net, ccc  # noqa: E402
 
 DATA = ROOT / "data"
 
@@ -45,7 +45,7 @@ def global_mean(n_clips=3000, seed=0):
     from lucent.simcalls import TRAIN_VERSIONS, feat_path
     rng = random.Random(f"gmean-{seed}")
     paths = sorted({p for pool in build_pools("train").values() for ps in pool.values() for p in ps})
-    tot, n = np.zeros((3, 768)), 0
+    tot, n = np.zeros((3, FEAT_DIMS[FEAT_NAME])), 0
     for p in rng.sample(paths, min(n_clips, len(paths))):
         f = feat_path(rng.choice(TRAIN_VERSIONS), p)
         if not f.exists():
@@ -72,7 +72,8 @@ def load_call_model(model_dir, dev):
     """Load a call-trained model with its config (incl. speaker normalisation if it was trained with it)."""
     model_dir = Path(model_dir)
     cfg = json.load(open(model_dir / "config.json"))
-    model = Net(cfg.get("cell", "gru"), 128).to(dev)
+    model = Net(cfg.get("cell", "gru"), 128, dim=FEAT_DIMS[cfg.get("feats", "wavlm")]).to(dev)
+    model.feats = cfg.get("feats", "wavlm")
     model.load_state_dict(torch.load(model_dir / "best.pt", map_location=dev))
     if cfg.get("norm_k"):
         model.norm_k = cfg["norm_k"]
@@ -231,7 +232,7 @@ def main():
     rng = random.Random(f"train-calls-{a.seed}")
     spks = sorted(train_pools)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-2)
-    json.dump(vars(a) | {"train_speakers": len(spks), "val_calls": len(val)}, open(out / "config.json", "w"), indent=2)
+    json.dump(vars(a) | {"feats": FEAT_NAME, "train_speakers": len(spks), "val_calls": len(val)}, open(out / "config.json", "w"), indent=2)
     log = open(out / "log.csv", "w", newline="")
     lw = csv.writer(log)
     lw.writerow(["epoch", "loss", "second_uar", "flips_per_min", "latch_caught", "latch_delay", "latch_false", "minutes"])

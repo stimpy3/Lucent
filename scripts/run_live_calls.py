@@ -24,7 +24,7 @@ import torch
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
-from lucent.pipeline import SR, Call, Detector, E2VDetector  # noqa: E402
+from lucent.pipeline import SR, Call, Detector, E2VDetector, E2VGruDetector  # noqa: E402
 from lucent.simcalls import DATA, fixed_calls, load_call  # noqa: E402
 from phone_sim import _load  # noqa: E402
 from train_calls import predict  # noqa: E402
@@ -46,12 +46,18 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=288, help="number of calls (spread over all 24 people)")
     ap.add_argument("--cpu", action="store_true")
-    ap.add_argument("--engine", choices=["v1", "e2v-base", "e2v-large"], default="v1")
+    ap.add_argument("--model", default="calls_e2v_s42", help="for --engine e2v-gru: folder in models/")
+    ap.add_argument("--engine", choices=["v1", "e2v-base", "e2v-large", "e2v-gru"], default="v1")
     ap.add_argument("--seed", type=int, default=0, help="which set of practice calls (0 = the usual one)")
     a = ap.parse_args()
     dev = "cpu" if a.cpu else None
     v1 = a.engine == "v1"
-    det = Detector(device=dev) if v1 else E2VDetector(a.engine.split("-")[1], device=dev)
+    if a.engine == "v1":
+        det = Detector(device=dev)
+    elif a.engine == "e2v-gru":
+        det = E2VGruDetector(ROOT / "models" / a.model, device=dev)
+    else:
+        det = E2VDetector(a.engine.split("-")[1], device=dev)
     out_path = OUT if v1 and a.seed == 0 else OUT.with_name(f"live_calls_{a.engine}_s{a.seed}.json")
     calls = fixed_calls("val", 12, seed=a.seed, timing="varied")
     calls = calls[:: max(1, len(calls) // a.n)][: a.n]

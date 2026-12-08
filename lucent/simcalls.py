@@ -22,11 +22,13 @@ import random
 from collections import defaultdict
 from pathlib import Path
 
+import os
+
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
-FEATS = DATA / "feats" / "wavlm"
+FEATS = DATA / "feats" / os.environ.get("LUCENT_FEATS", "wavlm")  # e2v_large: emotion2vec+ features (9 Dec)
 STATES = ["calm", "angry", "distressed"]
 STORIES = {
     "calm": [("calm", 30, 50)],

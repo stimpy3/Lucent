@@ -25,7 +25,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
-from lucent.pipeline import SR, Call, Detector, E2VDetector  # noqa: E402
+from lucent.pipeline import SR, Call, Detector, E2VDetector, E2VGruDetector  # noqa: E402
 
 NEVER_PLAY = ("bhavvani", "omg", "nonspeech7k", "emota")
 CHUNK_S = 0.25
@@ -180,7 +180,8 @@ def main():
     src.add_argument("--mic", action="store_true")
     ap.add_argument("--cpu", action="store_true", help="run on the laptop CPU (the brief's latency target)")
     ap.add_argument("--port", type=int, default=8765)
-    ap.add_argument("--engine", choices=["v1", "e2v-base", "e2v-large"], default="v1",
+    ap.add_argument("--model", default="calls_e2v_s42", help="for --engine e2v-gru: folder in models/")
+    ap.add_argument("--engine", choices=["v1", "e2v-base", "e2v-large", "e2v-gru"], default="v1",
                     help="v1 = WavLM + our call GRU; e2v-* = emotion2vec+ (trial, 8 Dec night)")
     ap.add_argument("--m", type=float, default=None,
                     help="distressed scaling factor; default 0.28 for v1, 1.0 for emotion2vec+")
@@ -203,7 +204,12 @@ def main():
             sys.exit("Microphone needs the sounddevice package: pip install sounddevice")
     print("loading the model ...", flush=True)
     dev = "cpu" if a.cpu else None
-    det = Detector(device=dev) if a.engine == "v1" else E2VDetector(a.engine.split("-")[1], device=dev)
+    if a.engine == "v1":
+        det = Detector(device=dev)
+    elif a.engine == "e2v-gru":
+        det = E2VGruDetector(ROOT / "models" / a.model, device=dev)
+    else:
+        det = E2VDetector(a.engine.split("-")[1], device=dev)
     if a.m is not None:
         det.m = a.m
     hub = Hub()

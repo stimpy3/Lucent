@@ -19,6 +19,7 @@ Decisions (docs/HOW_IT_WORKS.md section 10):
 Output (git-ignored): models/<name>/best.pt, log.csv, results.json, config.json
 """
 import argparse
+import os
 import csv
 import json
 import math
@@ -35,7 +36,12 @@ import torch.nn.functional as F
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
-FEATS = DATA / "feats" / "wavlm"
+# Which features the model listens through (9 Dec): LUCENT_FEATS=wavlm (default, v1) or e2v_large
+# (emotion2vec+ large, scripts/extract_e2v.py). Same layout: (steps of 0.1 s, 3 layers, FEAT_DIM).
+FEAT_NAME = os.environ.get("LUCENT_FEATS", "wavlm")
+FEAT_DIMS = {"wavlm": 768, "e2v_large": 1024}
+FEAT_DIM = FEAT_DIMS[FEAT_NAME]
+FEATS = DATA / "feats" / FEAT_NAME
 STATES = ["calm", "angry", "distressed"]
 SKIP = {"svarah", "vocalsound", "nonspeech7k", "musan"}
 TRAIN_VERSIONS = ["clean", "train1", "train2"]
@@ -128,7 +134,8 @@ def collate_eval(b):
 
 
 class Net(nn.Module):
-    def __init__(self, cell="gru", hid=128, layers=2, drop=0.3, n_layers_in=3, dim=768):
+    def __init__(self, cell="gru", hid=128, layers=2, drop=0.3, n_layers_in=3, dim=None):
+        dim = dim or FEAT_DIM
         super().__init__()
         self.lw = nn.Parameter(torch.zeros(n_layers_in))
         self.inp = nn.Sequential(nn.LayerNorm(dim), nn.Dropout(drop), nn.Linear(dim, hid), nn.GELU())
@@ -259,6 +266,7 @@ def main():
     n_par = sum(p.numel() for p in model.parameters())
     cfg = vars(a) | {"params": n_par, "class_weights": weights.tolist(), "train_clips": len(train),
                      "val_clips": len(val), "device": torch.cuda.get_device_name(0) if dev == "cuda" else "cpu"}
+    cfg["feats"] = FEAT_NAME
     json.dump(cfg, open(out / "config.json", "w"), indent=2)
     print(f"model {a.cell}: {n_par:,} settings", flush=True)
 

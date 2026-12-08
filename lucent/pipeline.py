@@ -143,6 +143,34 @@ class E2VDetector(Detector):
         return p / max(p.sum(), 1e-9), None, None
 
 
+class E2VGruDetector(Detector):
+    """Branch e2v-features-gru (9 Dec): our own call GRU, trained on emotion2vec+ large features
+    (scripts/extract_e2v.py, LUCENT_FEATS=e2v_large) instead of WavLM. Same steps as v1: every 1 s,
+    emotion2vec+ on the last 3 s, the newest 1 s of 0.1 s steps (3 layers x 1024) into the GRU with
+    its memory carried. Keeps v1's extras: memory across the call and arousal/valence."""
+
+    def __init__(self, model_dir, m=DEFAULT_M, device=None):
+        import types
+        from transformers import WavLMModel  # noqa: F401  (before the librosa stub)
+        sys.modules.setdefault("librosa", types.ModuleType("librosa"))
+        from extract_e2v import E2VFeats
+        from train_calls import load_call_model
+        self.dev = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        self.fx = E2VFeats(self.dev)
+        self.gru = load_call_model(model_dir, self.dev).eval()
+        if getattr(self.gru, "feats", "wavlm") != "e2v_large":
+            raise ValueError(f"{model_dir} was not trained on emotion2vec+ features")
+        self.m = float(m)
+        self.name = f"emotion2vec+ features + our GRU ({Path(model_dir).name})"
+
+    @torch.no_grad()
+    def features(self, window, n_new):
+        h = self.fx.frames(window)                              # (frames at 50 Hz, 3, 1024)
+        k = min(n_new // (SR // 50), len(h)) // POOL * POOL
+        h = h[-k:]
+        return h.reshape(k // POOL, POOL, h.shape[1], -1).mean(1)
+
+
 class Call:
     """One call. feed() audio as it arrives; it returns one record per new second of audio.
 
