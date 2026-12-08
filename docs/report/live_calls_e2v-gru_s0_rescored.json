@@ -1,0 +1,399 @@
+{
+ "source": "live_calls_e2v-gru_s0.json",
+ "engine": "emotion2vec+ features + our GRU (calls_e2v_s42)",
+ "calls": 288,
+ "operating_point": {
+  "m": 1.999,
+  "false_rate": 0.312,
+  "caught": 0.988,
+  "caught_A": 0.98,
+  "caught_B": 1.0
+ },
+ "at_m_1": {
+  "m": 1.002,
+  "false_rate": 0.226,
+  "caught": 0.942,
+  "caught_A": 0.941,
+  "caught_B": 0.943
+ },
+ "curve": [
+  {
+   "m": 0.0,
+   "false_rate": 0.0,
+   "caught": 0.312,
+   "caught_A": 0.396,
+   "caught_B": 0.2
+  },
+  {
+   "m": 0.0,
+   "false_rate": 0.0,
+   "caught": 0.312,
+   "caught_A": 0.396,
+   "caught_B": 0.2
+  },
+  {
+   "m": 0.0,
+   "false_rate": 0.0,
+   "caught": 0.312,
+   "caught_A": 0.396,
+   "caught_B": 0.2
+  },
+  {
+   "m": 0.0,
+   "false_rate": 0.0,
+   "caught": 0.312,
+   "caught_A": 0.396,
+   "caught_B": 0.2
+  },
+  {
+   "m": 0.0,
+   "false_rate": 0.0,
+   "caught": 0.312,
+   "caught_A": 0.396,
+   "caught_B": 0.2
+  },
+  {
+   "m": 0.0,
+   "false_rate": 0.0,
+   "caught": 0.312,
+   "caught_A": 0.396,
+   "caught_B": 0.2
+  },
+  {
+   "m": 0.0,
+   "false_rate": 0.0,
+   "caught": 0.312,
+   "caught_A": 0.396,
+   "caught_B": 0.2
+  },
+  {
+   "m": 0.001,
+   "false_rate": 0.0,
+   "caught": 0.312,
+   "caught_A": 0.396,
+   "caught_B": 0.2
+  },
+  {
+   "m": 0.001,
+   "false_rate": 0.0,
+   "caught": 0.312,
+   "caught_A": 0.396,
+   "caught_B": 0.2
+  },
+  {
+   "m": 0.001,
+   "false_rate": 0.0,
+   "caught": 0.312,
+   "caught_A": 0.396,
+   "caught_B": 0.2
+  },
+  {
+   "m": 0.001,
+   "false_rate": 0.0,
+   "caught": 0.312,
+   "caught_A": 0.396,
+   "caught_B": 0.2
+  },
+  {
+   "m": 0.001,
+   "false_rate": 0.0,
+   "caught": 0.602,
+   "caught_A": 0.755,
+   "caught_B": 0.4
+  },
+  {
+   "m": 0.002,
+   "false_rate": 0.0,
+   "caught": 0.602,
+   "caught_A": 0.755,
+   "caught_B": 0.4
+  },
+  {
+   "m": 0.002,
+   "false_rate": 0.0,
+   "caught": 0.602,
+   "caught_A": 0.755,
+   "caught_B": 0.4
+  },
+  {
+   "m": 0.003,
+   "false_rate": 0.0,
+   "caught": 0.72,
+   "caught_A": 0.83,
+   "caught_B": 0.575
+  },
+  {
+   "m": 0.003,
+   "false_rate": 0.0,
+   "caught": 0.774,
+   "caught_A": 0.849,
+   "caught_B": 0.675
+  },
+  {
+   "m": 0.004,
+   "false_rate": 0.0,
+   "caught": 0.774,
+   "caught_A": 0.849,
+   "caught_B": 0.675
+  },
+  {
+   "m": 0.005,
+   "false_rate": 0.0,
+   "caught": 0.806,
+   "caught_A": 0.868,
+   "caught_B": 0.725
+  },
+  {
+   "m": 0.006,
+   "false_rate": 0.0,
+   "caught": 0.828,
+   "caught_A": 0.887,
+   "caught_B": 0.75
+  },
+  {
+   "m": 0.008,
+   "false_rate": 0.0,
+   "caught": 0.828,
+   "caught_A": 0.887,
+   "caught_B": 0.75
+  },
+  {
+   "m": 0.01,
+   "false_rate": 0.0,
+   "caught": 0.828,
+   "caught_A": 0.887,
+   "caught_B": 0.75
+  },
+  {
+   "m": 0.013,
+   "false_rate": 0.0,
+   "caught": 0.849,
+   "caught_A": 0.887,
+   "caught_B": 0.8
+  },
+  {
+   "m": 0.016,
+   "false_rate": 0.003,
+   "caught": 0.871,
+   "caught_A": 0.887,
+   "caught_B": 0.85
+  },
+  {
+   "m": 0.02,
+   "false_rate": 0.007,
+   "caught": 0.871,
+   "caught_A": 0.887,
+   "caught_B": 0.85
+  },
+  {
+   "m": 0.025,
+   "false_rate": 0.014,
+   "caught": 0.882,
+   "caught_A": 0.906,
+   "caught_B": 0.85
+  },
+  {
+   "m": 0.032,
+   "false_rate": 0.021,
+   "caught": 0.892,
+   "caught_A": 0.925,
+   "caught_B": 0.85
+  },
+  {
+   "m": 0.04,
+   "false_rate": 0.035,
+   "caught": 0.892,
+   "caught_A": 0.925,
+   "caught_B": 0.85
+  },
+  {
+   "m": 0.05,
+   "false_rate": 0.042,
+   "caught": 0.903,
+   "caught_A": 0.925,
+   "caught_B": 0.875
+  },
+  {
+   "m": 0.063,
+   "false_rate": 0.042,
+   "caught": 0.925,
+   "caught_A": 0.925,
+   "caught_B": 0.925
+  },
+  {
+   "m": 0.08,
+   "false_rate": 0.049,
+   "caught": 0.925,
+   "caught_A": 0.925,
+   "caught_B": 0.925
+  },
+  {
+   "m": 0.1,
+   "false_rate": 0.062,
+   "caught": 0.924,
+   "caught_A": 0.925,
+   "caught_B": 0.923
+  },
+  {
+   "m": 0.126,
+   "false_rate": 0.069,
+   "caught": 0.924,
+   "caught_A": 0.925,
+   "caught_B": 0.923
+  },
+  {
+   "m": 0.159,
+   "false_rate": 0.083,
+   "caught": 0.935,
+   "caught_A": 0.925,
+   "caught_B": 0.949
+  },
+  {
+   "m": 0.2,
+   "false_rate": 0.09,
+   "caught": 0.935,
+   "caught_A": 0.925,
+   "caught_B": 0.949
+  },
+  {
+   "m": 0.252,
+   "false_rate": 0.108,
+   "caught": 0.934,
+   "caught_A": 0.923,
+   "caught_B": 0.949
+  },
+  {
+   "m": 0.317,
+   "false_rate": 0.118,
+   "caught": 0.934,
+   "caught_A": 0.923,
+   "caught_B": 0.949
+  },
+  {
+   "m": 0.399,
+   "false_rate": 0.125,
+   "caught": 0.934,
+   "caught_A": 0.923,
+   "caught_B": 0.949
+  },
+  {
+   "m": 0.502,
+   "false_rate": 0.153,
+   "caught": 0.934,
+   "caught_A": 0.923,
+   "caught_B": 0.949
+  },
+  {
+   "m": 0.632,
+   "false_rate": 0.167,
+   "caught": 0.933,
+   "caught_A": 0.923,
+   "caught_B": 0.947
+  },
+  {
+   "m": 0.796,
+   "false_rate": 0.191,
+   "caught": 0.943,
+   "caught_A": 0.941,
+   "caught_B": 0.944
+  },
+  {
+   "m": 1.002,
+   "false_rate": 0.226,
+   "caught": 0.942,
+   "caught_A": 0.941,
+   "caught_B": 0.943
+  },
+  {
+   "m": 1.261,
+   "false_rate": 0.26,
+   "caught": 0.953,
+   "caught_A": 0.961,
+   "caught_B": 0.943
+  },
+  {
+   "m": 1.588,
+   "false_rate": 0.281,
+   "caught": 0.965,
+   "caught_A": 0.98,
+   "caught_B": 0.941
+  },
+  {
+   "m": 1.999,
+   "false_rate": 0.312,
+   "caught": 0.988,
+   "caught_A": 0.98,
+   "caught_B": 1.0
+  },
+  {
+   "m": 2.517,
+   "false_rate": 0.337,
+   "caught": 0.988,
+   "caught_A": 0.98,
+   "caught_B": 1.0
+  },
+  {
+   "m": 3.169,
+   "false_rate": 0.361,
+   "caught": 0.988,
+   "caught_A": 0.98,
+   "caught_B": 1.0
+  },
+  {
+   "m": 3.989,
+   "false_rate": 0.396,
+   "caught": 0.988,
+   "caught_A": 0.98,
+   "caught_B": 1.0
+  },
+  {
+   "m": 5.022,
+   "false_rate": 0.451,
+   "caught": 0.987,
+   "caught_A": 0.978,
+   "caught_B": 1.0
+  },
+  {
+   "m": 6.323,
+   "false_rate": 0.49,
+   "caught": 1.0,
+   "caught_A": 1.0,
+   "caught_B": 1.0
+  },
+  {
+   "m": 7.961,
+   "false_rate": 0.521,
+   "caught": 1.0,
+   "caught_A": 1.0,
+   "caught_B": 1.0
+  },
+  {
+   "m": 10.022,
+   "false_rate": 0.549,
+   "caught": 1.0,
+   "caught_A": 1.0,
+   "caught_B": 1.0
+  },
+  {
+   "m": 12.618,
+   "false_rate": 0.583,
+   "caught": 1.0,
+   "caught_A": 1.0,
+   "caught_B": 1.0
+  },
+  {
+   "m": 15.886,
+   "false_rate": 0.622,
+   "caught": 1.0,
+   "caught_A": 1.0,
+   "caught_B": 1.0
+  },
+  {
+   "m": 20.0,
+   "false_rate": 0.653,
+   "caught": 1.0,
+   "caught_A": 1.0,
+   "caught_B": 1.0
+  }
+ ]
+}

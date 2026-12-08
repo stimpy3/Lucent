@@ -98,6 +98,7 @@ audio (file or mic, 16 kHz) → every 1 s: WavLM on the last 3 s → GRU (memory
 - Live test 9 Dec 00:52 (Sohan): calm read calm, acted angry read angry, acted scared read distressed (handoff at 40 s, when he switched). One person.
 - Speed in the live demo on CPU: 669 ms median, over 500. Fix options: GPU (46 ms), the base model, or updates every 1.5 s.
 - To do before choosing it: 2–3 more people on the laptop mic; Hindi calm (24/24 handed off); confirm the licence with the organisers; decide whether v1 or emotion2vec+ goes into the demo.
+- 9 Dec, branch `e2v-features-gru`: our GRU trained on emotion2vec+ features (`--engine e2v-gru`). Validation is better than v1 (clip UAR 0.805 vs 0.781; call 0.886 vs 0.830). On fresh calls, the honest rule picks m = 2.0, giving 30.9% false handoffs, no better than emotion2vec+ as downloaded (14.9%). Cause: Hindi distress reads calm. At m = 0.4 it is 12.5% false, but that m was picked on the test calls. Hindi calm is now mostly fine (1/12). Next: a third fresh call set to settle m; Sohan tries it on the mic.
 
 ## Day 5 · 9 Dec: decision layer and safety
 - [ ] Core: all paths feed the latch; actions (continue, slow down and empathise, offer restructuring, hand off)

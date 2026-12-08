@@ -792,5 +792,32 @@ Notes:
 - Licence: FunASR model licence v1.1 (credit the source, keep the model name; text says "for reference and learning purposes"; no commercial clause). Worth confirming with the organisers before a sponsor demo. Install: `pip install funasr` but NOT librosa: librosa brings `soxr`, whose DLL Windows Smart App Control blocks, which breaks transformers' WavLM import. `E2VDetector` stubs librosa for FunASR.
 - Status: trial engine, switchable. v1 is not changed. The test set is untouched.
 
+### 9 Dec: our GRU on emotion2vec+ features (branch `e2v-features-gru`)
+
+**What.** The same recipe as v1, with emotion2vec+ large in place of WavLM as the feature extractor. `scripts/extract_e2v.py` saves blocks 3 and 5 plus the final output (3 × 1024 numbers, pooled to 0.1 s steps, train and val only; 57 empty OMG train clips skipped, the same ones WavLM skipped). The clip model `gru_e2v_s42` was trained with `LUCENT_FEATS=e2v_large` and train_gru defaults. The call model `calls_e2v_s42` was trained from it with `--timing varied --patience 10`. In the demo: `--engine e2v-gru`.
+
+| Validation (acted clips, same split) | v1 (WavLM) | emotion2vec+ features + our GRU |
+|---|---|---|
+| Clip model, UAR on phone copies (mean of 3) | 0.781 (round 8) | **0.805** (round 10, 21 min) |
+| Call model, per-second UAR | 0.830 (round 2) | **0.886** (round 6, 39 min) |
+
+**Fresh practice calls, live pipeline, GPU** (288 calls per seed; `docs/report/live_calls_e2v-gru_s0.json`, `_s1.json`, `_s0_rescored.json`):
+
+| On seed 1 (m picked on seed 0, except where marked) | m | False handoffs | Audible distress caught (A / B) | Calm-only calls handed off: CREMA-D / Hindi / RAVDESS / SUBESCO |
+|---|---|---|---|---|
+| v1 | 0.28 | 32.6% | 98.5% (97.1 / 100) | 27/84, 12/12, 10/24, 5/24 |
+| emotion2vec+ as downloaded | 0.013 | **14.9%** | 96.1% (95.3 / 97.1) | 9/84, 12/12, 0/24, 3/24 |
+| Ours on e2v features, **m from the rule on seed 0** | 2.0 | 30.9% | 97.3% (97.5 / 97.1) | 47/84, 6/12, 4/24, 1/24 |
+| Same, m = 0.4 (*picked by looking at seed 1: optimistic*) | 0.4 | 12.5% | 97.6% (97.8 / 97.4) | 21/84, **1/12**, 0/24, 0/24 |
+| Same, m = 0.16 (*picked by looking at seed 1: optimistic*) | 0.16 | 8.7% | 95.4% (95.7 / 95.1) | 15/84, 1/12, 0/24, 0/24 |
+
+Notes (confirmed by the numbers above unless marked):
+- **Under the honest rule it does not beat emotion2vec+ as downloaded.** The rule (smallest m catching ≥ 95% audible distress in both halves of seed 0) lands at m = 2.0. That is because on seed 0, catches stall at about 93% from m = 0.06 up to m = 1.
+- **Why it stalls:** 4 of the 6 distress calls missed on seed 0 at m = 0.4 are one Hindi speaker (k3), whose distress reads calm (mean P(calm) 0.43–0.93 after distress starts). The other 2 are SUBESCO distress-then-calm calls. On seed 1, the 2 misses are both Hindi (k3, k5). With ~45 audible calls per half, one call is 2%, so one speaker can move m a lot.
+- **Hindi has flipped.** v1 and emotion2vec+ hand off every Hindi calm call (12/12). This engine hands off 1/12 at m = 0.4, but now misses Hindi distress. Only 2 Hindi validation people, so this is weak evidence either way.
+- At lower m the curve looks better than the other two engines (8.7–12.5% false with ≥ 95% caught). But m was chosen while looking at seed 1. A third fresh set is needed to claim it.
+- Speed: 48 ms per update on GPU (median; p95 50 ms). **CPU not measured yet.** It is the same large backbone as `e2v-large` (669 ms in the live demo on CPU), so expect similar.
+- Not yet tried on a real voice on the laptop mic.
+
 Graphs for all of this: `docs/report/Lucent_training_report.pdf` (`scripts/make_report.py`).
 
