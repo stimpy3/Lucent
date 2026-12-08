@@ -56,6 +56,62 @@
      "calm_seconds_read_distressed": 0.07
     }
    }
+  },
+  "calls_gru_spknorm_s42": {
+   "false": 139,
+   "calls": 288,
+   "caught": 99,
+   "distress_calls": 100,
+   "caught_rate": 0.99,
+   "caught_half_A": 1.0,
+   "caught_half_B": 0.9778,
+   "median_delay_s": 2.6999999999999993,
+   "false_from_worst_3_people": 32,
+   "people_with_no_false": 1,
+   "starts_distressed": {
+    "calls": 144,
+    "caught": 137,
+    "caught_rate": 0.9514,
+    "median_seconds_to_handoff": 4.0
+   },
+   "groups": {
+    "dataset:crema-d": {
+     "calls": 168,
+     "false_rate": 0.506,
+     "caught_rate": 0.983,
+     "calm_seconds_read_distressed": 0.068
+    },
+    "dataset:hindi_kaggle": {
+     "calls": 24,
+     "false_rate": 0.875,
+     "caught_rate": 1.0,
+     "calm_seconds_read_distressed": 0.243
+    },
+    "dataset:ravdess": {
+     "calls": 48,
+     "false_rate": 0.521,
+     "caught_rate": 1.0,
+     "calm_seconds_read_distressed": 0.105
+    },
+    "dataset:subesco": {
+     "calls": 48,
+     "false_rate": 0.167,
+     "caught_rate": 1.0,
+     "calm_seconds_read_distressed": 0.005
+    },
+    "gender:F": {
+     "calls": 144,
+     "false_rate": 0.472,
+     "caught_rate": 1.0,
+     "calm_seconds_read_distressed": 0.076
+    },
+    "gender:M": {
+     "calls": 144,
+     "false_rate": 0.493,
+     "caught_rate": 0.979,
+     "calm_seconds_read_distressed": 0.078
+    }
+   }
   }
  }
 }

@@ -606,6 +606,35 @@ So instead of one "best" setting, the options, with "worst half" = distress caug
   - Same trade-off as the latch dials: fewer false handoffs, more missed distress on unseen people. Undoing the weights moves *along* the trade-off line; only a better model moves the *line*. So models are compared from now on by their whole trade-off (false handoffs vs distress caught), which is also what the brief asks: "distress-detection recall … at a stated false-alarm rate".
   - Research also says neutral speech is often confused with sad, because neutral is often said in a low, flat tone ([Machine vs human on DES](https://arxiv.org/abs/1009.0108); [THAI-SER](https://arxiv.org/abs/2507.09618)). Our "distressed" includes sad, and our measured link (flat loudness → read as distressed) fits this. Speaker normalisation from each person's own speech is an established fix ([Busso et al. 2013, iterative feature normalisation](https://msp.utdallas.edu/publications/Busso_2013_2.pdf)).
   - Acted training data transfers poorly to natural speech ([Milner et al. 2022](https://arxiv.org/abs/2207.02104)); our practice calls are acted, so real-call false handoffs are unknown until tested on natural speech and our own recordings.
+- **Speaker normalisation, retrained (`calls_gru_spknorm_s42`, `--norm_k 200`)**: each 0.1 s of features minus the caller's running "normal" (call so far, pulled towards the training-wide average; the caller's own 20 s weigh as much as that average). k fixed before training, not tuned. Same settings as v1 otherwise. Best round 12 (per-second UAR 0.851 vs 0.83). Scored by `scripts/compare_call_models.py` (`docs/report/compare_call_models.json`), current handoff rule:
+
+| | v1 (`calls_gru_varied_s42`) | Speaker-normalised |
+|---|---|---|
+| False handoffs (of 288) | **127** | 139 |
+| Distress caught, worse half | 97.5% | 97.8% |
+| Best false count with worse half ≥ 95% (class-weight correction swept 0–1) | **127** | 129 |
+| "Starts distressed" calls caught | **141 / 144** | 137 / 144 |
+| Hindi calls falsely handed off | **62.5%** | 87.5% |
+| Bengali (SUBESCO) calls falsely handed off | 27% | **17%** |
+| Women / men false-handoff rate | 44% / 44% | 47% / 49% |
+
+  - **No gain: v1 stays.** Higher per-second score, but not fewer false handoffs at the same safety, slightly worse on "starts distressed" and on Hindi. Not uploaded as v2. Training ended at round 22; best stayed round 12.
+  - **Why it didn't help (measured, `scripts/why_spknorm.py`, `docs/report/why_spknorm.json`):**
+
+| | v1 | Normalised |
+|---|---|---|
+| False handoffs at 0–10 s / 10–20 s | 42 / 33 | **28 / 27** (better) |
+| False handoffs at 20–40 s / after 40 s | **23 / 29** | 35 / 49 (worse) |
+| Calm seconds read distressed, 0–10 s | 7.2% | **5.1%** |
+| Calm seconds read distressed, after 40 s | **8.2%** | 9.6% |
+| Share of feature differences due to who is speaking (calm openings) | 3.6% | 1.0% |
+| People better / same / worse | | 7 / 5 / 12 |
+
+    1. It did its job on the features: differences between people dropped by about three quarters (3.6% → 1.0%).
+    2. But who is speaking was only a small part of the feature differences to begin with (3.6%), which limits how much this fix could ever help.
+    3. It helped early in calls and hurt late in calls, the opposite of what was expected (the caller's own normal only dominates after ~20 s). Why late calls got worse is **not yet known**; one hypothesis: in training calls, the running normal also soaks up the angry/distressed parts, so the model learned to read "change from a mixed normal" and over-reacts to small changes in long calm stretches. Testable by updating the normal only from seconds read as calm, or freezing it after the first ~20 s.
+    4. Mixed per person: 7 better, 12 worse; one Hindi person 4 → 10, one Bengali person 8 → 4.
+  - Lesson: per-second UAR (what training picks the best round by) does not track false handoffs. Selecting rounds by false handoffs at fixed safety would match the goal better (to try).
 - Even 2–8% wrong seconds gives 27–44% false handoffs: a call has dozens of calm seconds and 2 bad out of 3 is enough. For the current rule to work, wrong "distressed" seconds on calm people must get close to zero. Noise makes this only a little worse.
 
 Graphs for all of this: `docs/report/Lucent_training_report.pdf` (`scripts/make_report.py`).
