@@ -31,7 +31,7 @@ Tick a box by changing `[ ]` to `[x]`.
 - [x] Check: no-memory model trained on calls: barely improved, so the gain comes from memory
 
 ## Day 4 · 8 Dec: make the detector usable
-- [x] **Core, first job:** cut false handoffs. Done 8 Dec, partly: diagnosis found a timing shortcut (fixed with varied-timing calls, model retrained); latch tuning checked on held-out halves overfits (only 89% distress caught on unseen people), so the current rule stays (127 of 288 false, 97.5% caught on the worse half). Most false handoffs are in the calm opening; 3 people's calm voice reads as distressed → speaker normalisation is the next fix (step 1 below; HOW_IT_WORKS.md section 14)
+- [x] **Core, first job:** cut false handoffs. Done 8 Dec, partly: diagnosis found a timing shortcut (fixed with varied-timing calls, model retrained); latch tuning checked on held-out halves overfits (only 89% distress caught on unseen people), so the current rule stays (127 of 288 false, 97.5% caught on the worse half). Most false handoffs are in the calm opening; 3 people's calm voice reads as distressed → speaker normalisation is the next fix (step 1 below; HOW_IT_WORKS.md section 14). **Replaced 8 Dec evening:** speaker normalisation and 3 other model fixes gave no gain; the 127 assumed every acted sad clip must be caught, which broke (label noise). Now: ~26% false handoffs at ≥ 95% audible-distress recall (HOW_IT_WORKS.md section 14, "Operating point")
 - [x] First thing: read last night's results (HOW_IT_WORKS.md section 14: 3-seed averages, sqrt weights, memory check `calls_nomem_init_s42`)
 - [x] Core: simple baseline (eGeMAPS + logistic regression): 0.55 vs our 0.78 on phone audio (why: HOW_IT_WORKS.md section 10, "Baselines")
 - [x] Training and validation report: `docs/report/Lucent_training_report.pdf` (rebuilt by `scripts/make_report.py`; plain captions, held-out latch result)
@@ -40,10 +40,64 @@ Tick a box by changing `[ ]` to `[x]`.
 **Rest of today, in priority order (set 8 Dec evening):**
 1. [x] Tested 8 Dec: **no gain** (139 vs 127 false; 129 vs 127 at ≥ 95% caught; Hindi worse). v1 stays (HOW_IT_WORKS.md section 14). Next in the same line: weight each person equally, then softer class weights. Original task: **Core, top priority: speaker normalisation** (the brief: "normalise speakers without turning the model into a demographic proxy"). Adjust each voice's features to that person's normal *before* the model hears it, then retrain and re-run the false-handoff count and the held-out latch check. Must also pass the **"starts distressed"** test (a borrower distressed from the first word must still be handed off), and must not hurt the gender/language fairness numbers
 2. [ ] Explainability: moved to Part 2, "Explaining each alert" (demo work, after the detector). Discuss before building
-3. [ ] Decide the handoff rule: keep the current rule (127 false, 97.5% caught on unseen half) or "distressed only if ≥ 80% sure" (91, 94.2%). Re-check after step 1
+- [x] Also tested 8 Dec evening (HOW_IT_WORKS.md section 14): equal weight per person (no gain); label noise (56% of CREMA-D "distressed" clips sound calm to listeners); natural speech read as distressed 3× more than acted calm; training without the noisy clips. **Decided: target ~10% false handoffs (12.5% max); safety is counted on distress people can hear** (HOW_IT_WORKS.md section 6). On that count, v1 with its distressed lean turned down looked like ~15% false, but on 1,152 fresh calls it is **~26% at the 95% bar** (not confirmed; a few people decide every number).
+- [x] **Model training paused (decided 8 Dec night):** v1 (`calls_gru_varied_s42`) at distressed scaling factor m ≈ 0.28 is the working model. No more training until the pipeline runs. The test set stays locked: no test numbers until the model and m are frozen, and then it is run once (the team picks the day; PLAN says 11 Dec).
+3. [x] Decide the handoff rule (for now: m ≈ 0.28, current latch 2 of 3), now with the audible-distress count: distressed scaling factor m ≈ 0.28 gives ~26% false at ≥ 95% audible distress caught (fresh calls). Still far from 10%: needs model fixes (natural calm speech) and more validation people
 4. [ ] Core: stressed and resigned rules
 5. [ ] Core: first full run: audio in, action out
 6. [ ] Differentiator: crying and sigh tags (first to move to Day 5 if behind)
+
+## Pipeline handoff brief (8 Dec night): for whoever builds the pipeline
+
+**The basic idea in one line:** borrower's voice in → every second, the model says how they sound → a fixed safety rule (the latch) picks the bot's next action → once distress is detected, only "hand off to a human" is possible until the call ends.
+
+```
+audio (file or mic, 16 kHz) → every 1 s: WavLM on the last 3 s → GRU (memory of the call)
+  → P(calm, angry, distressed) + arousal/valence → × m on distressed → reading
+  → rules on top (stressed, resigned, red flags) → CallGuard (lucent/latch.py) → action + UI
+```
+
+**Ground rules (do not break):**
+- **The model is done for now. Don't retrain it, don't touch its files, don't change m (0.28) or the latch numbers.** Use it as a black box: `lucent/pipeline.py` → `Detector` loads it. Ask Sohan before any change to the model side.
+- **Never open the test set.** No script that reads `split == "test"`, no test people's audio. Try things on validation practice calls (`scripts/run_live_calls.py`) or your own recordings.
+- Every action goes through `CallGuard.step` in `lucent/latch.py`. Never pick or show an action any other way. Don't edit the latch rules; `scripts/fuzz_latch.py` must still pass.
+- Never commit data or model weights. Never play BhavVani, OMG-Emotion, Nonspeech7k or EmoTa audio (Part 2 rules below).
+- Log what you build and decide in docs/HOW_IT_WORKS.md (section 3 for the pipeline, section 14 for measurements). No new doc files.
+
+**What already works (8 Dec):**
+- `lucent/latch.py`: the safety latch, fuzz-tested (0 rule breaks).
+- `lucent/pipeline.py`: `Detector` (WavLM + GRU, loaded once) and `Call` (feed audio chunks → one record per second: probabilities, reading, action, latched, ms). First version.
+- `scripts/run_live_calls.py`: runs validation practice calls as audio through it and checks it against the offline numbers.
+- Speed: WavLM on a 3 s window takes ~340 ms on the laptop CPU; the 500 ms budget fits.
+
+**Features to build, in order** (brief = required by the problem statement):
+
+| # | Feature | Why | Notes |
+|---|---|---|---|
+| 1 | Audio file input + live microphone input | Brief minimum | 16 kHz mono; the mic via e.g. `sounddevice`, feeding `Call.feed` |
+| 2 | Arousal/valence track, −1 to +1, every second | Brief minimum | The model's second head (`model.av`) gives 0–1: show 2x − 1. `gru_step` must return it too |
+| 3 | A discrete state per turn | Brief minimum ("per turn") | Group seconds into speaking turns (split on silence); one state per turn |
+| 4 | Decision layer: action every second, distress alert, handoff trigger | Brief minimum | Already inside `CallGuard`; show alert + reason |
+| 5 | Latency per update logged and shown | Brief metric (< 500 ms on CPU) | `Call` already returns `ms`; report median and 95th percentile on CPU |
+| 6 | Demo screen: live affect track, state, alert, action; escalation buttons greyed out after the latch | Brief demo requirement | Plain is fine; polish last |
+| 7 | Matched-text pair in the demo (same words, two emotions) | Brief demo requirement | Sohan's "haan ji" recordings or MaSERC/SUBESCO (Part 2 rules) |
+| 8 | Ethics note: how distress → handoff is enforced in code | Brief demo requirement | Point to `CallGuard` + fuzz tests |
+| 9 | Stressed rule | Our 5 states | Arousal above the caller's own start, mood neutral or negative, not angry/distressed (docs/HOW_IT_WORKS.md section 4) |
+| 10 | Resigned rule (latches like distress) | Our 5 states; catches quiet giving-up | Quieter, flatter, slower than the caller's own first 15–20 s, for ~10 s (section 4) |
+| 11 | Red flags: no reply to a direct question, sudden calm after anger | Our design | Close the latch at once (section 6) |
+| 12 | Better silence detection | Robustness | Now a simple loudness check (−45 dBFS); a proper voice-activity detector if needed |
+| 13 | A simple scripted bot for Mode A | Demo | The bot *requests* actions; the latch decides |
+| — | Extras, only after 1–13 (cut order below) | | Feedback loop, collector tone monitor (brief stretch goal), "haan ji" detection, Mode B handoff screen + tip card, crying/sigh tags |
+| ✗ | Commitment-credibility score | Cut 7 Dec | Brief lists it; we document it as not attempted |
+
+**Checked 8 Dec:** live features match the training features (correlation 0.96 per clip), the GRU stepping matches offline exactly, and per-clip readings agree (0.71). An earlier "0.09" was a flawed comparison (single seconds drift apart over a call). Full 288-call live vs offline handoff check: running (result in docs/HOW_IT_WORKS.md section 14). Live calm clips read a little more distressed than offline (0.13 vs 0.09 on average).
+
+### Live mic test, 8–9 Dec night (details: HOW_IT_WORKS.md section 14)
+- v1 handed a calm person off at 7 s on the laptop mic (61 of 63 s read distressed). Cause: acted-only training data (room echo is part of it).
+- Trial engine **emotion2vec+ large** added behind a switch: `python -I scripts/lucent_demo.py --mic --cpu --engine e2v-large --m 0.013`. Fresh practice calls: 14.9% false handoffs vs 32.6% for v1 live. Read Sohan's minute as neutral ~55 of 63 s.
+- Live test 9 Dec 00:52 (Sohan): calm read calm, acted angry read angry, acted scared read distressed (handoff at 40 s, when he switched). One person.
+- Speed in the live demo on CPU: 669 ms median, over 500. Fix options: GPU (46 ms), the base model, or updates every 1.5 s.
+- To do before choosing it: 2–3 more people on the laptop mic; Hindi calm (24/24 handed off); confirm the licence with the organisers; decide whether v1 or emotion2vec+ goes into the demo.
 
 ## Day 5 · 9 Dec: decision layer and safety
 - [ ] Core: all paths feed the latch; actions (continue, slow down and empathise, offer restructuring, hand off)

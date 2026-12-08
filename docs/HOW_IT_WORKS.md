@@ -103,6 +103,16 @@ Why two escalation actions were added (decided 5 Dec): the brief's four actions 
 
 ## 6. The safety latch (the core promise)
 
+**What Lucent promises to catch (decided 8 Dec).** Lucent detects what can be *heard* as distress in the voice, not what a person feels inside. Voice is one channel, over phone audio, without the context, behaviour and background a human collector would also use. If a person sounds calm to human listeners, Lucent cannot reliably tell them apart from a calm person, and we say so rather than forcing a guess.
+
+| Case | Lucent's job |
+|---|---|
+| Distress people can hear (crying, shaky, fearful, sad tone) | Detect and hand off (the trained model) |
+| Getting quieter, flatter, giving up during the call | Detect from the change against the caller's own start (the resigned rule) and hand off |
+| Distress that sounds the same as calm in the audio | A stated limit, not a target |
+
+So the safety bar (≥ 95% caught) is measured on distress that listeners can hear. Clips acted as sad/fear that most listeners heard as calm are not counted as misses (CREMA-D voice-only votes; section 14, 8 Dec).
+
 - A **lock in the code**. When distress, resigned or a red flag is detected, it **closes**.
 - After that, until the call ends, the **only** allowed action is "hand off to a human". Pressure is impossible, not just unlikely.
 - Like a door latch: if the borrower sounds calm a minute later, it **stays closed**.
@@ -382,6 +392,13 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | Which calm voices get misread? | Hindi calm read as distressed 27–29% of seconds (Bengali 2%). Listening + numbers: flat loudness is the steadiest link (ρ ≈ −0.2); speed differences were mostly between two people |
 | Judging each caller against their first seconds, on the model's output | Dividing: 262 false (worse). Subtracting: 111 (small gain). Risk: a borrower distressed from the first word becomes their own "normal". So we moved to speaker normalisation on the features, retrained (testing) |
 | Class weights make the model over-say "distressed" (research: prior shift) | Undoing them: 127 → 65 false, but distress caught on the unseen half drops to 89%. Same trade-off as the latch dials. Since then models are compared by their whole trade-off (false handoffs at a fixed distress-caught level), as the brief asks |
+| Scaling the distressed probability down looked like ~15% false handoffs | Checked on 1,152 fresh calls: ~26% at the 95% bar; a few people decide every number with only 24 validation people (section 14) |
+| Equal weight per person (8 Dec) | Retrained: 125 vs 127 false, no gain; the same 3 people still cause a quarter (section 14) |
+| Are misread calm clips really "sad"? | CREMA-D listener votes: 10 of 11 are heard as calm, so no. But **56% of CREMA-D "distressed" training clips sound calm to listeners** (section 14) |
+| 40% of validation distress calls are built from clips people hear as calm, so the 95% safety bar partly rewards copying bad labels | Measured: every miss of the model trained without them is such a call. Counting safety only on distress people agree with, v1 gets ~15% false handoffs held out. The team decides whether calm-sounding "sad" must count (section 14) |
+| Practice calls are acted only; real speech is read as distressed 3× more | OMG natural clips voted neutral/happy: 13–18% of seconds read distressed vs 5% for acted CREMA-D calm. Tried natural calm training data: it lowered the lean but did not separate sad from calm any better (AUC 0.77 → 0.74), so v1 stays (section 14) |
+| Training scripts exit with code 127 after finishing, so `&&` chains stopped | Measured from the logs; cause unknown. Steps chained without relying on the exit code |
+| **Live laptop mic (8–9 Dec): v1 read a calm person as distressed (0.8–0.98) for a whole minute and handed off at 7 s** | Not loudness, missing high frequencies or clipping (each tested). Room echo explains only part (calm CREMA-D 0.03 → 0.19 with strong echo). Cause: trained only on acted studio clips. Trial fix: emotion2vec+ large (trained on ~42.5k hours of real speech) as a switchable engine; it read the same minute as neutral ~55 of 63 seconds (section 14) |
 
 ## 11. What we report
 
@@ -389,7 +406,8 @@ The model is now better at recognising a calm person as calm instead of upset, w
 |---|---|
 | CCC (arousal, valence) | report |
 | UAR (states) | report |
-| Distress recall at 5% false alarms | report |
+| Distress recall at 5% false alarms (clips) | report |
+| **False-handoff rate (calls) at ≥ 95% recall of audible distress** | **~10%, 12.5% at most** (decided 8 Dec; v1 now ~26%) |
 | False handoffs per hour of calm talk | report |
 | Fairness gaps (gender, age band), and spread per person | report |
 | Clean vs 20 dB vs 10 dB noise | report |
@@ -403,7 +421,7 @@ The model is now better at recognising a calm person as calm instead of upset, w
 - Baselines and leakage checks: section 10.
 - Golden rule for judges: outputs are **estimates, not proof**.
 
-## 12. Status (7 Dec)
+## 12. Status (8 Dec)
 
 | Done | Next |
 |---|---|
@@ -414,7 +432,9 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | AI voices tried and dropped (not distinguishable) | Decide who voices the demo call |
 | GPU PyTorch; step 3 features: 87,651 WavLM files (17 GB) + audEERING scores | |
 | Clip models, 3 seeds each: all ~0.776 on phone audio, stable | |
-| Simulated calls; call-trained GRU: memory halves flip-flops and false handoffs | Cut false handoffs (~2 in 5 calls) |
+| Simulated calls; call-trained GRU: memory halves flip-flops and false handoffs | |
+| False handoffs diagnosed (8 Dec): timing shortcut removed; 4 model fixes tested, none helped; label noise found; product boundary set (catch *audible* distress) | Operating point: ~26% false handoffs at ≥ 95% audible-distress recall. Target 10% not reached by the model alone |
+| | Build the pipeline (audio in, action out), resigned rule; then test whether the resigned rule and a longer-lasting-distress latch cut false handoffs further |
 
 ## 13. Where to find things
 
@@ -526,6 +546,8 @@ Note: call training picks its best round on second UAR only; false handoffs jump
 - Noise: eGeMAPS loses 0.09 from clean to 10 dB (15% of its score), WavLM + GRU 0.07 (8%). So here the classic features drop **more**, not less. This differs from MERBench (eGeMAPS dropped less with added noise, JUDGE_QA.md, research lesson 7); our noise also goes through phone codecs, which damage pitch and voice-quality measurements.
 
 ### 8 Dec: false handoffs, diagnosed and partly fixed
+
+**Target (decided 8 Dec): about 1 in 10 calls falsely handed off (1 in 8 at most), with the worse half still catching ≥ 95% of distress.** v1 is at 44% (127/288), so we need about 4× fewer. No setting of the latch or class weights gets there (best at 95% safety = 127), so the model itself has to improve.
 **Diagnosis first** (`scripts/tune_latch.py`, yesterday's call GRU, old latch): of 116 false handoffs, 84 were tripped only by confident *distressed* readings, 24 by distressed + unsure, 8 only by unsure. So the starting guess (the "unsure" rule) was wrong. They happened mostly 15–40 s into calm parts. In calm-only calls, the model's distressed probability rose from ~0% to ~17% between 10 and 20 s: it had learned **when** distress usually starts in our practice calls (fixed 15–25 s opening), not only how it sounds.
 
 **Fix:** varied-timing practice calls (random 5–60 s opening, new distress → calm storyline), both for training and for a new set of 288 validation calls (same 24 people). Both models retrained the same way (from the clip models, patience 10). Averages over rounds 5+:
@@ -553,9 +575,10 @@ So instead of one "best" setting, the options, with "worst half" = distress caug
 ("Caught" counts calls with distress that were not already handed off earlier, so the number of distress calls differs a little per row.)
 
 - **Decision for now: keep the current rule.** Only it stays above 95% caught on unseen people. Missing distress is the worse mistake. The "≥ 80% sure" option is close (94%) and is the team's call.
+  - **Replaced (8 Dec evening):** this assumed every acted sad/fear clip is distress the system must catch. That assumption broke (40% of validation distress calls are built from clips listeners hear as calm). Safety is now counted on *audible* distress, and the operating point is set with a distressed-probability scaling factor instead of the latch dials: ~26% false handoffs at ≥ 95% audible-distress recall on 1,152 fresh calls (below, "Operating point").
 - Where the 127 come from (diagnosis on this model): 109 happen in the calm opening; 107 are set off by distressed readings (83 only distressed, 24 both), 20 only by unsure readings.
 - Who: 22 of 24 people have at least one; the top 3 cause 32 (25%). Those 3 are read as distressed in 37% of their calm seconds, everyone else in 4%. Matches Wagner et al. 2023 (fair across sexes, not across individual speakers). For the other people a few short wrong seconds are enough to trip 2 of 3.
-- **Next fix: personal baseline** (judge each borrower against their own first seconds), then re-tune the latch with the same held-out check. It is a hypothesis until measured; we don't yet know how many false handoffs it removes.
+- ~~Next fix: personal baseline~~ **Replaced (8 Dec):** tested two ways. On the model's output: dividing 262 false (worse), subtracting 111. On the features (speaker normalisation, retrained): no gain at the safety bar (26.5% vs v1's 26.1% on fresh calls). Who is speaking explains only 3.6% of feature differences, so a per-person baseline can't remove most false handoffs. Details below.
 - `lucent/latch.py` unchanged.
 
 **Two quick checks on where the wrong readings come from** (`scripts/check_calm_errors.py`, same model and calls, calm parts only; result in `docs/report/calm_errors.json`):
@@ -635,7 +658,139 @@ So instead of one "best" setting, the options, with "worst half" = distress caug
     3. It helped early in calls and hurt late in calls, the opposite of what was expected (the caller's own normal only dominates after ~20 s). Why late calls got worse is **not yet known**; one hypothesis: in training calls, the running normal also soaks up the angry/distressed parts, so the model learned to read "change from a mixed normal" and over-reacts to small changes in long calm stretches. Testable by updating the normal only from seconds read as calm, or freezing it after the first ~20 s.
     4. Mixed per person: 7 better, 12 worse; one Hindi person 4 → 10, one Bengali person 8 → 4.
   - Lesson: per-second UAR (what training picks the best round by) does not track false handoffs. Selecting rounds by false handoffs at fixed safety would match the goal better (to try).
+- **Cause check A2: equal weight per person, retrained (`gru_personw_s42` → `calls_gru_personw_s42`, `--person_weight sqrt`).** Each clip is drawn with chance 1/√(that person's clips), so the top 3 people's share of draws drops from 20% to 6%. Clip model best round 24, UAR 0.783 (v1's clip model 0.781). Call model best round 8. Current handoff rule:
+
+| | v1 | Person-weighted |
+|---|---|---|
+| False handoffs (of 288) | 127 (44%) | 125 (43%) |
+| Distress caught, worse half | 97.5% | 95.6% |
+| False handoffs from the worst 3 people | 32 | 33 |
+| People with zero false handoffs | 2 | 4 |
+| "Starts distressed" caught | 141/144 | 142/144 |
+| RAVDESS / SUBESCO / CREMA-D / Hindi false rate | 52 / 27 / 44 / 62% | 38 / 31 / 46 / 62% |
+
+  - **No gain: v1 stays.** 2 fewer false handoffs is noise, and safety dropped a little. The few people with many clips are not what drives false handoffs. The same 3 people still cause about a quarter of them.
+  - Side note: in this run, round 18 had 105 false at 97% caught, but rounds are picked by per-second UAR (round 8). Same lesson as before: picking rounds by false handoffs at fixed safety is worth testing. To be fair, the pick must be made on one half of the validation people and scored on the other.
+- **Cause check A1: label noise (`scripts/check_label_noise.py`, `docs/report/label_noise.json`).** CREMA-D's own crowd votes (voice only) compared with our labels and with v1's readings. No retraining.
+
+| | Result |
+|---|---|
+| Validation calm clips the model misreads (>50% distressed) | 11, and listeners heard **10 of them as calm** (1 tie) |
+| Calm clips listeners heard as sad/fear: model's reading | 13% distressed, same as clips heard as calm (14%) |
+| CREMA-D **training** clips labelled distressed that listeners heard as **calm** | **56%** (only 31% heard as sad/fear) |
+| CREMA-D training clips labelled calm that listeners heard as sad/fear | 4% |
+
+  - **Ruled out:** the misread calm clips are not "secretly sad" clips. Listeners hear them as calm.
+  - **New lead (hypothesis, not tested yet):** the noise is on the other side. More than half of the CREMA-D "distressed" clips we train on sound calm to people. That teaches the model "some calm-sounding voices = distressed", which would push calm callers toward distressed. Research agrees CREMA-D sad is hard to hear from voice alone (audio-only 40.9% overall, sad among the least recognised; Cao et al. 2014). Test: retrain with the CREMA-D distressed clips that listeners heard as calm removed (or down-weighted), then compare false handoffs at worst half ≥ 95%. Needs the GPU (after the person-weight run).
+- **Cause check A1, retrained (`gru_noisyout_s42` → `calls_gru_noisyout_s42`, `--exclude data/exclude_heard_calm.txt`).** The state label is dropped from the 981 CREMA-D training clips labelled distressed that listeners heard as calm (arousal/valence kept). Clip model best round 7 (val UAR 0.771; val still has the noisy labels). Call model best round 18. Current rule: 120 false (v1 127), but the worse half catches only 90.7%.
+  - **Its misses are the noisy labels (measured):** all 4 distress calls it misses are built from distress clips that listeners mostly heard as calm, and so is v1's 1 miss. **37 of the 92 validation distress calls (40%) are built from such clips.** So our safety bar partly measures "does the model copy labels people disagree with".
+  - **Fair comparison (`docs/report/compare_clean_safety.json`):** the distressed reading is scaled by m (0.02–5), m is picked on one half of the people (fewest false with ≥ 95% caught there) and scored on the other half, both ways. "Clean" = calls whose distress clips listeners heard as calm don't count for safety (they still count for false handoffs).
+
+| Held out | v1 | Person-weighted | Speaker-normalised | Noisy clips out |
+|---|---|---|---|---|
+| False handoffs, safety on all labels | 73 (25%) | 73 (25%) | 70 (24%) | 108 (38%) |
+| … worst held-out half caught | 87.7% | 85.2% | 89.7% | 86.4% |
+| **False handoffs, safety on clean labels** | **42 (15%)** | 90 (31%) | 65 (23%) | 52 (18%) |
+| … worst held-out half caught | 94.6% | 90.9% | 92.1% | **97.9%** |
+
+  - **Replaced the same evening (fresh calls, below): the 15% did not hold; it is ~26%.** Original finding: v1's own readings, with the distressed probability scaled well down (m ≈ 0.03–0.25), get to **about 15% false handoffs held out** (target 10%, limit 12.5%), *if* safety is measured on distress that people actually hear as distress. The 44% headline is mostly (a) the lean that class weights add and (b) the safety bar forcing the model to also flag calm-sounding "distressed" clips.
+  - **Not settled:** per half there are only 30–50 distress calls (1 miss = 2–3%); one seed; m sometimes sits at the sweep edge (0.02); the clean filter only covers CREMA-D (the other datasets have no listener votes). v1 vs noisy-clips-out (42 vs 52) is within this noise.
+  - **Decided (8 Dec):** distress that listeners hear as calm is a stated limit, not counted as a miss. Quiet borrowers who give up during the call are the resigned rule's job (section 6). From now on the safety bar uses the "clean" count. Still to do: check the resigned rule on these calm-sounding "sad" calls once it's built.
+  - Also measured: `train_gru.py` / `train_calls.py` finish their run and then Python exits with code **127**. That is why `&&` chains stopped after step 1 (three times today), not a missing command. Why Python returns 127 is unknown; chain steps with a script that doesn't depend on the exit code.
+- **Confirmation on fresh calls: the ~15% did NOT hold (`scripts/confirm_lean.py`, `docs/report/confirm_lean.json`).** 1,152 new practice calls (seeds 1–4: new clip orders, timings, phone conditions; same 24 people). Lean picked on one half of the people using the old 288 calls, scored on the other half using the new calls:
+
+| Fresh calls, held out | False handoffs | Audible distress caught (all / worse half) |
+|---|---|---|
+| v1, m = 1 (no scaling) | 44% | 98.7% / ≥ 97% |
+| v1, m picked on old calls | **15.8%** | 93.9% / **88.3%** (fails the bar) |
+| Noisy clips out, m picked on old calls | 12.1% | 93.3% / **89.7%** (fails) |
+| v1, smallest m that keeps both halves ≥ 95% (picked on the fresh calls themselves, so optimistic) | **26%** | ≥ 95% |
+| Noisy clips out, same | 39% | ≥ 95% |
+
+  - **What's true:** at the safety bar, v1 is at about **26% false handoffs**, not 15%. The 15% came from too few distress calls (30–50 per half) and luck. Scaling helps (44% → ~26%) but doesn't reach the 10% target. The noisy-clips-out model is worse at the bar.
+  - **Why the bar fails (measured, m = 0.1):** misses pile up on a few people. One SUBESCO man (M_04) causes 7 of 20 misses (5 of 8 at m = 0.28). False handoffs pile up too: two CREMA-D people account for 41/48 and 25/48 of their calls. SUBESCO has no listener votes, so whether people hear M_04's "sad" as calm is unknown.
+  - **Lesson:** with only 24 validation people, a handful of voices decide every number. More calls from the same people don't fix that. Confirming a 10% target needs more *people* (e.g. score on the test people once, at the end, or regroup validation).
+- **Operating point (terms and the final comparison, 8 Dec).**
+  - *Class weighting:* training counts errors on rarer states more (inverse class frequency). Clip training: angry ×2.14, distressed ×1.35. **Call training: angry ×7.1, distressed ×4.74** (in practice calls most seconds are calm). It makes all three states equally important (best UAR), but it also raises the model's prior for "distressed", so it says distressed more often than the data supports (**prior shift**; Saerens et al. 2002; Tian et al. 2020).
+  - *Distressed scaling factor m (post-hoc prior correction):* each second, the distressed probability is multiplied by m and the three probabilities are renormalised to sum to 1. A second counts as distressed only if m × P(distressed) is larger than both other probabilities, i.e. P(distressed) must be at least 1/m times the larger of P(calm) and P(angry). m = 1 changes nothing. Undoing the call model's distressed class weight exactly would be m = 1/4.74 ≈ 0.21, so **the chosen m ≈ 0.28 is close to simply undoing the class weight** (slightly less strict). Seen another way, m is a **decision threshold** on the distressed probability. Rescaling after training and re-weighting during training move along nearly the same trade-off curve (Elkan 2001; our sqrt-weights run agreed), so m is set on validation calls without retraining.
+  - *Operating point:* the m we run at. Chosen as the smallest m that keeps **recall of audible distress ≥ 95% in both halves** of the validation people. *Audible distress* = distress calls not built from clips most listeners heard as calm (section 6). *False-handoff rate* = share of calls handed off before any distress.
+  - **All five call models at their operating point, 1,152 fresh calls** (`docs/report/confirm_lean.json`; m picked on these same calls, so slightly optimistic):
+
+| Model | m | False-handoff rate |
+|---|---|---|
+| **v1 (`calls_gru_varied_s42`)** | 0.28 | **26%** |
+| Speaker-normalised | 0.09 | 27% |
+| Equal weight per person | 0.25 | 34% |
+| Noisy CREMA-D labels removed | 0.89 | 39% |
+| + natural calm speech (OMG) | 0.40 | 42% |
+
+  - **v1 stays, at m ≈ 0.28: ~26% false handoffs.** None of the four model changes beat it. The target (10%) is not reached by the model alone. m is not final: fix it on validation, check it once on the test people.
+- **Cause check C3, retrained: natural calm speech (`gru_omgcalm_s42` → `calls_gru_omgcalm_s42`, `--omg_calm`).** 1,432 OMG training clips whose human majority vote is neutral or happy also train the state head as calm (calm clips 5,823 → 7,255; validation unchanged). Clip model best round 10 (val UAR 0.771), call model best round 18.
+
+| | v1 | + natural calm |
+|---|---|---|
+| Fresh calls (1,152): false handoffs at ≥ 95% audible distress caught, both halves | **26%** | 42% |
+| Fresh calls, m picked on old calls, held out | 15.8% false, 93.9% caught | 21.7% false, 95.3% caught |
+| Real speech (OMG val, held-out videos): seconds read distressed, voted neutral / happy | 12.6% / 17.8% | **6.8% / 5.7%** |
+| … voted sad | 43.7% | 23.0% |
+| **Real speech: telling sad/fear from neutral/happy (AUC, 1 = perfect, 0.5 = chance)** | **0.77** | 0.74 |
+| Real calm clips flagged when 80% of real sad clips are flagged | **36%** | 47% |
+
+  - **No gain: v1 stays.** Natural calm data made the model say "distressed" less often on *everything*, sad included, but it did not get better at telling sad from calm, on real speech (0.77 → 0.74) or on practice calls (worse at the bar). That is a prior shift, which we already get without retraining by lowering m.
+  - **Why (hypotheses, not tested):** the OMG votes came from people who also saw the face and read the words, so "neutral" labels can be wrong for the voice alone. The calm-only addition also raised the angry/distressed class weights (2.14 → 2.66, 1.35 → 1.68). And the call stage trains only on acted calls, which may undo part of it.
+  - **The honest ceiling on real speech, measured:** v1 separates real sad from real calm at AUC 0.77. Catching 80% of real sad clips means flagging about a third of real calm clips (clip by clip, before the latch). That is the voice-only, acted-data limit as it stands.
+- **Cause check A3: dataset shortcut ("this corpus usually means distressed").** In training, the distressed share is nearly the same in every acted dataset (CREMA-D 41%, SUBESCO 40%, Hindi Kaggle 40%, RAVDESS 36%). But calm seconds read as distressed in the practice calls differ about 15× between datasets (SUBESCO 1.8%, CREMA-D 6.8%, RAVDESS 11.5%, Hindi Kaggle 26.7%; `compare_call_models.json`). **Ruled out as the explanation for the spread:** the label mix per dataset is flat, so the model can't have learned "dataset X = distressed" from it. The spread itself is still unexplained. Hindi Kaggle has only 2 validation people, so its number is shaky.
+- **Cause check C3: natural (not acted) speech (`scripts/check_natural_speech.py`, `docs/report/natural_speech.json`).** v1 reads single clips. The OMG-Emotion validation clips are real YouTube speech, grouped by OMG's human majority vote (those people saw the video, so it's not a voice-only vote).
+
+| Clips | Seconds read distressed |
+|---|---|
+| Acted calm, SUBESCO / CREMA-D | 1.8% / 4.7% |
+| Acted calm, Hindi Kaggle / RAVDESS | 16.5% / 22.1% |
+| **Natural, people voted neutral** (175 clips) | **12.6%** |
+| **Natural, people voted happy** (119) | **17.8%** |
+| Natural, people voted sad (68) | 43.7% |
+| Natural, people voted anger (53) | 27.3% |
+
+  - **Found:** on real speech, v1 reads neutral/happy people as distressed 3–4× more often than on acted CREMA-D calm. It still separates sad (44%) from neutral (13%), but much less cleanly than on acted data.
+  - **This matters beyond the 127:** the practice calls are built only from acted clips, so 127/288 probably **understates** false handoffs on real calls. Research confirms that models trained on acted emotion degrade on natural speech (Kawaoto et al., RANLP 2025, anger in service calls; Lai et al. 2015: natural speech carries different cues such as disfluencies; EMOVOME 2024: lower scores on spontaneous speech than on RAVDESS).
+  - **Why (hypothesis):** the state head has never seen natural calm speech. OMG only trains the arousal/valence head, so "calm" means "acted calm" to the model. Test: add natural-speech clips that people voted neutral/happy as calm training examples (OMG train split; check its licence first, see DATASETS.md), then compare false handoffs on the practice calls and on OMG neutral/happy. Caveat: OMG votes include the face and words, not only the voice.
 - Even 2–8% wrong seconds gives 27–44% false handoffs: a call has dozens of calm seconds and 2 bad out of 3 is enough. For the current rule to work, wrong "distressed" seconds on calm people must get close to zero. Noise makes this only a little worse.
+
+### 8–9 Dec night: live mic test, and emotion2vec+ as a trial engine
+
+**What broke.** Sohan spoke calmly into the laptop mic (`scripts/lucent_demo.py --mic --cpu`). v1 read him as distressed from second 6 and handed off at 7 s; over 63 seconds of speech, 61 read distressed (0.8–0.98 after scaling). Audio is saved locally in `data/runs/` (never committed).
+
+**Causes tested** (scripts in the session scratchpad; numbers here):
+| Hypothesis | Test | Result |
+|---|---|---|
+| Too loud (WavLM gets the raw waveform) | His speech was −18.7 dBFS vs CREMA-D calm −28.7. Matched the level | Still 0.78 distressed. Calm CREMA-D also stays calm at −15 dB or +10 dB with clipping. **Ruled out** |
+| Missing or extra high frequencies | Cut everything above 4 kHz | Still 0.77. **Ruled out** |
+| Clipping | Counted samples above 0.98 | 10 of 164,000. **Ruled out** |
+| Room echo (no echo in our training augmentation; MUSAN adds noise only) | Simulated rooms on calm CREMA-D, 14 callers | P(distressed) 0.03 → 0.12 / 0.14 / 0.19 at RT60 0.3 / 0.5 / 0.8 s; handoffs 0 → 1 / 3 / 5 of 14. **Part of the cause, not all of it** |
+| Speaker → mic loop | Played calm clips through the laptop speakers | Inconclusive: the mic array removed most of the playback (median −96 dBFS) |
+| Acted training data vs a real voice | Same audio through a model trained on real speech (below) | **Main cause** |
+
+Calm validation voices through the same live pipeline: CREMA-D 0.03, RAVDESS 0.06, SUBESCO 0.04, MaSERC 0.11, Hindi Kaggle 0.22 vs Sohan 0.81. Published work reports the same acted → real drop and the same fixes: room echo augmentation, unsupervised domain adaptation, or about an hour of labelled real data (sources in JUDGE_QA.md).
+
+**emotion2vec+ large** (FunASR, Hugging Face `emotion2vec/emotion2vec_plus_large`, fine-tuned on ~42.5k hours of pseudo-labelled real speech). Used unchanged; its 9 labels map to ours: neutral + happy = calm, angry + disgusted = angry, sad + fearful = distressed (surprised / other / unknown dropped, rest renormalised). It scores the last 3 s as a whole: no memory, no arousal/valence. Code: `E2VDetector` in `lucent/pipeline.py`; `--engine e2v-large` in `scripts/lucent_demo.py` and `scripts/run_live_calls.py`; `scripts/rescore_live_calls.py` re-scores saved calls at other m.
+
+| Check | v1 (WavLM + call GRU) | emotion2vec+ large |
+|---|---|---|
+| Sohan, 63 s calm on the laptop mic | distressed 61 of 63 s, handoff at 7 s | neutral ~55 of 63 s; sad at 29, 40, 51–52, 65–66 s (he said he was tired) |
+| Sohan, live demo 9 Dec 00:52, 46 s: calm, then acted angry, then acted scared/intimidated (`data/runs/run_20261209_005202`) | not run | calm 3–27 s and 30–38 s, angry 28–29 s, distressed 39–43 s, handoff at 40 s. **All three matched what he did** (his own report; one person) |
+| Speed inside the live demo, laptop CPU | ~200 ms | **669 ms median: over the 500 ms target** (mic, server and page share the CPU). GPU: 46 ms |
+| CREMA-D validation clips, calm / angry / distressed read right | n/a | 24/25, 12/13, 24/26 (but CREMA-D may be in its training data: not checked) |
+| Speed, 3 s window, laptop CPU | ~340 ms | 415 ms median, 452 max (under 500) |
+| m picked on practice calls seed 0 (≥95% audible distress caught, both halves) | 0.28 (picked 8 Dec) | 0.013: it is very sure of itself (often > 0.99), so m must be tiny |
+| **Fresh practice calls (seed 1, 288), live pipeline, m picked elsewhere** | **32.6% false handoffs**, 98.5% caught | **14.9% false handoffs**, 96.1% caught (A 95.3%, B 97.1%) |
+| Same fresh calls, false handoffs by dataset | CREMA-D 44/168, Hindi 23/24, RAVDESS 19/48, SUBESCO 8/48 | CREMA-D 14/168, **Hindi 24/24**, RAVDESS 0/48, SUBESCO 5/48 |
+
+Notes:
+- v1 live on fresh calls (32.6%) is worse than v1 offline on the same calls (22.2%); the live 3 s window is not the same as whole clips.
+- emotion2vec+'s validation numbers may be flattering if CREMA-D was in its training data. The fair test is still real voices on the laptop mic, with more than one person.
+- **Hindi calm is handed off on every call by both engines** (only 2 Hindi validation people). Open.
+- Licence: FunASR model licence v1.1 (credit the source, keep the model name; text says "for reference and learning purposes"; no commercial clause). Worth confirming with the organisers before a sponsor demo. Install: `pip install funasr` but NOT librosa: librosa brings `soxr`, whose DLL Windows Smart App Control blocks, which breaks transformers' WavLM import. `E2VDetector` stubs librosa for FunASR.
+- Status: trial engine, switchable. v1 is not changed. The test set is untouched.
 
 Graphs for all of this: `docs/report/Lucent_training_report.pdf` (`scripts/make_report.py`).
 

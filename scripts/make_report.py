@@ -256,8 +256,9 @@ def weights_page(pdf, st):
          "emotions count more ('weights'). Too strong, and it starts calling calm people upset.",
          "Left: of all calm clips, the share recognised as calm. Right: the overall score (UAR = how well each emotion "
          "is recognised, averaged over the three; 0.33 = guessing). Both are averages of 3 training runs.",
-         "Softer weights recognise calm people better (0.69 → 0.73) with the same overall score. Fewer calm borrowers "
-         "would be mistaken for upset ones.")
+         "Softer weights recognise calm people better (0.69 → 0.73) with the same overall score. Measured later (8 Dec): "
+         "class weights also raise the model's prior for 'distressed' (prior shift). Correcting it after training, without "
+         "retraining, cuts wrong handoffs from 44% to 26% of calls at the same safety level (page 15).")
 
 
 def training_curve_page(pdf):
@@ -453,7 +454,9 @@ def latch_page(pdf, tag):
          "choose a setting on one group, then score it on the other group it never saw. Right chart = that unseen score.",
          f"Settings that cut wrong handoffs (left) miss more distress on unseen people (right). Chosen on one half and "
          f"scored on the other, the best-looking setting caught only {100 * h.get('caught', 0):.0f}% of distress. "
-         f"Decision for now: keep the current rule (safest); fix wrong handoffs in the model instead (page 13).")
+         f"REPLACED (8 Dec): this counted every acted sad/fear clip as distress to catch. That assumption broke (page "
+         f"14), so safety is now counted on audible distress and the operating point is set by rescaling the "
+         f"distressed probability (page 15).")
 
 
 def example_call_page(pdf, model):
@@ -535,8 +538,148 @@ def people_page(pdf, model):
          f"readings. Most people ({len(keys) - zero} of 24) have at least one. 3 people stand out: while calm, they are "
          f"read as distressed {top3_calm:.0f}% of the time (everyone else: {rest_calm:.0f}%), so their normal voice "
          f"sounds distressed to the model. For the others, a few short wrong seconds are enough to set off the rule. "
-         f"Next fix, to be tested: compare each borrower with their own first seconds (personal baseline). We do not "
-         f"yet know how many mistakes it removes.")
+         f"REPLACED (8 Dec): the planned fix, comparing each borrower with their own normal voice, was tested and gave "
+         f"no gain, nor did 3 other model changes (page 16).")
+
+
+def label_noise_page(pdf):
+    ln = jload(REP / "label_noise.json")
+    if not ln:
+        return
+    tr = ln["training_labels_vs_what_listeners_heard (CREMA-D, voice only)"]
+    fig = new_fig("14. Do the 'distressed' clips sound distressed? Often not")
+    ax = fig.add_subplot(1, 1, 1)
+    heard = ["calm", "distressed", "angry", "other", "tie"]
+    cols = [C["calm"], C["distressed"], C["angry"], C["chance"], "#DDDDDD"]
+    labs = {"calm": "Labelled calm", "distressed": "Labelled distressed\n(acted sad / fear)", "angry": "Labelled angry"}
+    rows = [k for k in ("distressed", "calm", "angry") if k in tr]
+    for i, lab in enumerate(rows):
+        left = 0
+        for h, col in zip(heard, cols):
+            v = 100 * tr[lab].get(h, 0)
+            ax.barh(i, v, left=left, color=col, height=0.6, label=(h if h != "tie" else "no majority") if i == 0 else None)
+            if v >= 6:
+                ax.text(left + v / 2, i, f"{v:.0f}%", ha="center", va="center", color="white", fontweight="bold")
+            left += v
+    ax.set_yticks(range(len(rows)), [f"{labs[r]}\n({tr[r]['clips']:,} clips)" for r in rows])
+    ax.invert_yaxis()
+    ax.set_xlim(0, 100)
+    ax.set_xlabel("what most listeners heard, voice only (% of clips)")
+    ax.legend(frameon=False, ncol=5, loc="lower left", bbox_to_anchor=(-0.02, 1.01), fontsize=10.5, columnspacing=1)
+    fig.subplots_adjust(left=0.2)
+    page(pdf, fig, "14_label_noise",
+         "Every training clip carries the emotion the actor was asked to show. If listeners hear something else, the "
+         "model is taught to call calm-sounding voices distressed, and our safety test punishes it for not doing so.",
+         "CREMA-D's own listener study (2,443 raters, about 9-10 per clip, voice only; Cao et al. 2014). Each bar is one "
+         "label in our CREMA-D training clips; colours show what most listeners heard.",
+         "56% of the clips acted as sad or fear sound calm (neutral or happy) to most listeners; only 31% sound distressed. 40% of "
+         "our validation distress calls are built from such clips. Decision (8 Dec): Lucent detects distress people can "
+         "hear; distress that sounds calm is a stated limit, and quiet giving-up during a call is the resigned rule's job.")
+
+
+def operating_point_page(pdf):
+    cl = jload(REP / "confirm_lean.json")
+    if not cl:
+        return
+    v1 = cl["models"]["calls_gru_varied_s42"]
+    curve = v1["fresh_curve"]
+    best = v1["fresh_best_at_95_both_halves(m,false_rate,caught_A,caught_B)"]
+    fig = new_fig("15. Operating point: wrong handoffs vs. missed distress")
+    ax = fig.add_subplot(1, 1, 1)
+    x = [100 * c[1] for c in curve]
+    y = [100 * min(c[2], c[3]) for c in curve]
+    ax.plot(x, y, color=C["gru"], lw=2.5, marker="o", ms=4)
+    one = min(curve, key=lambda c: abs(c[0] - 1))
+    for c, lbl, col in [(one, "m = 1 (raw model)", C["bad"]), (best, f"m = {best[0]:.2f} (chosen)", C["good"])]:
+        ax.scatter([100 * c[1]], [100 * min(c[2], c[3])], s=160, color=col, zorder=4)
+        ax.annotate(f"{lbl}\n{100 * c[1]:.0f}% wrong handoffs", (100 * c[1], 100 * min(c[2], c[3])),
+                    xytext=(100 * c[1] + 3, 100 * min(c[2], c[3]) - 6), fontsize=11.5, color=col)
+    ax.axhline(95, color=C["bad"], ls="--")
+    ax.text(max(x), 95.4, "safety bar: 95%", ha="right", color=C["bad"], fontsize=11)
+    ax.axvline(10, color=C["good"], ls=":")
+    ax.text(10.5, min(y) + 1, "target: 10%", color=C["good"], fontsize=11)
+    ax.set_xlabel("false-handoff rate: calls handed off before any distress (%)")
+    ax.set_ylabel("recall of audible distress,\nworse half of the people (%)")
+    ax.set_ylim(min(y) - 3, 101)
+    page(pdf, fig, "15_operating_point",
+         "Class weights make the model over-predict 'distressed' (prior shift). After training, the distressed "
+         "probability is multiplied by a scaling factor m and the three probabilities renormalised: a decision "
+         "threshold. Lower m = fewer wrong handoffs, but more missed distress.",
+         "Each dot is one value of m (0.01 to 5) on 1,152 fresh practice calls of the 24 validation people. Down = "
+         "more missed distress (worse half of the people, so luck in one half can't hide it); left = fewer wrong "
+         "handoffs.",
+         f"The raw model hands off 44% of calls wrongly. The smallest m that keeps ≥ 95% recall is {best[0]:.2f}, "
+         f"close to undoing the call model's distressed class weight (1/4.74 = 0.21): {100 * best[1]:.0f}% wrong "
+         f"handoffs. m was picked on these same calls, so this is slightly optimistic; it is fixed on validation and "
+         f"checked once on the test people. Earlier, 15% looked reachable on 288 calls; it did not hold here.")
+
+
+def model_changes_page(pdf):
+    cl = jload(REP / "confirm_lean.json")
+    if not cl:
+        return
+    names = [("calls_gru_varied_s42", "v1\n(kept)"), ("calls_gru_spknorm_s42", "Speaker\nnormalisation"),
+             ("calls_gru_personw_s42", "Equal weight\nper person"), ("calls_gru_noisyout_s42", "Noisy labels\nremoved"),
+             ("calls_gru_omgcalm_s42", "+ natural\ncalm speech")]
+    names = [(k, l) for k, l in names if k in cl["models"]]
+    v = [100 * cl["models"][k]["fresh_best_at_95_both_halves(m,false_rate,caught_A,caught_B)"][1] for k, _ in names]
+    fig = new_fig("16. Four model changes tested: none beat v1")
+    ax = fig.add_subplot(1, 1, 1)
+    ax.bar(range(len(v)), v, color=[C["gru"]] + [C["chance"]] * (len(v) - 1), width=0.6)
+    label_bars(ax, range(len(v)), v, lambda z: f"{z:.0f}%", 1)
+    ax.axhline(10, color=C["good"], ls=":")
+    ax.text(len(v) - 0.5, 11, "target 10%", ha="right", color=C["good"], fontsize=11)
+    ax.set_xticks(range(len(v)), [l for _, l in names])
+    ax.set_ylabel("false-handoff rate at ≥ 95% recall\nof audible distress (%)")
+    ax.set_ylim(0, max(v) * 1.2)
+    page(pdf, fig, "16_model_changes",
+         "Each change tested one suspected cause of wrong handoffs. Comparing them at the same safety level is the only "
+         "fair way: any model can make fewer wrong handoffs by missing more distress.",
+         "Each bar is a retrained model (clip model, then call model), each at its own best scaling factor m, on the "
+         "same 1,152 fresh practice calls.",
+         "Speaker normalisation: who is speaking explains only 3.6% of feature differences. Equal weight per person: "
+         "the same few people still cause most mistakes. Noisy labels removed and natural calm speech: the model says "
+         "'distressed' less on everything but separates sad from calm no better. With 24 validation people, a handful "
+         "of voices swing every number.")
+
+
+def natural_speech_page(pdf):
+    a = jload(REP / "natural_speech.json")
+    b = jload(REP / "natural_speech_calls_gru_omgcalm_s42.json")
+    sep = jload(REP / "natural_separation.json")
+    if not a:
+        return
+    groups = [("acted calm: crema-d", "Acted calm\n(CREMA-D)"), ("acted calm: subesco", "Acted calm\n(SUBESCO)"),
+              ("natural (OMG), people voted: neutral", "Real speech,\nvoted neutral"),
+              ("natural (OMG), people voted: happy", "Real speech,\nvoted happy"),
+              ("natural (OMG), people voted: sad", "Real speech,\nvoted sad")]
+    fig = new_fig("17. Real (not acted) speech: calm people read as distressed more often")
+    ax = fig.add_subplot(1, 1, 1)
+    xs = np.arange(len(groups))
+    va = [100 * a[g]["share_of_seconds_read_distressed"] for g, _ in groups]
+    ax.bar(xs - 0.2, va, width=0.4, color=C["gru"], label="v1")
+    label_bars(ax, xs - 0.2, va, lambda z: f"{z:.0f}%", 0.8)
+    if b:
+        vb = [100 * b[g]["share_of_seconds_read_distressed"] for g, _ in groups]
+        ax.bar(xs + 0.2, vb, width=0.4, color=C["chance"], label="+ natural calm speech")
+        label_bars(ax, xs + 0.2, vb, lambda z: f"{z:.0f}%", 0.8)
+    ax.set_xticks(xs, [l for _, l in groups])
+    ax.set_ylabel("seconds read as distressed (%)")
+    ax.legend(frameon=False)
+    auc = ""
+    if sep:
+        m = sep["models"]
+        auc = (f" Telling real sad/fear from real neutral/happy (AUC, 0.5 = chance): v1 "
+               f"{m['calls_gru_varied_s42']['auc_sad_fear_vs_neutral_happy']:.2f}, with natural calm speech "
+               f"{m['calls_gru_omgcalm_s42']['auc_sad_fear_vs_neutral_happy']:.2f}.")
+    page(pdf, fig, "17_natural_speech",
+         "Our practice calls are built from acted clips. Real borrowers are not actors, so false alarms on real speech "
+         "matter more than on acted speech.",
+         "Single clips, each read on its own. Real speech = OMG-Emotion YouTube clips from held-out videos, grouped by "
+         "what people voted (they also saw the video). Bars = share of seconds the model reads as distressed.",
+         "v1 reads real neutral/happy speech as distressed about 3× as often as acted calm, so real-call false handoffs "
+         "are likely higher than on practice calls. Adding natural calm clips lowered every bar, sad included, without "
+         "better separation." + auc + " Catching 80% of real sad clips flags about a third of real calm clips.")
 
 
 def summary_lines(st, ege):
@@ -550,8 +693,14 @@ def summary_lines(st, ege):
     out.append("In whole calls, memory makes readings steadier and cuts wrong handoffs; checked twice.")
     out.append("We found and removed a hidden shortcut: the model had learned when distress usually starts in our "
                "practice calls.")
-    out.append("Wrong handoffs remain the main problem. Changing the handoff rule alone was not safe; the next fix is "
-               "comparing each borrower with their own normal voice.")
+    cl = jload(REP / "confirm_lean.json")
+    if cl:
+        v1 = cl["models"]["calls_gru_varied_s42"]["fresh_best_at_95_both_halves(m,false_rate,caught_A,caught_B)"]
+        out.append(f"Wrong handoffs: 44% of calm calls with the raw model. Rescaling the 'distressed' probability after "
+                   f"training (undoing the class-weight prior shift) brings it to {100 * v1[1]:.0f}% while still catching "
+                   f"≥ 95% of audible distress (1,152 fresh practice calls). Target: 10%.")
+    out.append("Four model changes (speaker normalisation, equal weight per person, removing noisy labels, natural calm "
+               "speech) did not beat that. Boundary decided: Lucent catches distress people can hear.")
     return out
 
 
@@ -578,6 +727,10 @@ def main():
         latch_page(pdf, "_varied")
         example_call_page(pdf, model)
         people_page(pdf, model)
+        label_noise_page(pdf)
+        operating_point_page(pdf)
+        model_changes_page(pdf)
+        natural_speech_page(pdf)
     DOWNLOADS.mkdir(exist_ok=True)
     shutil.copy(PDF, DOWNLOADS / PDF.name)
     print(f"wrote {PDF} ({len(list(FIG.glob('*.png')))} figures) and copied to {DOWNLOADS}")

@@ -12,6 +12,190 @@
    "median_delay_s": 3.0,
    "false_from_worst_3_people": 32,
    "people_with_no_false": 2,
+   "fixed_safety": {
+    "best_at_95": {
+     "m": 1.0,
+     "false": 127,
+     "caught_A": 1.0,
+     "caught_B": 0.975
+    },
+    "curve": [
+     {
+      "m": 0.2,
+      "false": 63,
+      "caught_A": 0.985,
+      "caught_B": 0.891
+     },
+     {
+      "m": 0.224,
+      "false": 64,
+      "caught_A": 1.0,
+      "caught_B": 0.891
+     },
+     {
+      "m": 0.252,
+      "false": 64,
+      "caught_A": 1.0,
+      "caught_B": 0.909
+     },
+     {
+      "m": 0.282,
+      "false": 67,
+      "caught_A": 1.0,
+      "caught_B": 0.907
+     },
+     {
+      "m": 0.317,
+      "false": 70,
+      "caught_A": 1.0,
+      "caught_B": 0.907
+     },
+     {
+      "m": 0.355,
+      "false": 75,
+      "caught_A": 1.0,
+      "caught_B": 0.904
+     },
+     {
+      "m": 0.399,
+      "false": 80,
+      "caught_A": 1.0,
+      "caught_B": 0.9
+     },
+     {
+      "m": 0.447,
+      "false": 84,
+      "caught_A": 1.0,
+      "caught_B": 0.917
+     },
+     {
+      "m": 0.502,
+      "false": 90,
+      "caught_A": 1.0,
+      "caught_B": 0.917
+     },
+     {
+      "m": 0.563,
+      "false": 95,
+      "caught_A": 1.0,
+      "caught_B": 0.915
+     },
+     {
+      "m": 0.631,
+      "false": 97,
+      "caught_A": 1.0,
+      "caught_B": 0.913
+     },
+     {
+      "m": 0.708,
+      "false": 107,
+      "caught_A": 1.0,
+      "caught_B": 0.905
+     },
+     {
+      "m": 0.795,
+      "false": 115,
+      "caught_A": 1.0,
+      "caught_B": 0.905
+     },
+     {
+      "m": 0.891,
+      "false": 120,
+      "caught_A": 1.0,
+      "caught_B": 0.929
+     },
+     {
+      "m": 1.0,
+      "false": 127,
+      "caught_A": 1.0,
+      "caught_B": 0.975
+     },
+     {
+      "m": 1.122,
+      "false": 130,
+      "caught_A": 1.0,
+      "caught_B": 0.975
+     },
+     {
+      "m": 1.258,
+      "false": 139,
+      "caught_A": 1.0,
+      "caught_B": 0.973
+     },
+     {
+      "m": 1.412,
+      "false": 145,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 1.584,
+      "false": 153,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 1.777,
+      "false": 164,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 1.993,
+      "false": 177,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 2.236,
+      "false": 184,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 2.508,
+      "false": 190,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 2.814,
+      "false": 200,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 3.157,
+      "false": 211,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 3.542,
+      "false": 219,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 3.973,
+      "false": 226,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 4.457,
+      "false": 231,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 5.0,
+      "false": 240,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     }
+    ]
+   },
    "starts_distressed": {
     "calls": 144,
     "caught": 141,
@@ -57,6 +241,246 @@
     }
    }
   },
+  "calls_gru_personw_s42": {
+   "false": 125,
+   "calls": 288,
+   "caught": 92,
+   "distress_calls": 94,
+   "caught_rate": 0.9787,
+   "caught_half_A": 1.0,
+   "caught_half_B": 0.9556,
+   "median_delay_s": 2.8499999999999996,
+   "false_from_worst_3_people": 33,
+   "people_with_no_false": 4,
+   "fixed_safety": {
+    "best_at_95": {
+     "m": 0.355,
+     "false": 104,
+     "caught_A": 1.0,
+     "caught_B": 0.961
+    },
+    "curve": [
+     {
+      "m": 0.2,
+      "false": 100,
+      "caught_A": 1.0,
+      "caught_B": 0.942
+     },
+     {
+      "m": 0.224,
+      "false": 101,
+      "caught_A": 1.0,
+      "caught_B": 0.941
+     },
+     {
+      "m": 0.252,
+      "false": 103,
+      "caught_A": 1.0,
+      "caught_B": 0.941
+     },
+     {
+      "m": 0.282,
+      "false": 103,
+      "caught_A": 1.0,
+      "caught_B": 0.941
+     },
+     {
+      "m": 0.317,
+      "false": 104,
+      "caught_A": 1.0,
+      "caught_B": 0.941
+     },
+     {
+      "m": 0.355,
+      "false": 104,
+      "caught_A": 1.0,
+      "caught_B": 0.961
+     },
+     {
+      "m": 0.399,
+      "false": 106,
+      "caught_A": 1.0,
+      "caught_B": 0.96
+     },
+     {
+      "m": 0.447,
+      "false": 109,
+      "caught_A": 1.0,
+      "caught_B": 0.959
+     },
+     {
+      "m": 0.502,
+      "false": 112,
+      "caught_A": 1.0,
+      "caught_B": 0.957
+     },
+     {
+      "m": 0.563,
+      "false": 112,
+      "caught_A": 1.0,
+      "caught_B": 0.957
+     },
+     {
+      "m": 0.631,
+      "false": 113,
+      "caught_A": 1.0,
+      "caught_B": 0.957
+     },
+     {
+      "m": 0.708,
+      "false": 117,
+      "caught_A": 1.0,
+      "caught_B": 0.957
+     },
+     {
+      "m": 0.795,
+      "false": 120,
+      "caught_A": 1.0,
+      "caught_B": 0.956
+     },
+     {
+      "m": 0.891,
+      "false": 124,
+      "caught_A": 1.0,
+      "caught_B": 0.956
+     },
+     {
+      "m": 1.0,
+      "false": 125,
+      "caught_A": 1.0,
+      "caught_B": 0.956
+     },
+     {
+      "m": 1.122,
+      "false": 130,
+      "caught_A": 1.0,
+      "caught_B": 0.955
+     },
+     {
+      "m": 1.258,
+      "false": 134,
+      "caught_A": 1.0,
+      "caught_B": 0.953
+     },
+     {
+      "m": 1.412,
+      "false": 138,
+      "caught_A": 1.0,
+      "caught_B": 0.951
+     },
+     {
+      "m": 1.584,
+      "false": 141,
+      "caught_A": 1.0,
+      "caught_B": 0.976
+     },
+     {
+      "m": 1.777,
+      "false": 145,
+      "caught_A": 1.0,
+      "caught_B": 0.974
+     },
+     {
+      "m": 1.993,
+      "false": 149,
+      "caught_A": 1.0,
+      "caught_B": 0.974
+     },
+     {
+      "m": 2.236,
+      "false": 153,
+      "caught_A": 1.0,
+      "caught_B": 0.974
+     },
+     {
+      "m": 2.508,
+      "false": 159,
+      "caught_A": 1.0,
+      "caught_B": 0.973
+     },
+     {
+      "m": 2.814,
+      "false": 164,
+      "caught_A": 1.0,
+      "caught_B": 0.971
+     },
+     {
+      "m": 3.157,
+      "false": 166,
+      "caught_A": 1.0,
+      "caught_B": 0.971
+     },
+     {
+      "m": 3.542,
+      "false": 173,
+      "caught_A": 1.0,
+      "caught_B": 0.971
+     },
+     {
+      "m": 3.973,
+      "false": 178,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 4.457,
+      "false": 184,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 5.0,
+      "false": 187,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     }
+    ]
+   },
+   "starts_distressed": {
+    "calls": 144,
+    "caught": 142,
+    "caught_rate": 0.9861,
+    "median_seconds_to_handoff": 3.0
+   },
+   "groups": {
+    "dataset:crema-d": {
+     "calls": 168,
+     "false_rate": 0.458,
+     "caught_rate": 1.0,
+     "calm_seconds_read_distressed": 0.066
+    },
+    "dataset:hindi_kaggle": {
+     "calls": 24,
+     "false_rate": 0.625,
+     "caught_rate": 0.833,
+     "calm_seconds_read_distressed": 0.268
+    },
+    "dataset:ravdess": {
+     "calls": 48,
+     "false_rate": 0.375,
+     "caught_rate": 1.0,
+     "calm_seconds_read_distressed": 0.073
+    },
+    "dataset:subesco": {
+     "calls": 48,
+     "false_rate": 0.312,
+     "caught_rate": 0.944,
+     "calm_seconds_read_distressed": 0.03
+    },
+    "gender:F": {
+     "calls": 144,
+     "false_rate": 0.472,
+     "caught_rate": 1.0,
+     "calm_seconds_read_distressed": 0.095
+    },
+    "gender:M": {
+     "calls": 144,
+     "false_rate": 0.396,
+     "caught_rate": 0.96,
+     "calm_seconds_read_distressed": 0.055
+    }
+   }
+  },
   "calls_gru_spknorm_s42": {
    "false": 139,
    "calls": 288,
@@ -68,6 +492,190 @@
    "median_delay_s": 2.6999999999999993,
    "false_from_worst_3_people": 32,
    "people_with_no_false": 1,
+   "fixed_safety": {
+    "best_at_95": {
+     "m": 0.447,
+     "false": 120,
+     "caught_A": 1.0,
+     "caught_B": 0.958
+    },
+    "curve": [
+     {
+      "m": 0.2,
+      "false": 101,
+      "caught_A": 1.0,
+      "caught_B": 0.898
+     },
+     {
+      "m": 0.224,
+      "false": 104,
+      "caught_A": 1.0,
+      "caught_B": 0.898
+     },
+     {
+      "m": 0.252,
+      "false": 106,
+      "caught_A": 1.0,
+      "caught_B": 0.918
+     },
+     {
+      "m": 0.282,
+      "false": 106,
+      "caught_A": 1.0,
+      "caught_B": 0.918
+     },
+     {
+      "m": 0.317,
+      "false": 110,
+      "caught_A": 1.0,
+      "caught_B": 0.917
+     },
+     {
+      "m": 0.355,
+      "false": 116,
+      "caught_A": 1.0,
+      "caught_B": 0.917
+     },
+     {
+      "m": 0.399,
+      "false": 119,
+      "caught_A": 1.0,
+      "caught_B": 0.938
+     },
+     {
+      "m": 0.447,
+      "false": 120,
+      "caught_A": 1.0,
+      "caught_B": 0.958
+     },
+     {
+      "m": 0.502,
+      "false": 123,
+      "caught_A": 1.0,
+      "caught_B": 0.957
+     },
+     {
+      "m": 0.563,
+      "false": 129,
+      "caught_A": 1.0,
+      "caught_B": 0.956
+     },
+     {
+      "m": 0.631,
+      "false": 131,
+      "caught_A": 1.0,
+      "caught_B": 0.956
+     },
+     {
+      "m": 0.708,
+      "false": 131,
+      "caught_A": 1.0,
+      "caught_B": 0.956
+     },
+     {
+      "m": 0.795,
+      "false": 132,
+      "caught_A": 1.0,
+      "caught_B": 0.956
+     },
+     {
+      "m": 0.891,
+      "false": 137,
+      "caught_A": 1.0,
+      "caught_B": 0.956
+     },
+     {
+      "m": 1.0,
+      "false": 139,
+      "caught_A": 1.0,
+      "caught_B": 0.978
+     },
+     {
+      "m": 1.122,
+      "false": 141,
+      "caught_A": 1.0,
+      "caught_B": 0.978
+     },
+     {
+      "m": 1.258,
+      "false": 144,
+      "caught_A": 1.0,
+      "caught_B": 0.977
+     },
+     {
+      "m": 1.412,
+      "false": 153,
+      "caught_A": 1.0,
+      "caught_B": 0.975
+     },
+     {
+      "m": 1.584,
+      "false": 160,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 1.777,
+      "false": 166,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 1.993,
+      "false": 169,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 2.236,
+      "false": 176,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 2.508,
+      "false": 179,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 2.814,
+      "false": 184,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 3.157,
+      "false": 185,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 3.542,
+      "false": 193,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 3.973,
+      "false": 199,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 4.457,
+      "false": 201,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     },
+     {
+      "m": 5.0,
+      "false": 206,
+      "caught_A": 1.0,
+      "caught_B": 1.0
+     }
+    ]
+   },
    "starts_distressed": {
     "calls": 144,
     "caught": 137,
@@ -110,6 +718,241 @@
      "false_rate": 0.493,
      "caught_rate": 0.979,
      "calm_seconds_read_distressed": 0.078
+    }
+   }
+  },
+  "calls_gru_noisyout_s42": {
+   "false": 120,
+   "calls": 288,
+   "caught": 91,
+   "distress_calls": 95,
+   "caught_rate": 0.9579,
+   "caught_half_A": 1.0,
+   "caught_half_B": 0.907,
+   "median_delay_s": 2.6999999999999993,
+   "false_from_worst_3_people": 35,
+   "people_with_no_false": 3,
+   "fixed_safety": {
+    "best_at_95": null,
+    "curve": [
+     {
+      "m": 0.2,
+      "false": 83,
+      "caught_A": 0.984,
+      "caught_B": 0.88
+     },
+     {
+      "m": 0.224,
+      "false": 83,
+      "caught_A": 0.984,
+      "caught_B": 0.88
+     },
+     {
+      "m": 0.252,
+      "false": 87,
+      "caught_A": 0.984,
+      "caught_B": 0.88
+     },
+     {
+      "m": 0.282,
+      "false": 87,
+      "caught_A": 0.984,
+      "caught_B": 0.88
+     },
+     {
+      "m": 0.317,
+      "false": 88,
+      "caught_A": 0.983,
+      "caught_B": 0.88
+     },
+     {
+      "m": 0.355,
+      "false": 92,
+      "caught_A": 0.983,
+      "caught_B": 0.896
+     },
+     {
+      "m": 0.399,
+      "false": 95,
+      "caught_A": 0.983,
+      "caught_B": 0.896
+     },
+     {
+      "m": 0.447,
+      "false": 101,
+      "caught_A": 0.983,
+      "caught_B": 0.894
+     },
+     {
+      "m": 0.502,
+      "false": 103,
+      "caught_A": 0.982,
+      "caught_B": 0.915
+     },
+     {
+      "m": 0.563,
+      "false": 105,
+      "caught_A": 0.982,
+      "caught_B": 0.913
+     },
+     {
+      "m": 0.631,
+      "false": 106,
+      "caught_A": 0.982,
+      "caught_B": 0.913
+     },
+     {
+      "m": 0.708,
+      "false": 110,
+      "caught_A": 0.982,
+      "caught_B": 0.911
+     },
+     {
+      "m": 0.795,
+      "false": 113,
+      "caught_A": 0.981,
+      "caught_B": 0.909
+     },
+     {
+      "m": 0.891,
+      "false": 116,
+      "caught_A": 0.981,
+      "caught_B": 0.907
+     },
+     {
+      "m": 1.0,
+      "false": 120,
+      "caught_A": 1.0,
+      "caught_B": 0.907
+     },
+     {
+      "m": 1.122,
+      "false": 122,
+      "caught_A": 1.0,
+      "caught_B": 0.907
+     },
+     {
+      "m": 1.258,
+      "false": 127,
+      "caught_A": 1.0,
+      "caught_B": 0.905
+     },
+     {
+      "m": 1.412,
+      "false": 129,
+      "caught_A": 1.0,
+      "caught_B": 0.902
+     },
+     {
+      "m": 1.584,
+      "false": 130,
+      "caught_A": 1.0,
+      "caught_B": 0.902
+     },
+     {
+      "m": 1.777,
+      "false": 133,
+      "caught_A": 1.0,
+      "caught_B": 0.9
+     },
+     {
+      "m": 1.993,
+      "false": 135,
+      "caught_A": 1.0,
+      "caught_B": 0.897
+     },
+     {
+      "m": 2.236,
+      "false": 142,
+      "caught_A": 1.0,
+      "caught_B": 0.897
+     },
+     {
+      "m": 2.508,
+      "false": 144,
+      "caught_A": 1.0,
+      "caught_B": 0.892
+     },
+     {
+      "m": 2.814,
+      "false": 148,
+      "caught_A": 1.0,
+      "caught_B": 0.892
+     },
+     {
+      "m": 3.157,
+      "false": 154,
+      "caught_A": 1.0,
+      "caught_B": 0.892
+     },
+     {
+      "m": 3.542,
+      "false": 158,
+      "caught_A": 1.0,
+      "caught_B": 0.889
+     },
+     {
+      "m": 3.973,
+      "false": 159,
+      "caught_A": 1.0,
+      "caught_B": 0.917
+     },
+     {
+      "m": 4.457,
+      "false": 166,
+      "caught_A": 1.0,
+      "caught_B": 0.912
+     },
+     {
+      "m": 5.0,
+      "false": 174,
+      "caught_A": 1.0,
+      "caught_B": 0.909
+     }
+    ]
+   },
+   "starts_distressed": {
+    "calls": 144,
+    "caught": 138,
+    "caught_rate": 0.9583,
+    "median_seconds_to_handoff": 3.0
+   },
+   "groups": {
+    "dataset:crema-d": {
+     "calls": 168,
+     "false_rate": 0.363,
+     "caught_rate": 0.932,
+     "calm_seconds_read_distressed": 0.047
+    },
+    "dataset:hindi_kaggle": {
+     "calls": 24,
+     "false_rate": 0.958,
+     "caught_rate": 1.0,
+     "calm_seconds_read_distressed": 0.34
+    },
+    "dataset:ravdess": {
+     "calls": 48,
+     "false_rate": 0.5,
+     "caught_rate": 1.0,
+     "calm_seconds_read_distressed": 0.144
+    },
+    "dataset:subesco": {
+     "calls": 48,
+     "false_rate": 0.25,
+     "caught_rate": 1.0,
+     "calm_seconds_read_distressed": 0.012
+    },
+    "gender:F": {
+     "calls": 144,
+     "false_rate": 0.431,
+     "caught_rate": 1.0,
+     "calm_seconds_read_distressed": 0.083
+    },
+    "gender:M": {
+     "calls": 144,
+     "false_rate": 0.403,
+     "caught_rate": 0.917,
+     "calm_seconds_read_distressed": 0.076
     }
    }
   }

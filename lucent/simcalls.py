@@ -55,13 +55,14 @@ def feat_path(version, path):
     return FEATS / version / Path(path).with_suffix(".npy")
 
 
-def build_pools(split):
-    """speaker -> {state: [clip paths]} for people with >= 6 calm clips and some angry or distressed."""
+def build_pools(split, exclude=frozenset()):
+    """speaker -> {state: [clip paths]} for people with >= 6 calm clips and some angry or distressed.
+    exclude: clip paths left out (e.g. label-noise check, 8 Dec)."""
     pools = defaultdict(lambda: defaultdict(list))
     for r in csv.DictReader(open(DATA / "splits.csv", encoding="utf-8")):
         if r["split"] != split or r["dataset"] in SKIP or r["state"] not in STATES:
             continue
-        if feat_path("clean", r["path"]).exists():
+        if feat_path("clean", r["path"]).exists() and r["path"] not in exclude:
             pools[(r["dataset"], r["speaker"])][r["state"]].append(r["path"])
     return {k: dict(v) for k, v in pools.items()
             if len(v.get("calm", [])) >= 6 and (len(v.get("angry", [])) >= 2 or len(v.get("distressed", [])) >= 2)}

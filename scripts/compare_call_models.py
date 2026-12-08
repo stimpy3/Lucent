@@ -5,6 +5,8 @@ For each model, with the current handoff rule (unsure < 50%, any distressed, 2 o
   - "starts distressed" calls: distress from the very first second (fresh model memory)
   - per dataset/language and per gender: false-handoff rate, calm seconds read as distressed
   - share of false handoffs from the 3 worst people
+  - at fixed safety (9 Dec): the distressed reading scaled by m (0.2-5, then renormalised) = the same
+    trade-off curve as undoing class weights; fewest false handoffs where BOTH halves catch >= 95%
 
   python -I scripts/compare_call_models.py models/calls_gru_varied_s42 models/calls_gru_spknorm_s42
   -> docs/report/compare_call_models.json
@@ -50,6 +52,30 @@ def starts_distressed(model_dir, calls):
             delays.append(t)
     return {"calls": n, "caught": hit, "caught_rate": round(hit / n, 4),
             "median_seconds_to_handoff": float(np.median(delays)) if delays else None}
+
+
+def basic(calls, probs, ia):
+    """false handoffs and caught share on each half of the people."""
+    false, half = 0, {True: [0, 0], False: [0, 0]}
+    for i, (c, p) in enumerate(zip(calls, probs)):
+        t, f = handoff(p), first_distress(c)
+        if t is not None and (f is None or t < f):
+            false += 1
+        elif f is not None:
+            half[i in ia][1] += 1
+            half[i in ia][0] += int(t is not None)
+    return false, half[True][0] / max(half[True][1], 1), half[False][0] / max(half[False][1], 1)
+
+
+def fixed_safety(calls, probs, ia, floor=0.95):
+    curve = []
+    for m in np.geomspace(0.2, 5, 29):
+        q = [p * np.array([1, 1, m]) for p in probs]
+        q = [x / x.sum(1, keepdims=True) for x in q]
+        f, a, b = basic(calls, q, ia)
+        curve.append({"m": round(float(m), 3), "false": f, "caught_A": round(a, 3), "caught_B": round(b, 3)})
+    ok = [c for c in curve if min(c["caught_A"], c["caught_B"]) >= floor]
+    return {"best_at_95": min(ok, key=lambda c: c["false"]) if ok else None, "curve": curve}
 
 
 def score(model_dir):
@@ -98,13 +124,16 @@ def score(model_dir):
             "caught_half_B": round(half["B"][0] / max(half["B"][1], 1), 4),
             "median_delay_s": float(np.median(delays)) if delays else None,
             "false_from_worst_3_people": top3, "people_with_no_false": sum(1 for s in {tuple(c["speaker"]) for c in calls} if per_person[s] == 0),
+            "fixed_safety": fixed_safety(calls, probs, ia),
             "starts_distressed": starts_distressed(model_dir, calls), "groups": groups}
 
 
 def main():
     res = {Path(m).name: score(Path(m)) for m in sys.argv[1:]}
     OUT.write_text(json.dumps({"rule": "unsure < 50%, any distressed, 2 of 3", "models": res}, indent=1))
-    print(json.dumps(res, indent=1))
+    for n, r in res.items():
+        print(n, "false", r["false"], "caught A/B", r["caught_half_A"], r["caught_half_B"],
+              "| at worst half >= 95%:", r["fixed_safety"]["best_at_95"])
 
 
 if __name__ == "__main__":

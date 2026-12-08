@@ -25,6 +25,7 @@ import math
 import random
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -64,7 +65,7 @@ def load_items(splits):
         av = omg.get(r["path"]) if r["dataset"] == "omg" else aud.get(r["path"])
         if state < 0 and av is None:
             continue
-        items.append({"path": r["path"], "split": r["split"], "dataset": r["dataset"],
+        items.append({"path": r["path"], "split": r["split"], "dataset": r["dataset"], "speaker": r["speaker"],
                       "state": state, "av": av if av is not None else (math.nan, math.nan)})
     return items
 
@@ -203,6 +204,14 @@ def main():
     ap.add_argument("--av_weight", type=float, default=1.0)
     ap.add_argument("--weights", default="inverse", choices=["inverse", "sqrt"],
                     help="class weights: biggest/this (inverse) or its square root (softer)")
+    ap.add_argument("--person_weight", default="none", choices=["none", "sqrt"],
+                    help="sqrt (8 Dec): draw each clip with chance 1/sqrt(clips of its person), so people with "
+                         "many clips dominate less (full 1/n would replay 1-clip people ~1,200x)")
+    ap.add_argument("--exclude", help="text file of clip paths whose state label is dropped from training "
+                                      "(arousal/valence kept), e.g. data/exclude_heard_calm.txt")
+    ap.add_argument("--omg_calm", action="store_true",
+                    help="8 Dec: OMG-Emotion TRAINING clips whose human majority vote is neutral or happy also "
+                         "train the state head as calm (natural speech; voters saw the video too)")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--limit", type=int, default=0, help="trial: first N train and val clips")
     a = ap.parse_args()
@@ -215,6 +224,25 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
 
     train = load_items({"train"})
+    if a.omg_calm:
+        vote = {}
+        for f in ("omg_TrainVideos.csv", "omg_ValidationVideos.csv", "omg_TestVideos_WithLabels.csv"):
+            for r in csv.DictReader(open(DATA / "omg-emotion" / f, encoding="utf-8")):
+                vote[(r["video"], Path(r["utterance"]).stem)] = r["EmotionMaxVote"]
+        n = 0
+        for it in train:
+            p = Path(it["path"])
+            if it["dataset"] == "omg" and vote.get((p.parent.name, p.stem)) in ("3", "4"):  # happy, neutral
+                it["state"], n = STATES.index("calm"), n + 1
+        print(f"omg_calm: {n} natural training clips now also labelled calm", flush=True)
+    if a.exclude:
+        drop = set(Path(a.exclude).read_text(encoding="utf-8").split())
+        n = 0
+        for it in train:
+            if it["path"] in drop and it["state"] >= 0:
+                it["state"], n = -1, n + 1
+        train = [it for it in train if it["state"] >= 0 or not math.isnan(it["av"][0])]
+        print(f"exclude: dropped the state label of {n} training clips", flush=True)
     val = load_items({"val"})
     if a.limit:
         random.shuffle(train)
@@ -236,8 +264,20 @@ def main():
 
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=1e-2)
     cw = torch.tensor(weights, dtype=torch.float32, device=dev)
-    dl = torch.utils.data.DataLoader(TrainSet(train), batch_size=a.batch, shuffle=True, num_workers=a.workers,
-                                     collate_fn=collate_train, drop_last=True, persistent_workers=a.workers > 0)
+    sampler = None
+    if a.person_weight == "sqrt":
+        per = Counter((it["dataset"], it["speaker"]) for it in train)
+        pw = np.array([1 / np.sqrt(per[(it["dataset"], it["speaker"])]) for it in train])
+        sampler = torch.utils.data.WeightedRandomSampler(torch.tensor(pw, dtype=torch.double), len(train),
+                                                         replacement=True, generator=torch.Generator().manual_seed(a.seed))
+        share = pw / pw.sum()
+        top = sorted(per, key=lambda k: -per[k])[:3]
+        print("person weights sqrt; top-3 people's share of draws: "
+              f"{sum(share[i] for i, it in enumerate(train) if (it['dataset'], it['speaker']) in top):.3f} "
+              f"(was {sum(per[k] for k in top) / len(train):.3f})", flush=True)
+    dl = torch.utils.data.DataLoader(TrainSet(train), batch_size=a.batch, shuffle=sampler is None, sampler=sampler,
+                                     num_workers=a.workers, collate_fn=collate_train, drop_last=True,
+                                     persistent_workers=a.workers > 0)
     log = open(out / "log.csv", "w", newline="")
     lw = csv.writer(log)
     lw.writerow(["epoch", "loss", "val_select_uar"] + [f"{v}_{m}" for v in EVAL_VERSIONS

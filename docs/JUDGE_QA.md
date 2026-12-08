@@ -56,9 +56,10 @@ Decisions behind these answers live in [HOW_IT_WORKS.md](HOW_IT_WORKS.md) and [D
 | How do you prove no pressure after distress? | The latch is a state machine: once distressed or resigned, only handoff is allowed until the call ends. Fuzz tests try random inputs and show no escalation is ever produced. Numbers: 100,000 made-up calls, 31.7 million readings, up to 3 h long, with missing, out-of-order and nonsense readings: **0 rule breaks**. Every action, whoever proposes it, passes through one gate (`lucent/latch.py`). |
 | How do you know your tests aren't just weak? | We planted 5 bugs on purpose (reopen when calm, ignore crying, need 3 bad windows instead of 2, allow pressure after the latch, allow pressure after 1 calm window). The tests caught all 5. |
 | What if the model crashes or the audio breaks? | That window counts as "unsure". Two unsure windows out of three, or any error inside the gate, hands off to a human. Failing means handing off, never pushing. |
-| Why a 5% false-alarm rate? | A fixed, strict point for fair comparison. It can relax to 10–15%, since a false alarm only costs a human handoff. |
+| Why a 5% false-alarm rate? | For single clips: a fixed, strict point for fair comparison. For whole calls the target is ~10% of calm calls handed off (12.5% at most) while catching ≥ 95% of audible distress (decided 8 Dec); a false handoff only costs a human's time, a miss costs harm. |
 | Isn't emotion AI on employees banned? (collector tone monitor) | In the EU, reading employees' emotions at work is banned; reading customers' is high-risk but allowed. India has no such ban, but our tone monitor is framed as an **RBI conduct check** (aggression, threats; RBI recovery-agent circular 2022), not as judging the collector's emotions, and it only advises. See lesson 11 below. |
 | How did you set the handoff thresholds? | Like wake-word systems ("Hey Siri"): smooth the score over a few seconds, then pick the threshold on validation calls only. We report misses and false handoffs per hour of calm talk. |
+| What about a borrower who is suffering but sounds calm? | Lucent detects distress that can be **heard**, not what someone feels inside. In CREMA-D, listeners heard 56% of the clips acted as sad/fear as neutral (the dataset's own voice-only votes). If people can't hear it, a voice-only system can't reliably either, and forcing it to try makes it flag calm borrowers. Two catches remain: a borrower who goes quieter and flatter than their own start triggers the resigned rule (handoff), and anything unsure hands off. Truly hidden distress is a stated limit. |
 | Complaints per 1,000 calls? | A rate a lender measures in a pilot, not something we can measure. |
 
 # Part 2: what others found, and what Lucent takes from it
@@ -74,7 +75,7 @@ Research done 7 Dec 2026 (web search of papers, benchmarks, GitHub, vendors, law
 | 3 | On real, natural speech the best 2024 challenge system scored only ~36% (8 classes, MSP-Podcast). **Coarse tasks** (upset vs not) work much better than fine labels. | Our choice of 3 trained states + rules is right. The handoff depends on "distressed or not", the most reliable kind of decision. | ✅ fits |
 | 4 | Wake-word systems ("Hey Siri") face our exact problem: a jumpy score that must fire rarely and correctly. They **smooth scores over a window, then threshold**, and tune to a **fixed false-alarm rate** (e.g. 1 per hour), then report misses at that rate. | Use the same recipe. Also report **false handoffs per hour of calm talk**, a number a lender understands. | Day 4 |
 | 5 | **Personal baseline** helps: normalising by each speaker's own neutral speech raised accuracy 69.8% → 72.8% (Rahman & Busso 2012); per-speaker adaptation gave up to 13.5% relative gain on mood (Sridhar & Busso). | Supports the first 15–20 s baseline and the stressed rule. | Day 4 |
-| 6 | Transformer models (like WavLM) are **fair across men vs women but not across individual speakers**: some people are always read wrong (Wagner et al. 2023). | In the locked test, report the spread per person, not only the average. The personal baseline is our answer. | Day 7 |
+| 6 | Transformer models (like WavLM) are **fair across men vs women but not across individual speakers**: some people are always read wrong (Wagner et al. 2023). | In the locked test, report the spread per person, not only the average. We tested a personal baseline (8 Dec): it did not cut false handoffs, because who is speaking explains only ~4% of feature differences; a few people's calm voices still read as distressed. We report that openly. | Day 7 |
 | 7 | WavLM beats hand-made features (eGeMAPS) in noise (53% vs 44% at 5 dB in one benchmark), but eGeMAPS **drops less** when noise is added. | Our eGeMAPS baseline should show the same: lower score, flatter noise curve. If WavLM doesn't win, something is wrong. | Day 4 |
 | 8 | Models secretly use **the words**: part of their mood (valence) accuracy comes from what is said, not how (Wagner 2023; Derington et al.). | Our matched-text pair (same sentence, different voice) is exactly the test for this shortcut. A strong demo point. | Day 6 |
 | 9 | **Humans disagree** on emotion: one 2025 benchmark found very low agreement between raters (Cronbach's α 0.14) on fine-grained labels. | Never claim "detects emotion like a human"; claim "flags likely distress, a human decides". The handoff design already does this. | ✅ fits |
@@ -103,6 +104,13 @@ Research done 7 Dec 2026 (web search of papers, benchmarks, GitHub, vendors, law
 # Part 3: sources
 
 ## Papers to cite for our decisions
+- Live mic and acted → real gap (9 Dec):
+  - emotion2vec / emotion2vec+ (Ma et al., arXiv:2312.15185). https://huggingface.co/emotion2vec/emotion2vec_plus_large ; licence: https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
+  - Domain mismatch and data augmentation in SER (Microsoft, 2024). https://www.microsoft.com/en-us/research/wp-content/uploads/2024/09/SMM2024_domain_mismatch_speech_emotion_SER.pdf
+  - Domain mismatch in SER, ~60 min of in-domain data nearly closes the gap (IberSpeech 2024). https://www.isca-archive.org/iberspeech_2024/pastor24_iberspeech.pdf
+  - Room echo + noise augmentation reduce the drop on robot hardware (Lakomkin et al., 2018). https://arxiv.org/pdf/1804.02173
+  - Echo is the hardest condition to fix with augmentation (Jaiswal & Mower Provost). https://arxiv.org/pdf/2104.08806
+  - Domain adversarial adaptation for emotion (Abdelwahab & Busso). https://arxiv.org/pdf/1804.07690
 - Laukka, Neiberg, Forsell, Karlsson & Elenius (2011). Expression of affect in spontaneous speech: acoustic correlates and automatic detection of irritation and resignation. *Computer Speech & Language* 25, 84–104.
 - Stressed rule (7 Dec):
   - Russell (1980). A circumplex model of affect. *Journal of Personality and Social Psychology* 39(6), 1161–1178.

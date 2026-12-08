@@ -1,0 +1,62 @@
+{
+ "acted calm: crema-d": {
+  "clips": 362,
+  "share_of_seconds_read_distressed": 0.019,
+  "clips_mostly_read_distressed": 0.017
+ },
+ "acted calm: hindi_kaggle": {
+  "clips": 200,
+  "share_of_seconds_read_distressed": 0.097,
+  "clips_mostly_read_distressed": 0.08
+ },
+ "acted calm: maserc": {
+  "clips": 22,
+  "share_of_seconds_read_distressed": 0.133,
+  "clips_mostly_read_distressed": 0.136
+ },
+ "acted calm: ravdess": {
+  "clips": 80,
+  "share_of_seconds_read_distressed": 0.051,
+  "clips_mostly_read_distressed": 0.05
+ },
+ "acted calm: subesco": {
+  "clips": 400,
+  "share_of_seconds_read_distressed": 0.002,
+  "clips_mostly_read_distressed": 0.003
+ },
+ "natural (OMG), people voted: anger": {
+  "clips": 53,
+  "share_of_seconds_read_distressed": 0.142,
+  "clips_mostly_read_distressed": 0.132
+ },
+ "natural (OMG), people voted: disgust": {
+  "clips": 18,
+  "share_of_seconds_read_distressed": 0.046,
+  "clips_mostly_read_distressed": 0.0
+ },
+ "natural (OMG), people voted: fear": {
+  "clips": 12,
+  "share_of_seconds_read_distressed": 0.083,
+  "clips_mostly_read_distressed": 0.083
+ },
+ "natural (OMG), people voted: happy": {
+  "clips": 119,
+  "share_of_seconds_read_distressed": 0.057,
+  "clips_mostly_read_distressed": 0.059
+ },
+ "natural (OMG), people voted: neutral": {
+  "clips": 175,
+  "share_of_seconds_read_distressed": 0.068,
+  "clips_mostly_read_distressed": 0.057
+ },
+ "natural (OMG), people voted: sad": {
+  "clips": 68,
+  "share_of_seconds_read_distressed": 0.23,
+  "clips_mostly_read_distressed": 0.235
+ },
+ "natural (OMG), people voted: surprise": {
+  "clips": 7,
+  "share_of_seconds_read_distressed": 0.143,
+  "clips_mostly_read_distressed": 0.143
+ }
+}

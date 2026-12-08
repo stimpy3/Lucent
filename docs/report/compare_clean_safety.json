@@ -1,0 +1,181 @@
+{
+ "note": "m (distressed lean) picked on one half of the 24 people (fewest false with caught>=95% there), scored on the other half, both ways. clean = distress calls whose distress clips listeners mostly heard as calm are not counted for safety.",
+ "models": {
+  "calls_gru_varied_s42": {
+   "all": {
+    "false_total_288": 73,
+    "false_rate": 0.253,
+    "worst_held_out_caught": 0.877,
+    "picks(m,false,caught,n_distress,95%_reachable_on_pick_half)": [
+     [
+      0.032,
+      22,
+      0.877,
+      65,
+      true
+     ],
+     [
+      0.999,
+      51,
+      1.0,
+      52,
+      true
+     ]
+    ]
+   },
+   "clean": {
+    "false_total_288": 42,
+    "false_rate": 0.146,
+    "worst_held_out_caught": 0.946,
+    "picks(m,false,caught,n_distress,95%_reachable_on_pick_half)": [
+     [
+      0.032,
+      22,
+      0.946,
+      37,
+      true
+     ],
+     [
+      0.251,
+      20,
+      1.0,
+      49,
+      true
+     ]
+    ]
+   }
+  },
+  "calls_gru_personw_s42": {
+   "all": {
+    "false_total_288": 73,
+    "false_rate": 0.253,
+    "worst_held_out_caught": 0.852,
+    "picks(m,false,caught,n_distress,95%_reachable_on_pick_half)": [
+     [
+      0.02,
+      27,
+      0.852,
+      61,
+      true
+     ],
+     [
+      0.355,
+      46,
+      1.0,
+      52,
+      true
+     ]
+    ]
+   },
+   "clean": {
+    "false_total_288": 90,
+    "false_rate": 0.312,
+    "worst_held_out_caught": 0.909,
+    "picks(m,false,caught,n_distress,95%_reachable_on_pick_half)": [
+     [
+      0.02,
+      27,
+      0.909,
+      33,
+      true
+     ],
+     [
+      1.583,
+      63,
+      1.0,
+      37,
+      true
+     ]
+    ]
+   }
+  },
+  "calls_gru_spknorm_s42": {
+   "all": {
+    "false_total_288": 70,
+    "false_rate": 0.243,
+    "worst_held_out_caught": 0.897,
+    "picks(m,false,caught,n_distress,95%_reachable_on_pick_half)": [
+     [
+      0.02,
+      22,
+      0.897,
+      68,
+      true
+     ],
+     [
+      0.447,
+      48,
+      1.0,
+      58,
+      true
+     ]
+    ]
+   },
+   "clean": {
+    "false_total_288": 65,
+    "false_rate": 0.226,
+    "worst_held_out_caught": 0.921,
+    "picks(m,false,caught,n_distress,95%_reachable_on_pick_half)": [
+     [
+      0.02,
+      22,
+      0.921,
+      38,
+      true
+     ],
+     [
+      0.251,
+      43,
+      1.0,
+      47,
+      true
+     ]
+    ]
+   }
+  },
+  "calls_gru_noisyout_s42": {
+   "all": {
+    "false_total_288": 108,
+    "false_rate": 0.375,
+    "worst_held_out_caught": 0.864,
+    "picks(m,false,caught,n_distress,95%_reachable_on_pick_half)": [
+     [
+      0.02,
+      33,
+      0.864,
+      59,
+      true
+     ],
+     [
+      3.972,
+      75,
+      1.0,
+      43,
+      false
+     ]
+    ]
+   },
+   "clean": {
+    "false_total_288": 52,
+    "false_rate": 0.181,
+    "worst_held_out_caught": 0.979,
+    "picks(m,false,caught,n_distress,95%_reachable_on_pick_half)": [
+     [
+      0.02,
+      33,
+      1.0,
+      30,
+      true
+     ],
+     [
+      0.02,
+      19,
+      0.979,
+      47,
+      true
+     ]
+    ]
+   }
+  }
+ }
+}
