@@ -194,7 +194,7 @@ def main():
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--lr", type=float, default=5e-4)
     ap.add_argument("--val_per_speaker", type=int, default=12)
-    ap.add_argument("--timing", default="fixed", choices=["fixed", "varied"], help="varied = random opening 5-60 s (8 Dec)")
+    ap.add_argument("--timing", default="fixed", choices=["fixed", "varied", "long"], help="varied = random opening 5-60 s (8 Dec); long = anger up to 120 s, fades and returns (9 Dec; validates on varied)")
     ap.add_argument("--workers", type=int, default=0, help="0 = load in the main process (Windows shared memory failed with workers, 7 Dec)")
     ap.add_argument("--norm_k", type=int, default=0,
                     help="speaker normalisation strength in 0.1 s steps (0 = off; 200 = caller's own 20 s weigh as much as the prior)")
@@ -205,7 +205,7 @@ def main():
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     out = ROOT / "models" / a.name
     out.mkdir(parents=True, exist_ok=True)
-    val = fixed_calls("val", a.val_per_speaker, timing=a.timing)
+    val = fixed_calls("val", a.val_per_speaker, timing="varied" if a.timing == "long" else a.timing)
     print(f"{len(val)} validation calls, {sum(len(c['clips']) for c in val)} clips", flush=True)
 
     if a.eval_only:

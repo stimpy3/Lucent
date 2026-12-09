@@ -5,7 +5,7 @@
 <title>Lucent · live call</title>
 <style>
   :root { --ink:#1f2328; --muted:#6b7280; --line:#e5e7eb; --calm:#2E7D6B; --angry:#D9822B; --dist:#B03A48;
-          --blue:#3B5BA9; --bg:#f7f7f5; }
+          --blue:#3B5BA9; --bg:#f7f7f5; --stress:#8A6D1F; --resig:#5B4B8A; }
   * { box-sizing: border-box; }
   body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
   header { display:flex; align-items:center; gap:16px; padding:14px 24px; background:#fff; border-bottom:1px solid var(--line); }
@@ -32,6 +32,14 @@
   .stat b { color:var(--ink); }
   .ethics { font-size:13px; line-height:1.45; color:#374151; }
   .right { display:grid; gap:16px; }
+  .bs { display:flex; align-items:center; gap:10px; padding:8px 10px; margin:5px 0; border-radius:6px;
+        border:1px solid var(--line); color:#9ca3af; font-size:14px; }
+  .bs b { font-weight:600; }
+  .bs small { margin-left:auto; font-size:11px; }
+  .bs.on { color:#fff; border-color:transparent; }
+  .bs .dot { width:10px; height:10px; border-radius:50%; background:currentColor; }
+  .bs.on .dot { background:#fff; }
+  #bswhy { font-size:12px; color:var(--muted); margin-top:6px; }
 </style>
 </head>
 <body>
@@ -49,10 +57,22 @@
       <div id="state">–</div>
       <div id="conf">waiting for speech</div>
     </div>
+    <div class="card">
+      <h2>Borrower state (the brief's states)</h2>
+      <div id="bstates"></div>
+      <div id="bswhy">waiting for speech</div>
+      <div id="tags" style="font-size:13px;margin-top:6px"></div>
+      <div class="hint" style="font-size:12px;color:var(--muted);margin-top:6px">Calm, angry, distressed: trained model.
+        Stressed, resigned: rules against the borrower's own first 15 s (first version, thresholds not tuned yet;
+        resigned is shown but does not hand off yet).</div>
+    </div>
     <div class="card actions">
-      <h2>Bot action (chosen by the safety latch)</h2>
+      <h2>Bot action (proposed by the action ladder, approved by the safety latch)</h2>
       <div id="actions"></div>
-      <div class="hint">Greyed out = not allowed now. After distress, only "hand off" stays, until the call ends.</div>
+      <div id="why" class="hint" style="font-size:13px;color:#333;margin:6px 0">–</div>
+      <div class="hint">Ladder: calm → bot script's choice · angry, stressed or resigned → slow down and empathise ·
+        still tense after 20 s → offer restructuring · back to normal after 10 calm s, but no pressure for another 60 s.
+        Greyed out = not allowed now. After distress, only "hand off" stays, until the call ends.</div>
     </div>
     <div class="card">
       <h2>Speed</h2>
@@ -90,6 +110,14 @@
 const MODE = "__MODE__";
 const ACTIONS = ["continue","slow down and empathise","offer restructuring","hand off to a human",
                  "push for payment today","warn about consequences"];
+const BS = [["calm","Calm","cooperative","var(--calm)","model"],["stressed","Stressed","evasive","var(--stress)","rule"],
+            ["angry","Angry","","var(--angry)","model"],["distressed","Distressed","","var(--dist)","model"],
+            ["resigned","Resigned","","var(--resig)","rule"]];
+const COL = {calm:"var(--calm)",stressed:"var(--stress)",angry:"var(--angry)",distressed:"var(--dist)",resigned:"var(--resig)"};
+function drawBS(cur){
+  $("bstates").innerHTML = BS.map(([k,n,also,c,src]) =>
+    `<div class="bs ${k===cur?'on':''}" style="${k===cur?'background:'+c:''}"><span class="dot" style="${k===cur?'':'color:'+c}"></span><b>${n}</b>${also?' / '+also:''}<small>${src}</small></div>`).join("");
+}
 let m = 1, secs = [], latchedAt = null, msList = [];
 const $ = id => document.getElementById(id);
 function drawActions(now, allowed){
@@ -98,6 +126,7 @@ function drawActions(now, allowed){
     return `<button class="${a===now?'now':''} ${ok?'':'off'}">${a}</button>`; }).join("");
 }
 drawActions(null, null);
+drawBS(null);
 function scaled(p){ const q=[p[0],p[1],p[2]*m]; const s=q[0]+q[1]+q[2]; return q.map(v=>v/s); }
 function plot(id, series, lo, hi, guide){
   const c=$(id), r=window.devicePixelRatio||1, W=c.clientWidth, H=c.clientHeight;
@@ -126,13 +155,19 @@ es.onmessage = ev => {
   const d = JSON.parse(ev.data);
   if(d.type==="start"){ m=d.m; secs=[]; latchedAt=null; msList=[]; $("alert").style.display="none";
     $("turns").innerHTML='<div style="color:var(--muted)">no finished turns yet</div>'; delete $("turns").dataset.any;
-    $("info").textContent=`${d.engine||""} · running on ${d.device.toUpperCase()} · distressed scaling m = ${d.m}`; drawActions(null,null); }
+    $("info").textContent=`${d.engine||""} · running on ${d.device.toUpperCase()} · distressed scaling m = ${d.m}`; drawActions(null,null); drawBS(null); }
   if(d.type==="second"){ secs.push(d);
     if(d.turn) addTurn(d.turn);
     if(d.speech){ const r=d.reading;
-      $("state").textContent=r.state; $("state").style.color={calm:"var(--calm)",angry:"var(--angry)",distressed:"var(--dist)"}[r.state];
+      const b = d.brief || {state:r.state, why:"model"};
+      $("state").textContent=b.state; $("state").style.color=COL[b.state];
+      drawBS(b.state); $("bswhy").textContent = b.why==="model" ? `from the model (${r.state}, ${Math.round(100*r.confidence)}% sure)` : b.why;
       $("conf").textContent=`${Math.round(100*r.confidence)}% sure · ${d.t.toFixed(0)} s into the call`;
-      drawActions(d.action, d.allowed); msList.push(d.ms); $("ms").textContent=d.ms;
+      if(d.tags){ const h=d.tags.heard||[];
+        $("tags").textContent = "sounds heard: " + (h.length ? h.map(k=>k.replace("_"," ")).join(", ") : "none") + " (sound tagger, display only)"; }
+      drawActions(d.action, d.allowed);
+      $("why").textContent = d.latched ? `latch: ${d.reason}` : (d.ladder ? `why: ${d.ladder.why}` : `why: ${d.reason}`);
+      msList.push(d.ms); $("ms").textContent=d.ms;
       const sm=[...msList].sort((a,b)=>a-b); $("msmed").textContent=sm[Math.floor(sm.length/2)];
     } else { $("conf").textContent=`silence · ${d.t.toFixed(0)} s`; }
     if(d.latched && latchedAt===null){ latchedAt=d.t; $("alert").style.display="block";

@@ -47,8 +47,13 @@ def main():
     ap.add_argument("--n", type=int, default=288, help="number of calls (spread over all 24 people)")
     ap.add_argument("--cpu", action="store_true")
     ap.add_argument("--model", default="calls_e2v_s42", help="for --engine e2v-gru: folder in models/")
-    ap.add_argument("--engine", choices=["v1", "e2v-base", "e2v-large", "e2v-gru"], default="v1")
+    ap.add_argument("--engine", choices=["v1", "e2v-base", "e2v-large", "e2v-gru", "e2v-clip"], default="v1")
     ap.add_argument("--seed", type=int, default=0, help="which set of practice calls (0 = the usual one)")
+    ap.add_argument("--timing", default="varied", choices=["varied", "longcheck"],
+                    help="longcheck = long anger then calm (9 Dec); every handoff there is false")
+    ap.add_argument("--tags", action="store_true", help="run the sound tagger too and save its per-second scores")
+    ap.add_argument("--phone", action="store_true",
+                    help="phone audio: each clip through the call's phone condition (AMR-NB, noise), as in training")
     a = ap.parse_args()
     dev = "cpu" if a.cpu else None
     v1 = a.engine == "v1"
@@ -56,15 +61,32 @@ def main():
         det = Detector(device=dev)
     elif a.engine == "e2v-gru":
         det = E2VGruDetector(ROOT / "models" / a.model, device=dev)
+    elif a.engine == "e2v-clip":  # no memory: clip model on each 3 s window (9 Dec)
+        det = E2VGruDetector(ROOT / "models" / "gru_e2v_s42", device=dev, memory=False)
     else:
         det = E2VDetector(a.engine.split("-")[1], device=dev)
-    out_path = OUT if v1 and a.seed == 0 else OUT.with_name(f"live_calls_{a.engine}_s{a.seed}.json")
-    calls = fixed_calls("val", 12, seed=a.seed, timing="varied")
+    tag = a.model.replace("calls_", "") if a.engine == "e2v-gru" and a.model != "calls_e2v_s42" else a.engine
+    tag += "" if a.timing == "varied" else f"_{a.timing}"
+    tag += ("_tags" if a.tags else "") + ("_phone" if a.phone else "")
+    tagger = None
+    if a.tags:
+        from lucent.tagger import SoundTagger
+        tagger = SoundTagger(device=dev)
+    if a.phone:
+        from phone_sim import PhoneSim
+        ps = PhoneSim()
+    out_path = OUT if v1 and a.seed == 0 and a.timing == "varied" else OUT.with_name(f"live_calls_{tag}_s{a.seed}.json")
+    calls = fixed_calls("val", 12, seed=a.seed, timing=a.timing)
     calls = calls[:: max(1, len(calls) // a.n)][: a.n]
     rows, corr, agree, ms = [], [], [], []
     for i, c in enumerate(calls):
-        wav = np.concatenate([_load(DATA / p) for p, _, _ in c["clips"]]).astype(np.float32)
-        call = Call(det)
+        if a.phone:   # version "amrnb_20" = AMR-NB codec + noise at 20 dB SNR; "amrnb_clean" = codec only
+            wav = np.concatenate([ps.apply(_load(DATA / p), "val", codec="amrnb", key=p,
+                                           snr_db=None if v.endswith("clean") else int(v.split("_")[1]))
+                                  for p, _, v in c["clips"]]).astype(np.float32)
+        else:
+            wav = np.concatenate([_load(DATA / p) for p, _, _ in c["clips"]]).astype(np.float32)
+        call = Call(det, tagger)
         recs = []
         for s in range(0, len(wav), SR // 2):
             recs += call.feed(wav[s:s + SR // 2])
@@ -75,6 +97,8 @@ def main():
             rows.append({"speaker": c["speaker"], "story": c["story"], "handoff_s": hand, "distress_from_s": f,
                          "false": hand is not None and (f is None or hand < f),
                          "audible": f is not None and not heard_calm(c), "p": seconds,
+                         "tags": [r.get("tags") for r in recs] if tagger else None,
+                         "skipped": [r.get("skipped") for r in recs],
                          "silent_seconds": sum(1 for r in recs if not r["speech"]), "seconds": len(recs)})
             ms += [r["ms"] for r in recs if r["speech"]]
             if i % 24 == 0:

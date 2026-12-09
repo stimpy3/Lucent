@@ -30,7 +30,7 @@ import torch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from lucent.latch import CallGuard  # noqa: E402
+from lucent.latch import Action, CallGuard  # noqa: E402
 
 SR = 16000
 UPDATE_S = 1.0          # one reading per second
@@ -38,6 +38,9 @@ CONTEXT_S = 3.0         # WavLM window
 LAYERS = (4, 8, 12)
 POOL = 5                # 5 x 20 ms frames = one 0.1 s step
 MODEL_STATES = ("calm", "angry", "distressed")
+CRY_CUT = None          # tagger crying score that counts; None = tags shown only (set from validation, 9 Dec)
+SKIP_SOUNDS = {"sneeze": None, "sniff": None}   # tagger score at which a second is skipped like silence (9 Dec)
+CRY_RUN_S = 2           # crying in this many speaking seconds in a row -> red flag (closes the latch)
 SILENCE_DBFS = -45.0    # first 3 s of a call: a 0.1 s frame quieter than this is quiet
 FLOOR_MARGIN_DB = 6.0   # after that: quiet = within 6 dB of the call's noise floor (its quietest 10% of frames)
 MIN_SPEECH_S = 0.2      # a second with less voiced time than this is "silent": no reading
@@ -61,6 +64,10 @@ def longest_quiet(v):
         run = 0 if f else run + 1
         best = max(best, run)
     return best / 10
+
+
+from lucent.brief_states import BriefStates  # noqa: E402
+from lucent.policy import ActionLadder  # noqa: E402
 
 
 class Detector:
@@ -149,11 +156,15 @@ class E2VGruDetector(Detector):
     emotion2vec+ on the last 3 s, the newest 1 s of 0.1 s steps (3 layers x 1024) into the GRU with
     its memory carried. Keeps v1's extras: memory across the call and arousal/valence."""
 
-    def __init__(self, model_dir, m=DEFAULT_M, device=None):
+    def __init__(self, model_dir, m=DEFAULT_M, device=None, memory=True):
         import types
         from transformers import WavLMModel  # noqa: F401  (before the librosa stub)
         sys.modules.setdefault("librosa", types.ModuleType("librosa"))
         from extract_e2v import E2VFeats
+        # memory=False (9 Dec): no memory between updates. Each update reads the whole 3 s window from
+        # a fresh start, the way the clip model was trained (one 2-4 s clip at a time), so nothing
+        # about time in the call (how long, what came before) can reach the reading.
+        self.memory = memory
         from train_calls import load_call_model
         self.dev = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.fx = E2VFeats(self.dev)
@@ -161,7 +172,13 @@ class E2VGruDetector(Detector):
         if getattr(self.gru, "feats", "wavlm") != "e2v_large":
             raise ValueError(f"{model_dir} was not trained on emotion2vec+ features")
         self.m = float(m)
-        self.name = f"emotion2vec+ features + our GRU ({Path(model_dir).name})"
+        self.name = f"emotion2vec+ features + our GRU ({Path(model_dir).name}{'' if memory else ', no memory'})"
+
+    def infer(self, window, n_new, hidden):
+        if self.memory:
+            return super().infer(window, n_new, hidden)
+        p, av, _ = self.gru_step(self.features(window, len(window)), None)
+        return p, av, None
 
     @torch.no_grad()
     def features(self, window, n_new):
@@ -169,6 +186,12 @@ class E2VGruDetector(Detector):
         k = min(n_new // (SR // 50), len(h)) // POOL * POOL
         h = h[-k:]
         return h.reshape(k // POOL, POOL, h.shape[1], -1).mean(1)
+
+
+def _tags(tagger, sc):
+    t = {k: float(f"{v:.4g}") for k, v in sc.items()}
+    t["heard"] = tagger.heard(sc)
+    return t
 
 
 class Call:
@@ -179,8 +202,10 @@ class Call:
     A turn = a run of speaking seconds; when it ends (a silent second, or finish()), the record also
     carries turn = {start, end, state, confidence}: the state from the turn's averaged, scaled readings."""
 
-    def __init__(self, det: Detector):
+    def __init__(self, det: Detector, tagger=None):
         self.det = det
+        self.tagger = tagger        # lucent/tagger.py SoundTagger or None (9 Dec): crying red flag + sound tags
+        self.cry_run = 0            # speaking seconds in a row with crying above CRY_CUT
         self.guard = CallGuard()
         self.audio = np.zeros(0, np.float32)
         self.done = 0               # samples already turned into readings
@@ -189,6 +214,8 @@ class Call:
         self.turn = []              # (t, raw p) of the current turn
         self.turns = []
         self.frames_db = []         # loudness of recent 0.1 s frames (noise floor estimate)
+        self.brief = BriefStates()   # the brief's 5 states (rules on top; display only, 9 Dec)
+        self.ladder = ActionLadder()  # proposes slow down / offer restructuring; the guard decides (9 Dec)
 
     def _close_turn(self):
         if not self.turn:
@@ -219,17 +246,34 @@ class Call:
             v = fdb > thr
             rec = {"t": self.t, "speech": bool(v.sum() / 10 >= MIN_SPEECH_S)}
             pause = longest_quiet(v) >= TURN_PAUSE_S
+            sc, t0 = None, time.perf_counter()
+            if rec["speech"] and self.tagger is not None:   # tagger first: it may say "skip this second"
+                sc = self.tagger.scores(self.audio[max(0, self.done - int(CONTEXT_S * SR)):self.done])
+                crying = CRY_CUT is not None and sc["crying"] >= CRY_CUT       # crying is never skipped
+                hit = [] if crying else [k for k, c in SKIP_SOUNDS.items() if c is not None and sc[k] >= c]
+                if hit:    # a sneeze/sniff, not speech: handled exactly like a silent second (no reading)
+                    rec.update(speech=False, skipped=hit[0], tags=_tags(self.tagger, sc),
+                               ms=round(1000 * (time.perf_counter() - t0)))
             if rec["speech"]:
-                t0 = time.perf_counter()
                 lo = max(0, self.done - int(CONTEXT_S * SR))
                 p, av, self.hidden = self.det.infer(self.audio[lo:self.done], step, self.hidden)
                 r = self.det.reading(p)
-                d = self.guard.step(r, requested)
+                tags = None
+                if sc is not None:
+                    tags = _tags(self.tagger, sc)
+                    self.cry_run = self.cry_run + 1 if CRY_CUT is not None and sc["crying"] >= CRY_CUT else 0
+                    if self.cry_run >= CRY_RUN_S:
+                        r = dict(r, red_flag="crying")
+                ar, va = (None, None) if av is None else (round(float(av[0]), 3), round(float(av[1]), 3))
+                brief = self.brief.step(r["state"], ar, va, float(fdb[v].mean()))
+                proposal, why = self.ladder.step(brief["state"], requested)
+                d = self.guard.step(r, proposal)
                 self.turn.append((self.t, p))
-                rec.update(p=[round(float(v), 3) for v in p], arousal=None if av is None else round(float(av[0]), 3),
-                           valence=None if av is None else round(float(av[1]), 3), reading=r, action=d.action.value,
-                           allowed=sorted(a.value for a in d.allowed), latched=d.latched, reason=d.reason,
-                           ms=round(1000 * (time.perf_counter() - t0)))
+                rec.update(p=[round(float(x), 3) for x in p], tags=tags, arousal=ar, valence=va, reading=r, brief=brief,
+                           ladder={"level": self.ladder.level, "proposed": proposal and Action(proposal).value,
+                                   "why": why},
+                           action=d.action.value, allowed=sorted(a.value for a in d.allowed), latched=d.latched,
+                           reason=d.reason, ms=round(1000 * (time.perf_counter() - t0)))
                 if pause:  # the borrower paused inside this second: the turn ends here
                     tr = self._close_turn()
                     if tr:

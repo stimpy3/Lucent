@@ -62,8 +62,10 @@ class Hub:
 
 
 class Runner:
-    def __init__(self, det, hub, wav=None, mic=False):
+    def __init__(self, det, hub, wav=None, mic=False, requested=None):
         self.det, self.hub, self.wav, self.mic = det, hub, wav, mic
+        self.requested = requested   # what the (simulated) bot script asks for every second
+        self.tagger = None           # lucent/tagger.py SoundTagger when --tags
         self.thread, self.stop = None, threading.Event()
 
     def end(self):
@@ -85,7 +87,7 @@ class Runner:
             self.hub.send({"type": "second", **r})
 
     def _run(self):
-        call, timeline, heard = Call(self.det), [], []
+        call, timeline, heard = Call(self.det, self.tagger), [], []
         self.hub.send({"type": "start", "m": self.det.m, "device": self.det.dev, "engine": self.det.name})
         try:
             if self.mic:
@@ -97,7 +99,7 @@ class Runner:
                         try:
                             chunk = q.get(timeout=0.5)
                             heard.append(chunk)
-                            self._emit(call, call.feed(chunk), timeline)
+                            self._emit(call, call.feed(chunk, self.requested), timeline)
                         except queue.Empty:
                             pass
             else:
@@ -108,7 +110,7 @@ class Runner:
                     wait = t0 + (i + n) / SR - time.perf_counter()   # keep pace with the audio playing
                     if wait > 0:
                         time.sleep(wait)
-                    self._emit(call, call.feed(self.wav[i:i + n]), timeline)
+                    self._emit(call, call.feed(self.wav[i:i + n], self.requested), timeline)
         except Exception as e:  # noqa: BLE001 - show it on the page, never crash the server
             self.hub.send({"type": "error", "message": f"{type(e).__name__}: {e}"})
         last = call.finish()
@@ -181,8 +183,13 @@ def main():
     ap.add_argument("--cpu", action="store_true", help="run on the laptop CPU (the brief's latency target)")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--model", default="calls_e2v_s42", help="for --engine e2v-gru: folder in models/")
-    ap.add_argument("--engine", choices=["v1", "e2v-base", "e2v-large", "e2v-gru"], default="v1",
+    ap.add_argument("--engine", choices=["v1", "e2v-base", "e2v-large", "e2v-gru", "e2v-clip"], default="v1",
                     help="v1 = WavLM + our call GRU; e2v-* = emotion2vec+ (trial, 8 Dec night)")
+    ap.add_argument("--pushy-bot", action="store_true",
+                    help="simulate a bot script that asks to 'push for payment today' every second, "
+                         "to show the ladder and the latch blocking it")
+    ap.add_argument("--tags", action="store_true",
+                    help="run the sound tagger next to the model (crying, sigh, cough...; 9 Dec)")
     ap.add_argument("--m", type=float, default=None,
                     help="distressed scaling factor; default 0.28 for v1, 1.0 for emotion2vec+")
     a = ap.parse_args()
@@ -208,12 +215,17 @@ def main():
         det = Detector(device=dev)
     elif a.engine == "e2v-gru":
         det = E2VGruDetector(ROOT / "models" / a.model, device=dev)
+    elif a.engine == "e2v-clip":  # no memory: clip model on each 3 s window (9 Dec)
+        det = E2VGruDetector(ROOT / "models" / "gru_e2v_s42", device=dev, memory=False)
     else:
         det = E2VDetector(a.engine.split("-")[1], device=dev)
     if a.m is not None:
         det.m = a.m
     hub = Hub()
-    runner = Runner(det, hub, wav=wav, mic=a.mic)
+    runner = Runner(det, hub, wav=wav, mic=a.mic, requested="push for payment today" if a.pushy_bot else None)
+    if a.tags:
+        from lucent.tagger import SoundTagger
+        runner.tagger = SoundTagger(device=dev)
     page = (ROOT / "lucent" / "demo_page.html").read_bytes().replace(b"__MODE__", b"file" if a.file else b"mic")
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(runner, hub, audio_bytes, page))
     print(f"open http://localhost:{a.port} and press Start (engine: {det.name}, device: {det.dev}). Ctrl+C to stop.", flush=True)

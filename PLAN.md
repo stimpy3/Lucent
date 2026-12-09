@@ -102,10 +102,49 @@ audio (file or mic, 16 kHz) → every 1 s: WavLM on the last 3 s → GRU (memory
 - 9 Dec 09:34, seed 2 (third fresh set, scoring fixed in advance): ours at m = 0.4 gives **11.5% false handoffs, 97.9% caught: passes** (target ≤ 12.5%). emotion2vec+ as downloaded: 14.9%. v1: 33.0%. Demo command: `--engine e2v-gru --m 0.4`. Next: Sohan + 2–3 people on the mic, and speed on CPU.
 
 ## Day 5 · 9 Dec: decision layer and safety
-- [ ] Core: all paths feed the latch; actions (continue, slow down and empathise, offer restructuring, hand off)
+- [ ] Core: all paths feed the latch; actions (continue, slow down and empathise, offer restructuring, hand off). **9 Dec: action ladder built** (`lucent/policy.py`, HOW_IT_WORKS.md section 5); left: resigned and the vocal tags feeding the latch, once tuned
 - [ ] Differentiator: collector tone monitor
 - [ ] Differentiator: "haan ji" detection (call scripts in part 3 reviewed)
-- [ ] Differentiator: simple live dashboard
+- [x] Differentiator: simple live dashboard (mic demo, engine switch; brief's 5 states panel added 9 Dec)
+- [x] Engine choice: **keep `calls_e2v_s42` with memory, m = 0.4** (9 Dec). No memory doubles long-anger false handoffs (45% vs 23%); the long-anger retrain is no better (23%). Open: long anger still 23% false (HOW_IT_WORKS.md section 14)
+- [ ] Stressed and resigned rules (`lucent/brief_states.py`, live on the dashboard, display only): set thresholds so they rarely fire on calm practice calls; check resigned on the calm-sounding distress calls; then resigned hands off and stressed switches the bot to "slow down"
+- [ ] Vocal event tags (decided 9 Dec: strong tags only, no weak cues):
+
+  | Tag | Effect |
+  |---|---|
+  | Crying / sobbing | distressed, red flag: hand off after **2 windows** (1 window once its false alarms on speech are measured) |
+  | Sigh | switches state: low energy → resigned, high energy → stressed |
+  | Screaming / shouting | angry or distressed; the model's reading decides which |
+  | Cough, sneeze, throat clearing | those seconds are skipped (not scored), like silence |
+  | Laughter, sniffing, breathing, yawn | not tracked |
+
+  Steps, in order:
+  1. [x] Tagger picked and downloaded 9 Dec: **EfficientAT mn10_as** (`mn10_as_mAP_471.pt`, 19.7 MB, MIT licence, GitHub releases v0.0.1; code commit a425fdc) in `models/efficientat_mn10/` (git-ignored). Chosen over PANNs Cnn14_16k (359 MB, CC BY 4.0) for size and CPU speed. All labels present in its 527 AudioSet classes: Crying, sobbing (22), Whimper (24), Wail, moan (25), Sigh (26), Screaming (14), Shout (8), Yell (11), Cough (47), Throat clearing (48), Sneeze (49). Expects 32 kHz audio (ours is 16 kHz: resample).
+  2. [x] Measured 9 Dec (HOW_IT_WORKS section 14): coughs and throat clears are fine; **sneezes (21%), sniffs (42%) and sighs (24%) of calls get an angry/distressed reading** vs 4% for calm speech. Skip rule needed for sneeze and sniff.
+  3. [~] 9 Dec, validation: crying 96% caught at ≤ 1% calm-speech false alarms (AUC 0.96), bar passed; cut-offs not set in the pipeline yet (tiny, may be fragile). Thresholds on the validation parts of Nonspeech7k (crying, screaming) and VocalSound (sigh, cough, sneeze, throat clearing); test once on their test parts.
+  4. False alarms on ordinary speech: crying, sigh and scream tags on calm practice calls; speaking seconds wrongly skipped by the cough filter.
+  5. Kept apart from the emotion model (no retraining); tags only add caution, never lower a state. Show tags on the dashboard ("crying at 42 s").
+  - Never play Nonspeech7k clips (licence).
+
+## Handover, 9 Dec evening: model work stops here; the team takes the next part
+**What works now** (all on branch `e2v-features-gru`; details in HOW_IT_WORKS.md):
+- Engine: our GRU on emotion2vec+ large features, `models/calls_e2v_s42`, m = 0.4 (pass `--m 0.4`: the pipeline default is still 0.28). Reads calm / angry / distressed every second.
+- Safety latch (`lucent/latch.py`): fuzz test 100,000 calls, all 5 rules held; 15 unit tests pass (9 Dec).
+- Action ladder (`lucent/policy.py`): slow down, then offer restructuring; blocks pushing for payment for 60 s after tension. Never hands off itself.
+- Stressed / resigned (`lucent/brief_states.py`): rules against the borrower's own first 15 s (2 closest of three 5 s parts). Display only, thresholds not tuned.
+- Sound tagger (`lucent/tagger.py`, `--tags`): shows crying, sigh, sneeze, etc. Display only.
+- Dashboard: `scripts/lucent_demo.py` (README 3b).
+
+**Built but switched off (needs a test before turning on):**
+- Crying red flag: `CRY_CUT = None` in `lucent/pipeline.py`. Set it from false alarms on **phone-quality** practice calls (`python -I scripts/run_live_calls.py --engine e2v-gru --tags --phone --n 96`, then rescore at m = 0.4), then check crying is still caught on phone-quality Nonspeech7k val clips. Validation on clean audio: crying 96% caught at ≤ 1% calm-speech false alarms.
+- Skip sneezes and sniffs like silence: `SKIP_SOUNDS` in `lucent/pipeline.py` (crying is never skipped). Needed: our model reads sneezes (21%) and sniffs (42%) as angry vs 4% for speech. Set the cut-offs so ≤ 2% of real speaking seconds get skipped on phone-quality practice calls, then rerun `scripts/check_nonspeech.py --part B` on fresh clips.
+
+**Known problems, not fixed:**
+- Laptop CPU: 702 ms per update (+95 ms with the tagger); the brief wants < 500 ms. First thing to try: int8 compression of emotion2vec+ (no retraining), check the readings still match.
+- Long anger (60–120 s) still hands off wrongly in 23% of calls: the model drifts from angry to distressed. Decided 6 Dec: anger that keeps going after the bot tried to calm things should hand off on purpose, with its own reason ("angry for X s after offering restructuring", X chosen before testing). Not built.
+- `models/calls_e2v_s42` is not on Hugging Face yet: teammates need it to run the engine.
+
+**Not started:** text-only comparison model (branch `text-only-baseline`, empty), matched-text demo pair (MaSERC/SUBESCO), ethics note, collector tone monitor, "haan ji" detection, locked test (11 Dec), report, video.
 
 ## Day 6 · 10 Dec: agentic loop and recordings
 - [ ] Differentiator (agentic): **feedback loop**. After an action (e.g. "slow down and empathise"), check whether the borrower's stress dropped over the next ~20 s; if not, move to the next step (offer restructuring, then hand off). The loop can never pick an escalation action once latched.

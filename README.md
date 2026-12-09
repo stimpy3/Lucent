@@ -64,9 +64,16 @@ Run the latch tests with `pytest tests`.
 
 ## 3b. Live dashboard (mic or file)
 
+Current engine (chosen 9 Dec, branch `e2v-features-gru`): our GRU on emotion2vec+ large, threshold 0.4.
+
 ```powershell
-python -I scripts/lucent_demo.py --mic --cpu --engine e2v-large --m 0.013
+python -I scripts/lucent_demo.py --mic --engine e2v-gru --m 0.4 --tags --pushy-bot
 ```
+
+- Needs the model folder `models/calls_e2v_s42` (not in git, not yet on Hugging Face: ask Sohan for it). emotion2vec+ large downloads itself (~1.2 GB).
+- `--tags` adds the sound tagger (crying, sigh, sneeze...; display only for now). Get it once into `models/efficientat_mn10/`: the weights `mn10_as_mAP_471.pt` from https://github.com/fschmid56/EfficientAT/releases/tag/v0.0.1 and the code with `git clone https://github.com/fschmid56/EfficientAT models/efficientat_mn10/code` (MIT licence; we use commit a425fdc).
+- `--pushy-bot` pretends the bot script always asks to push for payment, so you can see the action ladder and the latch block it. `--cpu` runs on the laptop CPU (slow: ~0.8 s per update, see PLAN.md handover).
+- Older engines: `--engine e2v-large --m 0.013` (emotion2vec+ alone), `--engine v1` (WavLM + GRU; reads live laptop-mic voices as distressed).
 
 Open http://localhost:8765, press **Start**, talk, press **Stop** (the run is saved to `data/runs/`, never committed). `--file call.wav` plays a file instead of the mic.
 

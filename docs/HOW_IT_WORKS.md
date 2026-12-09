@@ -76,6 +76,7 @@ Which dataset emotion becomes which state: [DATASETS.md](DATASETS.md) section 3.
 *Resigned* (decided 6 Dec; kept, not merged into distressed, not a trained class):
 - For about 10 s or more, all of: arousal and valence both below the borrower's baseline; lower loudness; flatter pitch (smaller pitch range); slower speaking rate; shorter replies with longer pauses before answering and no interruptions.
 - Always measured against the borrower's **own** first 15–20 s, never fixed levels: some people are naturally quiet, and tired or distracted people also sound low-energy.
+- How "their own normal" is set (9 Dec, `lucent/brief_states.py`): the first 15 speaking seconds are split into 3 parts of 5 s. Each part gets its average energy (arousal) and its typical loudness (median dB). The 2 parts closest to each other are averaged and the odd one out is dropped. So one unusual 5 s (a shout, a coughing fit, a quiet aside) cannot shift the normal. Made-up check: calm speech with a 5 s shout in the middle gave a normal of −0.01 (old plain average: +0.20, which would have hidden stress for the rest of the call). Not tested on real calls yet; used for the dashboard only.
 - **Voice only. No words.** Phrases like "jo karna hai karo" are never used as a signal. Turn timing (reply length, pause before answering) is allowed because it needs no transcript.
 - Resigned counts as **vulnerability** (option A, chosen 6 Dec). The brief says "a borrower in real hardship must be routed to a human immediately" and no input may produce an escalation action "once distress or vulnerability is detected". So resigned **latches like distress**.
 - Accepted cost: more false alarms (tired or naturally quiet people may be handed off). The personal baseline keeps this down; report the false-alarm rate on Svarah.
@@ -98,6 +99,21 @@ Research and papers behind all of this: [JUDGE_QA.md](JUDGE_QA.md).
 | Warn about consequences | Escalation (we added it). Only when calm |
 
 Angry: slow down and listen, both pressure actions blocked while angry, **no** automatic handoff unless the voice starts breaking, a red flag fires, or anger keeps rising after the feedback loop.
+
+**Built 9 Dec: the action ladder** (`lucent/policy.py`). It picks which action to *ask* for; `CallGuard` still has the final word, so it can only make the bot gentler, never pushier.
+
+| Borrower | Ladder asks for |
+|---|---|
+| Calm | Whatever the bot script wants (the guard allows pressure only after 3 calm, confident windows) |
+| Angry, stressed or resigned | Slow down and empathise |
+| Still tense after 20 speaking seconds | Offer restructuring |
+| Calm for 10 speaking seconds in a row | Back to normal, but pressure requests become "continue" for another 60 calm seconds |
+| Distressed | Nothing new: the latch hands off |
+
+- It never asks for a handoff by itself, so the measured false-handoff numbers do not change.
+- 20 / 10 / 60 s are starting values, not tuned on data.
+- Tested 9 Dec: `scripts/fuzz_latch.py` still holds (20,000 calls), plus a ladder fuzz run (20,000 random calls, 4.0 M steps): it never asked for a handoff itself and never passed on pressure within 70 calm seconds of tension. 0 breaks.
+- Demo: `--pushy-bot` makes the simulated bot script ask "push for payment today" every second, so the dashboard shows the ladder and the latch turning it down. The dashboard shows the reason for each action.
 
 Why two escalation actions were added (decided 5 Dec): the brief's four actions have none, so there would be nothing for the latch to block. With them, we can prove that once distress is latched no input produces either one. The demo shows both greyed out after the latch.
 
@@ -398,6 +414,8 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | 40% of validation distress calls are built from clips people hear as calm, so the 95% safety bar partly rewards copying bad labels | Measured: every miss of the model trained without them is such a call. Counting safety only on distress people agree with, v1 gets ~15% false handoffs held out. The team decides whether calm-sounding "sad" must count (section 14) |
 | Practice calls are acted only; real speech is read as distressed 3× more | OMG natural clips voted neutral/happy: 13–18% of seconds read distressed vs 5% for acted CREMA-D calm. Tried natural calm training data: it lowered the lean but did not separate sad from calm any better (AUC 0.77 → 0.74), so v1 stays (section 14) |
 | Training scripts exit with code 127 after finishing, so `&&` chains stopped | Measured from the logs; cause unknown. Steps chained without relying on the exit code |
+| Sound tagger gave junk on 3 s windows (a laugh read "sawing"), 9 Dec | It was trained on 10 s clips; padding each 3 s window with silence to 10 s fixed it: crying AUC 0.62 → 0.96 on validation (section 14) |
+| Sneezes, sniffs and sighs read as angry by our model (21%, 42%, 24% of calls vs 4% for calm speech), 9 Dec | Measured with a rule set beforehand; coughs and throat clears are fine. Fix planned: skip seconds the tagger marks as sneeze/sniff, like silence (section 14) |
 | **Live laptop mic (8–9 Dec): v1 read a calm person as distressed (0.8–0.98) for a whole minute and handed off at 7 s** | Not loudness, missing high frequencies or clipping (each tested). Room echo explains only part (calm CREMA-D 0.03 → 0.19 with strong echo). Cause: trained only on acted studio clips. Trial fix: emotion2vec+ large (trained on ~42.5k hours of real speech) as a switchable engine; it read the same minute as neutral ~55 of 63 seconds (section 14) |
 
 ## 11. What we report
@@ -816,7 +834,7 @@ Notes (confirmed by the numbers above unless marked):
 - **Why it stalls:** 4 of the 6 distress calls missed on seed 0 at m = 0.4 are one Hindi speaker (k3), whose distress reads calm (mean P(calm) 0.43–0.93 after distress starts). The other 2 are SUBESCO distress-then-calm calls. On seed 1, the 2 misses are both Hindi (k3, k5). With ~45 audible calls per half, one call is 2%, so one speaker can move m a lot.
 - **Hindi has flipped.** v1 and emotion2vec+ hand off every Hindi calm call (12/12). This engine hands off 1/12 at m = 0.4, but now misses Hindi distress. Only 2 Hindi validation people, so this is weak evidence either way.
 - At lower m the curve looks better than the other two engines (8.7–12.5% false with ≥ 95% caught). But m was chosen while looking at seed 1. A third fresh set is needed to claim it.
-- Speed: 48 ms per update on GPU (median; p95 50 ms). **CPU not measured yet.** It is the same large backbone as `e2v-large` (669 ms in the live demo on CPU), so expect similar.
+- Speed: 48 ms per update on GPU (median; p95 50 ms). **CPU, measured 9 Dec: 702 ms median, 747 ms p95: over the 500 ms target.** 12 practice calls (1,117 s, `run_live_calls.py --engine e2v-gru --cpu --n 12 --seed 9`, 6 threads, nothing else running on the CPU; `docs/report/live_calls_e2v-gru_s9.json`). The large backbone is the cost; the GRU is tiny.
 - Not yet tried on a real voice on the laptop mic.
 
 **Seed 2: a third fresh set, scoring fixed before the run** (9 Dec 09:34; the plan was written down before any result came in). Candidate m = 0.4 for this engine; pass = ≤ 12.5% false handoffs and ≥ 95% audible distress caught in both halves. All three engines ran on the same 288 calls (`docs/report/live_calls_*_s2.json`).
@@ -833,6 +851,74 @@ Notes (confirmed by the numbers above unless marked):
 - Hindi calm moves a lot between sets (1/12 on seed 1, 5/12 on seed 2): too few Hindi people to trust either.
 - Lower m looked even better here (m = 0.16: 6.9% false, 97.9% caught). It is not adopted, because that would be picking on seed 2.
 - Still acted clips joined into calls. The real test is people on the laptop mic.
+
+**Mic tests, 9 Dec morning (Sohan, `--engine e2v-gru --m 0.4`, runs in `data/runs/`)**
+- `run_20261209_105746` (44 s, mostly calm, a few seconds of half-acted anger and distress): calm every second, no handoff. The distressed signal rose to 0.34–0.61 at 22–32 s, when he spoke low, slow and stretched. That matches the usual description of sad speech. Anger never registered (max 0.09).
+- `run_20261209_110358` (127 s): a podcast argument played into the mic for ~105 s, then his own voice. Live it read angry from 9 s to 113 s without a break, then **distressed from 114 s, with a handoff at 115 s**. Replaying the saved audio reproduces the live reading exactly.
+
+| Test on the saved audio | Result |
+|---|---|
+| His own voice (107 s on), memory reset | **calm, every second** |
+| Same audio, with the GRU's memory of the podcast | distressed, handoff at 115 s |
+| emotion2vec+ as downloaded (no memory), podcast part | calm 95 of 104 s, angry 6, distressed 3 |
+| Our GRU, fresh memory, from 20 / 40 / 60 / 80 s into the podcast | calm for the first 5 / 0 / 11 / 8 s, then angry until the slice ends |
+
+- **Confirmed (this recording):** the distress after the podcast comes from the GRU's memory of what came before, not from his voice.
+- **Confirmed:** once our GRU reads angry, it stays angry for the rest of the slice. emotion2vec+'s own head calls most of the same seconds calm. Which one is right is unknown: the podcast has no labels.
+- **Hypotheses, not tested:** (1) training calls never change speaker, and anger lasts at most 30 s. (2) Half of training calls that go "angry then quieter" are labelled distressed (`angry_distress`), so a drop in energy after anger may be read as distress. (3) Audio played through speakers into the mic is different from a person talking.
+
+**Memory vs no memory vs long-anger retrain, 9 Dec afternoon** (tests for the mic-test hypotheses; judged by rules written before running, `long_prereg.txt` in the scratchpad)
+- Long-anger check: new simulated calls, angry 60–120 s then calm 20–40 s, no distress, so every handoff is false (`--timing longcheck`, seed 0). 96 calls = every third of the 288 the current model ran, so all three were scored on the same calls (`docs/report/live_calls_*longcheck_s0.json`, rescored at each m).
+- No memory = `--engine e2v-clip`: the clip model `gru_e2v_s42` on each 3 s window, fresh every second.
+- Retrained = `calls_e2v_long_s42`: same call model, trained on longer stories (anger up to 120 s, `--timing long`), class weights 1.0 / 2.08 / 6.24.
+
+| False handoffs, long-anger calls | m = 0.1 | m = 0.4 (chosen) | m = 1.0 | Flips per minute |
+|---|---|---|---|---|
+| **Memory (`calls_e2v_s42`)** | 13.5% | **22.9%** | 35.4% | 2.0 |
+| Retrained on long anger | 11.5% | 22.9% | 33.3% | 1.5 |
+| No memory | 25.0% | 44.8% | 60.4% | 9.1 |
+
+- **Memory is not the cause of false handoffs after long anger.** Without memory, false handoffs double and the reading flips 4–5× more often. Memory still does the job it was added for on 7 Dec (fewer flips).
+- **The retrain fails** its rule ("clearly lower on the long-anger check"): identical at m = 0.4. Its seed 2/3 runs were stopped as no longer able to change the decision.
+- **Decision: keep `calls_e2v_s42` with memory, m = 0.4.**
+- The live runs used m = 0.28 (the pipeline default); all numbers above are rescored from the saved per-second readings.
+- **Open:** 23% of long-anger calls still hand off wrongly (twice the 12.5% target). Not tested yet: whether it happens during the anger (angry clips read as distress) or after the switch to calm.
+
+### 9 Dec, evening: non-speech sounds (sound tagger, and coughs vs our model)
+Rules written before running. Validation parts only (`scripts/check_nonspeech.py`, `docs/report/nonspeech_check.json`).
+
+**B. Do coughs etc. fool our model?** 100 VocalSound clips per sound, each dropped into a calm call (12 s of calm CREMA-D speech, then the clip, then 2 s silence), engine calls_e2v_s42 at m = 0.4, clean audio. Counted over the seconds whose window holds the clip. Rule: a problem if bad readings ≥ control + 10 points, or handoffs ≥ control + 5 points.
+
+| Sound | Calls with an angry/distressed reading | Handoffs | Problem? |
+|---|---|---|---|
+| Calm speech (control) | 4% | 0% | |
+| Cough | 11% | 1% | no |
+| Throat clearing | 5% | 1% | no |
+| Laughter | 2% | 0% | no |
+| Sneeze | 21% | 2% | **yes** |
+| Sniff | 42% | 4% | **yes** |
+| Sigh | 24% | 5% | **yes** |
+
+Mostly read as **angry** (sniff: 77 angry vs 12 distressed seconds). So a skip rule is needed for sneezes and sniffs; sighs are open (a sigh can be a real sign).
+
+**A. Tagger accuracy** (EfficientAT mn10_as, `lucent/tagger.py`). Val clips: Nonspeech7k (crying 267, screaming 96, cough, sneeze, laugh, breath, yawn) and VocalSound (all 6 sounds), plus 300 calm speech clips from val people. AUC = target sound vs every other clip. "Caught" = at the cut-off where ≤ 1% of calm speech clips fire.
+
+| Sound | AUC | Caught at ≤ 1% speech false alarms |
+|---|---|---|
+| Crying | 0.96 | 96% |
+| Screaming | 0.94 | 84% |
+| Sigh | 0.87 | 82% |
+| Cough | 0.92 | 94% |
+| Throat clearing | 0.83 | 91% |
+| Sneeze | 0.92 | 94% |
+| Laughter | 0.95 | 93% |
+| Sniff | 0.86 | 76% |
+| Breathing | 0.95 | 96% |
+
+- Pre-set bar for the crying red flag (≥ 50% caught at ≤ 1% speech false alarms): **passed** on validation.
+- Bug found and fixed first: fed a bare 3 s window, the tagger gave junk (a laugh read "sawing 1.0"; crying AUC 0.62). Its own code tags 10 s windows; padding the 3 s window with silence to 10 s fixed it (the same laugh reads snicker/chuckle/giggle). Only the fixed run counts.
+- Limits: the cut-offs are tiny numbers (crying 0.001) because 7 s of the 10 s input is silence, so they may be fragile; 1% of 300 speech clips is 3 clips; cut-offs were picked and scored on the same clips (optimistic); clean audio, calm speech only. Not yet checked: phone-quality audio, angry and distressed speech, whole practice calls. The test parts are kept for the locked test.
+- Wired in (9 Dec): `--tags` on `scripts/lucent_demo.py` runs the tagger on the same 3 s window and shows "sounds heard" (display only; `CRY_CUT = None`, so no red flag yet). Cost measured: 27 ms per window on GPU, 95 ms on the laptop CPU (on top of the 702 ms CPU engine). End-to-end check on one made-up call (calm speech + a sniff): the sniff seconds showed sneeze/breathing, and two of them read angry: the case the skip rule is for.
 
 Graphs for all of this: `docs/report/Lucent_training_report.pdf` (`scripts/make_report.py`).
 

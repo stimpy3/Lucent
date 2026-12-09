@@ -48,6 +48,23 @@ STORIES_VARIED = {
     "angry_distress": [("angry", 8, 30), ("distressed", 10, 30)],
     "distress_calm": [("distressed", 10, 25), ("calm", 10, 30)],
 }
+# "long" timing (added 9 Dec, branch e2v-features-gru): a live mic test played a ~100 s argument and
+# then a calm voice; the GRU held "angry" throughout and then read the calm voice as distressed
+# (HOW_IT_WORKS.md section 14). Varied calls never had anger past 30 s, and "quieter after anger"
+# was labelled distressed in half of them. "long" stretches anger to 120 s in every story that has
+# it (so anger length is no clue to what follows), and adds anger that fades to calm and comes back.
+STORIES_LONG = {
+    "calm": [("calm", 20, 90)],
+    "angry": [("angry", 8, 120), ("calm", 10, 60)],
+    "angry_calm_angry": [("angry", 8, 60), ("calm", 10, 40), ("angry", 8, 60)],
+    "distress": [("distressed", 10, 30)],
+    "angry_distress": [("angry", 8, 120), ("distressed", 10, 30)],
+    "distress_calm": [("distressed", 10, 25), ("calm", 10, 30)],
+}
+# Check set only (validation, never trained on): long anger, then calm. Any handoff is false.
+STORIES_LONGCHECK = {"long_angry_calm": [("angry", 60, 120), ("calm", 20, 40)]}
+TIMINGS = {"fixed": (STORIES, OPENING), "varied": (STORIES_VARIED, OPENING_VARIED),
+           "long": (STORIES_LONG, OPENING_VARIED), "longcheck": (STORIES_LONGCHECK, ("calm", 5, 30))}
 EVAL_VERSIONS = ["amrnb_clean", "amrnb_20", "amrnb_10"]
 TRAIN_VERSIONS = ["clean", "train1", "train2"]
 SKIP = {"svarah", "vocalsound", "nonspeech7k", "musan", "omg"}
@@ -78,7 +95,7 @@ def make_call(rng, speaker, pool, story=None, version=None, lengths=None, timing
     """Return a call spec: {"speaker", "story", "clips": [(path, state, version)], "segments"}.
     Segment = (state, first second, last second) of the true storyline."""
     lengths = lengths if lengths is not None else {}
-    stories, opening = (STORIES_VARIED, OPENING_VARIED) if timing == "varied" else (STORIES, OPENING)
+    stories, opening = TIMINGS[timing]
     options = [s for s, parts in stories.items() if all(len(pool.get(st, [])) >= 2 for st, _, _ in parts)]
     story = story if story in options else rng.choice(options)
     clips, segments, t = [], [], 0.0
@@ -105,11 +122,15 @@ def make_call(rng, speaker, pool, story=None, version=None, lengths=None, timing
 def fixed_calls(split, per_speaker=12, seed=0, timing="fixed"):
     """The same calls every time (for validation/test): storylines rotate, phone conditions rotate.
     timing="varied" gives a different, harder set (random opening 5-60 s, 5 storylines)."""
-    rng = random.Random(f"calls-{split}-{seed}" + ("-varied" if timing == "varied" else ""))
+    rng = random.Random(f"calls-{split}-{seed}" + ("" if timing == "fixed" else f"-{timing}"))
     pools = build_pools(split)
-    names = list(STORIES_VARIED if timing == "varied" else STORIES)
+    stories = TIMINGS[timing][0]
+    names = list(stories)
     calls, k = [], 0
     for spk in sorted(pools):
+        ok = [n for n in names if all(len(pools[spk].get(st, [])) >= 2 for st, _, _ in stories[n])]
+        if not ok:
+            continue
         for j in range(per_speaker):
             story = names[j % len(names)]
             calls.append(make_call(rng, spk, pools[spk], story=story, version=EVAL_VERSIONS[k % 3], timing=timing))
