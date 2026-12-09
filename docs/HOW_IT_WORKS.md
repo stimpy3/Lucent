@@ -819,5 +819,20 @@ Notes (confirmed by the numbers above unless marked):
 - Speed: 48 ms per update on GPU (median; p95 50 ms). **CPU not measured yet.** It is the same large backbone as `e2v-large` (669 ms in the live demo on CPU), so expect similar.
 - Not yet tried on a real voice on the laptop mic.
 
+**Seed 2: a third fresh set, scoring fixed before the run** (9 Dec 09:34; the plan was written down before any result came in). Candidate m = 0.4 for this engine; pass = ≤ 12.5% false handoffs and ≥ 95% audible distress caught in both halves. All three engines ran on the same 288 calls (`docs/report/live_calls_*_s2.json`).
+
+| Seed 2 | m | False handoffs | Caught (A / B) | Calm-only calls handed off: CREMA-D / Hindi / RAVDESS / SUBESCO | Pass? |
+|---|---|---|---|---|---|
+| v1 | 0.28 | 33.0% | 100% (100 / 100) | 25/84, 12/12, 14/24, 7/24 | no |
+| emotion2vec+ as downloaded | 0.013 | 14.9% | 98.8% (100 / 97.3) | 9/84, 12/12, 1/24, 2/24 | no (false) |
+| **Ours on e2v features** | **0.4** | **11.5%** | **97.9% (98.0 / 97.7)** | 19/84, 5/12, 1/24, 1/24 | **yes** |
+| Ours on e2v features, rule m | 2.0 | 25.7% | 100% | 38/84, 8/12, 6/24, 3/24 | no |
+
+- **Ours at m = 0.4 passes on calls it never saw**, and it is the only engine that does. m = 0.4 came from looking at seed 1; seed 2 had no part in choosing it.
+- It is close to the line (11.5% vs 12.5%), and one 288-call set has noise of roughly ±2 points (a guess from 33 false handoffs, not measured).
+- Hindi calm moves a lot between sets (1/12 on seed 1, 5/12 on seed 2): too few Hindi people to trust either.
+- Lower m looked even better here (m = 0.16: 6.9% false, 97.9% caught). It is not adopted, because that would be picking on seed 2.
+- Still acted clips joined into calls. The real test is people on the laptop mic.
+
 Graphs for all of this: `docs/report/Lucent_training_report.pdf` (`scripts/make_report.py`).
 
