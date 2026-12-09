@@ -142,7 +142,7 @@ audio (file or mic, 16 kHz) → every 1 s: WavLM on the last 3 s → GRU (memory
 **Known problems, not fixed:**
 - Laptop CPU: 702 ms per update (+95 ms with the tagger); the brief wants < 500 ms. First thing to try: int8 compression of emotion2vec+ (no retraining), check the readings still match.
 - Long anger (60–120 s) still hands off wrongly in 23% of calls: the model drifts from angry to distressed. Decided 6 Dec: anger that keeps going after the bot tried to calm things should hand off on purpose, with its own reason ("angry for X s after offering restructuring", X chosen before testing). Not built.
-- `models/calls_e2v_s42` is not on Hugging Face yet: teammates need it to run the engine.
+- `models/calls_e2v_s42` uploaded 9 Dec to the private Hugging Face repo `lucent-rebased/calls_e2v_s42` (download check: identical file). README 3b has the download line.
 
 **Not started:** text-only comparison model (branch `text-only-baseline`, empty), matched-text demo pair (MaSERC/SUBESCO), ethics note, collector tone monitor, "haan ji" detection, locked test (11 Dec), report, video.
 
