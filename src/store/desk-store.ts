@@ -5,7 +5,7 @@ import { guide, handBack, isReplay, join, resolve, say } from '@/lib/desk';
 import * as live from '@/lib/sources/live';
 import { advanceReplay, createReplayCall, isFinished } from '@/lib/sources/replay';
 import type { DeskCall } from '@/types/desk';
-import { useCallCenter } from './call-center-store';
+import { useApp } from './app-store';
 
 interface DeskState {
   calls: DeskCall[];
@@ -15,6 +15,8 @@ interface DeskState {
   /** A live run is in progress. */
   running: boolean;
   engine: live.Engine | null;
+  /** Borrowers whose call locked and was then replayed: they stay marked vulnerable. */
+  flagged: string[];
 
   advance: () => void;
   connect: () => void;
@@ -46,11 +48,12 @@ export const useDesk = create<DeskState>()((set) => {
     set((state) => ({ calls: state.calls.map((c) => (c.id === callId ? change(c) : c)) }));
 
   return {
-    calls: [...REPLAY_SCRIPTS.map(createReplayCall), live.createLiveCall(1)],
+    calls: [...REPLAY_SCRIPTS.map((script) => createReplayCall(script)), live.createLiveCall(1)],
     selectedId: REPLAY_SCRIPTS[0].id,
     connected: false,
     running: false,
     engine: null,
+    flagged: [],
 
     advance: () => set((state) => ({ calls: state.calls.map((c) => (isReplay(c) ? advanceReplay(c) : c)) })),
 
@@ -78,21 +81,30 @@ export const useDesk = create<DeskState>()((set) => {
     take: (callId, agent = CURRENT_AGENT.name) => {
       update(callId, (c) => join(c, agent));
       if (agent === CURRENT_AGENT.name) set({ selectedId: callId });
-      else useCallCenter.getState().showToast(`Sent to ${agent}`);
+      else useApp.getState().showToast(`Sent to ${agent}`);
     },
 
     handBack: (callId) => update(callId, handBack),
 
     resolve: (callId) => {
       update(callId, resolve);
-      useCallCenter.getState().showToast('Call resolved');
+      useApp.getState().showToast('Call resolved');
     },
 
     guide: (callId, text) => update(callId, (c) => guide(c, text)),
     say: (callId, text) => update(callId, (c) => say(c, text)),
 
     replayAgain: (callId) =>
-      update(callId, (c) => (isReplay(c) && isFinished(c) ? createReplayCall(c.script) : c)),
+      set((state) => {
+        const call = state.calls.find((c) => c.id === callId);
+        if (!call || !isReplay(call) || !isFinished(call)) return state;
+        return {
+          calls: state.calls.map((c) =>
+            c === call ? createReplayCall(call.script, call.noPressure || call.latched) : c,
+          ),
+          flagged: call.latched && call.borrowerId ? [...state.flagged, call.borrowerId] : state.flagged,
+        };
+      }),
   };
 });
 

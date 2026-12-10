@@ -5,7 +5,8 @@ import { usePathname } from 'next/navigation';
 import { Icon } from '@/components/ui/Icon/Icon';
 import type { IconName } from '@/components/ui/Icon/paths';
 import { cn } from '@/lib/cn';
-import { useCallCenter } from '@/store/call-center-store';
+import { isOutstanding } from '@/lib/promises';
+import { useApp } from '@/store/app-store';
 import { isOnTheLine } from '@/lib/desk';
 import { useDesk } from '@/store/desk-store';
 
@@ -21,14 +22,14 @@ interface Tab {
 export function NavTabs() {
   const pathname = usePathname();
   const liveCount = useDesk((s) => s.calls.filter(isOnTheLine).length);
-  const ticketCount = useCallCenter((s) => s.tickets.length);
-  const customerId = useCallCenter((s) => s.lastViewedCustomerId);
+  const promiseCount = useApp((s) => s.promises.filter(isOutstanding).length);
+  const borrowerId = useApp((s) => s.lastViewedBorrowerId);
 
   const tabs: Tab[] = [
     { label: 'Home', icon: 'home', href: '/home', match: '/home' },
     { label: 'Live console', icon: 'phone', href: '/console', match: '/console', count: liveCount },
-    { label: 'Open tickets', icon: 'inbox', href: '/tickets', match: '/tickets', count: ticketCount },
-    { label: 'Customer account', icon: 'user', href: `/account/${customerId}`, match: '/account' },
+    { label: 'Promises', icon: 'inbox', href: '/tickets', match: '/tickets', count: promiseCount },
+    { label: 'Borrower', icon: 'user', href: `/account/${borrowerId}`, match: '/account' },
   ];
 
   return (

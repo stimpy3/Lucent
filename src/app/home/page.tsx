@@ -1,6 +1,5 @@
+import { CallsByStateCard } from '@/components/Home/CallsByStateCard';
 import { Greeting } from '@/components/Home/Greeting';
-import { HandoffReasonsCard } from '@/components/Home/HandoffReasonsCard';
-import { HandoffsByHourCard } from '@/components/Home/HandoffsByHourCard';
 import { KpiGrid } from '@/components/Home/KpiGrid';
 import { LiveCallsCard } from '@/components/Home/LiveCallsCard';
 import { StaffCard } from '@/components/Home/StaffCard';
@@ -18,12 +17,11 @@ export default function HomePage() {
         <div className="col-span-8">
           <LiveCallsCard />
         </div>
-        <div className="col-span-4 flex flex-col gap-3">
+        <div className="col-span-4">
           <StaffCard />
-          <HandoffsByHourCard />
         </div>
         <div className="col-span-12">
-          <HandoffReasonsCard />
+          <CallsByStateCard />
         </div>
       </div>
     </div>

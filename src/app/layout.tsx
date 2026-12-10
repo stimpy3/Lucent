@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { IBM_Plex_Mono, Manrope } from 'next/font/google';
 import type { ReactNode } from 'react';
-import { FollowUpDialog } from '@/components/FollowUpDialog/FollowUpDialog';
+import { PromiseDialog } from '@/components/Promises/PromiseDialog';
 import { HandoffAlert } from '@/components/Handoff/HandoffAlert';
 import { Header } from '@/components/layout/Header/Header';
 import { SimulationClock } from '@/components/layout/SimulationClock';
@@ -26,7 +26,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <main className="min-h-0 flex-1 px-4 pb-4">{children}</main>
         </div>
         <HandoffAlert />
-        <FollowUpDialog />
+        <PromiseDialog />
         <Toast />
         <SimulationClock />
       </body>

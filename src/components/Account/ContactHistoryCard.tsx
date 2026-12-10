@@ -1,32 +1,41 @@
 import { Card, CardBody, CardHeader } from '@/components/ui/Card/Card';
-import { Meter } from '@/components/ui/Meter/Meter';
-import { historyFor } from '@/lib/account';
-import type { Call, Customer } from '@/types';
+import { StateTag } from '@/components/ui/StateTag/StateTag';
+import type { Borrower } from '@/data/borrowers';
+import { isOnTheLine } from '@/lib/desk';
+import type { DeskCall, State } from '@/types/desk';
 
-interface ContactHistoryCardProps {
-  customer: Customer;
-  liveCall?: Call;
+interface Row {
+  date: string;
+  channel: string;
+  summary: string;
+  state: State | null;
 }
 
-export function ContactHistoryCard({ customer, liveCall }: ContactHistoryCardProps) {
+export function ContactHistoryCard({ borrower, calls }: { borrower: Borrower; calls: DeskCall[] }) {
+  const today: Row[] = calls
+    .filter((c) => c.borrowerId === borrower.id)
+    .map((c) => ({
+      date: 'Today',
+      channel: `Voice call · ${c.id}`,
+      summary: c.latched ? 'Locked to a person.' : isOnTheLine(c) ? 'In progress.' : 'Ended.',
+      state: c.state,
+    }));
+
   return (
     <Card>
-      <CardHeader icon="message" title="Contact history" subtitle="Peak emotion per contact" />
+      <CardHeader icon="message" title="Contact history" subtitle="How the borrower sounded, latest first" />
       <CardBody className="gap-0">
-        {historyFor(customer, liveCall).map((entry) => (
+        {[...today, ...borrower.history].map((entry) => (
           <div
-            key={entry.date}
-            className="grid grid-cols-[7rem_minmax(0,1fr)_11rem] items-center gap-4 border-t border-track py-3"
+            key={`${entry.date}-${entry.channel}`}
+            className="grid grid-cols-[4rem_minmax(0,1fr)_9rem] items-center gap-4 border-t border-track py-3"
           >
-            <div className="font-mono text-2xs leading-snug text-muted">{entry.date}</div>
+            <span className="font-mono text-2xs text-muted">{entry.date}</span>
             <div className="min-w-0 leading-snug">
               <div className="text-2xs font-bold text-accent-text">{entry.channel}</div>
               <div className="text-body">{entry.summary}</div>
             </div>
-            <div className="flex flex-col gap-1.25">
-              <span className="text-xs font-semibold">{entry.peak}</span>
-              <Meter value={entry.peakLevel} showValue={false} />
-            </div>
+            <span>{entry.state && <StateTag state={entry.state} />}</span>
           </div>
         ))}
       </CardBody>

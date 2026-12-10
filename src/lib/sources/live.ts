@@ -28,6 +28,7 @@ export function createLiveCall(number: number): DeskCall {
     turns: [],
     state: null,
     allowed: [],
+    noPressure: false,
     latched: false,
     latchedAt: null,
     reason: '',

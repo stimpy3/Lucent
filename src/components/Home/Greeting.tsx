@@ -3,13 +3,13 @@
 import Link from 'next/link';
 import { buttonClasses } from '@/components/ui/Button/Button';
 import { Icon } from '@/components/ui/Icon/Icon';
-import { CURRENT_AGENT } from '@/config';
-import { isHandledByAi } from '@/lib/calls';
-import { useCallCenter } from '@/store/call-center-store';
+import { AI_AGENT_NAME, CURRENT_AGENT } from '@/config';
+import { isOnTheLine, needsPerson } from '@/lib/desk';
+import { useDesk } from '@/store/desk-store';
 
 export function Greeting() {
-  const aiCount = useCallCenter((s) => s.calls.filter(isHandledByAi).length);
-  const pendingCount = useCallCenter((s) => s.calls.filter((c) => c.status === 'pending').length);
+  const aiCount = useDesk((s) => s.calls.filter((c) => c.status === 'ai' && isOnTheLine(c)).length);
+  const pendingCount = useDesk((s) => s.calls.filter(needsPerson).length);
 
   return (
     <div className="flex h-full min-h-50 gap-5 rounded-card bg-accent px-6 py-5.5">
@@ -19,7 +19,7 @@ export function Greeting() {
           Good afternoon, {CURRENT_AGENT.firstName}
         </h1>
         <p className="max-w-95 text-sm text-accent-ink-deep">
-          Ava is on {aiCount} calls.{' '}
+          {AI_AGENT_NAME} is on {aiCount} calls.{' '}
           {pendingCount
             ? `${pendingCount} waiting for a person right now.`
             : 'No calls are waiting for a person right now.'}
@@ -30,15 +30,8 @@ export function Greeting() {
             <Icon name="arrow" size={14} />
           </Link>
           <Link href="/tickets" className={buttonClasses({ variant: 'plain' })}>
-            Open tickets
+            Promises to pay
           </Link>
-        </div>
-      </div>
-
-      <div className="grid w-37.5 place-items-center">
-        <div className="grid size-30 place-content-center rounded-full border-2 border-ink bg-surface text-center leading-none">
-          <div className="text-figure-lg font-extrabold tracking-tighter">{pendingCount}</div>
-          <div className="mt-1 text-2xs font-bold text-muted">need a person</div>
         </div>
       </div>
     </div>

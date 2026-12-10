@@ -8,6 +8,7 @@ import type { DeskCall } from '@/types/desk';
 /** Why the greyed-out actions cannot be used right now. */
 function lockReason(call: DeskCall) {
   if (call.latchedAt !== null) return `Locked at ${clock(call.latchedAt)}: only a person from here on.`;
+  if (call.noPressure) return 'Vulnerable borrower: no pressure on any call.';
   if (call.records.every((r) => !r.speech)) return 'Waiting for the borrower to speak.';
   return 'Pressure opens only after 3 calm, confident readings in a row.';
 }

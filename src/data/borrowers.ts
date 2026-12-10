@@ -1,4 +1,12 @@
 // Fictional borrowers. No real customer or personal data.
+import type { State } from '@/types/desk';
+
+export interface Contact {
+  date: string;
+  channel: string;
+  summary: string;
+  state: State;
+}
 export interface Borrower {
   id: string;
   name: string;
@@ -7,6 +15,12 @@ export interface Borrower {
   city: string;
   loan: { type: string; emi: number; overdue: number; daysPastDue: number };
   consent: boolean;
+  /** Recorded as vulnerable before today. */
+  vulnerable: boolean;
+  /** Restructuring that can be offered. */
+  options: string[];
+  /** Earlier contacts, newest first. */
+  history: Contact[];
 }
 
 const borrower = (
@@ -27,6 +41,20 @@ const borrower = (
   city,
   loan: { type, emi, overdue, daysPastDue },
   consent: true,
+  vulnerable: id === 'patil',
+  options: [
+    'Move the due date within the month',
+    'Split the overdue over three instalments',
+    'Longer term, smaller EMI',
+  ],
+  history: [
+    {
+      date: '2 Dec',
+      channel: 'Voice call · Ava',
+      summary: 'Reminder about the missed instalment.',
+      state: id === 'patil' ? 'resigned' : 'calm',
+    },
+  ],
 });
 
 export const BORROWERS: Record<string, Borrower> = Object.fromEntries(

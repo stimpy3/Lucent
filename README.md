@@ -33,24 +33,22 @@ person. Before a demo in file mode, name the dataset in `AUDIO_CREDIT` (`src/con
 | ----------------------- | ---------------------------------------- |
 | `/console`              | Live console (`/` redirects here)        |
 | `/home`                 | Shift overview                           |
-| `/tickets`              | Open follow-ups; filters live in the URL |
-| `/account/[customerId]` | Customer account                         |
+| `/tickets`              | Promises to pay; filters live in the URL |
+| `/account/[borrowerId]` | Borrower                                 |
 
 ## Layout
 
 ```
 src/
-  app/          routes, root layout, theme tokens (globals.css)
+  app/          routes, root layout, theme tokens (globals.css), the backend proxy
   components/   one folder per feature; ui/ holds shared primitives, layout/ the header and clock
-  store/        Zustand stores: desk calls (console), tickets and the older screens
-  lib/          pure logic (latch, live and replay sources, formatting)
-  data/         demo data
+  store/        desk-store (calls), app-store (promises, toast)
+  lib/          pure logic (latch, live and replay sources, promises, formatting)
+  data/         fictional demo data
   types/        domain types
-  config.ts     brand, signed-in agent, handoff threshold and layout options
+  config.ts     brand, signed-in agent, audio credit
 ```
 
-## Still to move over
-
-Home, tickets and account pages still read the older made-up calls in `lib/simulation.ts`.
+Borrowers, calls and promises are fictional and held in memory, so a reload resets them.
 
 Desktop only, like the original design (minimum width 1220px).

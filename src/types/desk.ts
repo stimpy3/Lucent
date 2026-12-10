@@ -81,6 +81,8 @@ export interface DeskCall {
   /** Latest state heard; null until someone speaks. */
   state: State | null;
   allowed: readonly Action[];
+  /** The borrower is vulnerable: pressure is never allowed on this call. */
+  noPressure: boolean;
   latched: boolean;
   /** Second at which the latch closed, and why. */
   latchedAt: number | null;

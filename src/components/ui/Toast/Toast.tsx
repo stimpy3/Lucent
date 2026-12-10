@@ -2,13 +2,13 @@
 
 import { useEffect } from 'react';
 import { Icon } from '@/components/ui/Icon/Icon';
-import { useCallCenter } from '@/store/call-center-store';
+import { useApp } from '@/store/app-store';
 
 const VISIBLE_MS = 2800;
 
 export function Toast() {
-  const message = useCallCenter((s) => s.toast);
-  const clearToast = useCallCenter((s) => s.clearToast);
+  const message = useApp((s) => s.toast);
+  const clearToast = useApp((s) => s.clearToast);
 
   useEffect(() => {
     if (!message) return;

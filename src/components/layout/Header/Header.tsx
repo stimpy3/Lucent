@@ -20,10 +20,6 @@ export function Header() {
       <NavTabs />
 
       <div className="ml-auto flex items-center gap-2.5">
-        <div className="flex h-9.5 w-65 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-body text-muted">
-          <Icon name="search" size={15} />
-          Search customers, calls, tickets
-        </div>
         <ShiftStatus />
       </div>
     </header>

@@ -1,7 +1,8 @@
 // Plays a scripted call one second at a time, through the same latch rules the backend uses.
+import { BORROWERS } from '@/data/borrowers';
 import type { ReplayScript, Segment } from '@/data/replay-calls';
 import { applyRecord } from '@/lib/apply-record';
-import { type Guard, newGuard, stepGuard } from '@/lib/guard';
+import { type Guard, ESCALATION, newGuard, stepGuard } from '@/lib/guard';
 import type { DeskCall, SecondRecord, State, Turn } from '@/types/desk';
 
 export interface ReplayCall extends DeskCall {
@@ -9,7 +10,11 @@ export interface ReplayCall extends DeskCall {
   guard: Guard;
 }
 
-export function createReplayCall(script: ReplayScript): ReplayCall {
+/** `noPressure` is on for a borrower recorded as vulnerable, or whose earlier call locked. */
+export function createReplayCall(
+  script: ReplayScript,
+  noPressure = BORROWERS[script.borrowerId]?.vulnerable ?? false,
+): ReplayCall {
   return {
     id: script.id,
     borrowerId: script.borrowerId,
@@ -20,6 +25,7 @@ export function createReplayCall(script: ReplayScript): ReplayCall {
     turns: [],
     state: null,
     allowed: [],
+    noPressure,
     latched: false,
     latchedAt: null,
     reason: '',
@@ -91,7 +97,8 @@ export function advanceReplay(call: ReplayCall): ReplayCall {
       audio_ok: true,
       red_flag: first ? segment.redFlag : undefined,
     };
-    const requested = call.script.lines.find((l) => l.at === t)?.requests;
+    const wanted = call.script.lines.find((l) => l.at === t)?.requests;
+    const requested = call.noPressure && wanted && ESCALATION.includes(wanted) ? undefined : wanted;
     const result = stepGuard(guard, reading, requested);
     guard = result.guard;
     record = {

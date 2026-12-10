@@ -101,32 +101,32 @@ call code (task 21), then add the ethics note (task 23).
 
 ## Phase 4: collections screens
 
-- [ ] **16. Promise-to-pay data and capture** (M)
+- [x] **16. Promise-to-pay data and capture** (M)
   - Accept: amount, due date, state when said, status; latched or resigned gives "needs human";
     credibility "not attempted".
   - Verify: tests for the status rule; capture on a replay call. Depends: 9.
   - Files: `src/types/desk.ts`, `src/data/promises.ts`, `src/lib/promises.ts`,
     `c/FollowUpDialog/FollowUpForm.tsx`, store.
-- [ ] **17. Promises list** (M)
+- [x] **17. Promises list** (M)
   - Accept: table, board and summary by status, filters in the URL; nav tab reads "Promises".
   - Verify: browser; reload keeps filters. Depends: 16.
   - Files: `c/Tickets/TicketTable.tsx`, `TicketBoard.tsx`, `GroupSummary.tsx`, `TicketsToolbar.tsx`,
     `use-ticket-filters.ts`.
-- [ ] **18. Promise detail** (S)
+- [x] **18. Promise detail** (S)
   - Accept: state at capture, transcript excerpt, mark kept or broken; uses `FieldList`.
   - Verify: browser. Depends: 17.
   - Files: `c/Tickets/TicketDetail.tsx`, `TicketsView.tsx`, `c/ui/FieldList/`, `c/layout/Header/NavTabs.tsx`.
-- [ ] **19. Borrower page** (M)
+- [x] **19. Borrower page** (M)
   - Accept: loans and overdue, restructuring options, promises, state history, vulnerability flag, consent;
     no pressure option for a vulnerable borrower; rupees only.
   - Verify: browser for a calm and a latched borrower. Depends: 18.
   - Files: `c/Account/AccountView.tsx`, `AccountHeader.tsx`, `ContactHistoryCard.tsx`, `TransactionsCard.tsx`, `c/ui/Chip/`.
-- [ ] **20. Home** (M)
+- [x] **20. Home** (M)
   - Accept: live calls with state and latch, needs-human count, promises due, calls by state; unavoidable
     sample figures marked "sample".
   - Verify: browser; counts agree with the console. Depends: 19.
   - Files: `c/Home/KpiGrid.tsx`, `LiveCallRow.tsx`, `Greeting.tsx`, `HandoffReasonsCard.tsx`, `src/data/team.ts`.
-- [ ] **21. Remove the old code** (M)
+- [x] **21. Remove the old code** (M)
   - Accept: no old emotions, escalation index, bank-support content or header search box; `deskCalls` is
     the only call list.
   - Verify: search for `anxiety|escalation|mortgage|wire` finds nothing relevant; build. Depends: 20.
@@ -134,7 +134,7 @@ call code (task 21), then add the ethics note (task 23).
     store, `types/index.ts`, `Header.tsx`.
 
 ### Checkpoint D
-- [ ] Every page is about collections. Tests and build pass.
+- [x] Every page is about collections. Tests and build pass.
 
 ## Phase 5: extras
 

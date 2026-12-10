@@ -1,6 +1,10 @@
+import { ESCALATION } from '@/lib/guard';
 import type { Action, DeskCall, SecondRecord } from '@/types/desk';
 
 const HAND_OFF_ONLY: readonly Action[] = ['hand off to a human'];
+
+const withoutPressure = (call: DeskCall, allowed: readonly Action[]) =>
+  call.noPressure ? allowed.filter((a) => !ESCALATION.includes(a)) : allowed;
 
 /** Adds one second to a call. A latch, once closed, never reopens, whatever later records say. */
 export function applyRecord(call: DeskCall, record: SecondRecord): DeskCall {
@@ -13,7 +17,7 @@ export function applyRecord(call: DeskCall, record: SecondRecord): DeskCall {
     records: [...call.records, record],
     turns: record.turn ? [...call.turns, record.turn] : call.turns,
     state: speech?.reading.state ?? call.state,
-    allowed: latched ? HAND_OFF_ONLY : (speech?.allowed ?? call.allowed),
+    allowed: latched ? HAND_OFF_ONLY : withoutPressure(call, speech?.allowed ?? call.allowed),
     latched,
     latchedAt: justLatched ? record.t : call.latchedAt,
     reason: justLatched ? (speech?.reason ?? 'latched') : call.reason,

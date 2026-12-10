@@ -1,14 +1,15 @@
 'use client';
 
 import { StatTile } from '@/components/ui/StatTile/StatTile';
-import { isLive } from '@/lib/calls';
-import { useCallCenter } from '@/store/call-center-store';
+import { isOnTheLine, needsPerson } from '@/lib/desk';
+import { groupOf, isOutstanding } from '@/lib/promises';
+import { useApp } from '@/store/app-store';
+import { useDesk } from '@/store/desk-store';
 
 export function KpiGrid() {
-  const liveCount = useCallCenter((s) => s.calls.filter(isLive).length);
-  const pendingCount = useCallCenter((s) => s.calls.filter((c) => c.status === 'pending').length);
-  const ticketCount = useCallCenter((s) => s.tickets.length);
-  const overdueCount = useCallCenter((s) => s.tickets.filter((t) => t.group === 'overdue').length);
+  const calls = useDesk((s) => s.calls);
+  const promises = useApp((s) => s.promises);
+  const due = promises.filter((p) => ['overdue', 'today'].includes(groupOf(p))).length;
 
   return (
     <div className="grid grid-cols-2 gap-3">
@@ -16,12 +17,22 @@ export function KpiGrid() {
         highlight
         icon="phone"
         label="Live calls"
-        value={liveCount}
-        detail={`${pendingCount} waiting for a person`}
+        value={calls.filter(isOnTheLine).length}
+        detail={`${calls.filter(needsPerson).length} waiting for a person`}
       />
-      <StatTile icon="cpu" label="Resolved by Ava today" value="82%" detail="212 of 258 calls" />
-      <StatTile icon="users" label="Handoffs today" value={46} detail="Median 0:38 to a person" />
-      <StatTile icon="inbox" label="Open follow-ups" value={ticketCount} detail={`${overdueCount} overdue`} />
+      <StatTile
+        icon="alert"
+        label="Locked to a person"
+        value={calls.filter((c) => c.latched).length}
+        detail="calls today"
+      />
+      <StatTile icon="clock" label="Promises due" value={due} detail="today or overdue" />
+      <StatTile
+        icon="inbox"
+        label="Open promises"
+        value={promises.filter(isOutstanding).length}
+        detail={`${promises.filter((p) => p.status === 'needs human').length} need a person`}
+      />
     </div>
   );
 }

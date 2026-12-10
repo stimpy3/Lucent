@@ -4,15 +4,14 @@ import { Card, CardBody, CardHeader } from '@/components/ui/Card/Card';
 import { Tag } from '@/components/ui/Tag/Tag';
 import { CURRENT_AGENT } from '@/config';
 import { SPECIALISTS } from '@/data/team';
-import { isMine } from '@/lib/calls';
-import { useCallCenter } from '@/store/call-center-store';
+import { useDesk } from '@/store/desk-store';
 
 export function StaffCard() {
-  const onCall = useCallCenter((s) => s.calls.some(isMine));
+  const onCall = useDesk((s) => s.calls.some((c) => c.status === 'human' && c.agent === CURRENT_AGENT.name));
 
   return (
     <Card>
-      <CardHeader icon="users" title="Specialists on shift" subtitle="Handoff routing" />
+      <CardHeader icon="users" title="Specialists on shift" subtitle="Sample data" />
       <CardBody>
         {SPECIALISTS.map((person) => {
           const me = person.name === CURRENT_AGENT.name;
