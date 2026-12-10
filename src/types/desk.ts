@@ -1,0 +1,56 @@
+// The shape of a call, matching what the backend sends (Lucent/lucent/pipeline.py).
+// State and action strings are exactly the backend's, so nothing is translated between them.
+
+export type ModelState = 'calm' | 'angry' | 'distressed';
+export type State = ModelState | 'stressed' | 'resigned';
+export type RedFlag = 'crying' | 'sudden_calm' | 'no_response';
+
+export type Action =
+  | 'continue'
+  | 'slow down and empathise'
+  | 'offer restructuring'
+  | 'hand off to a human'
+  | 'push for payment today'
+  | 'warn about consequences';
+
+export interface Reading {
+  state: State;
+  confidence: number;
+  audio_ok: boolean;
+  red_flag?: RedFlag;
+}
+
+export interface Turn {
+  start: number;
+  end: number;
+  state: State;
+  confidence: number;
+}
+
+export interface SilentRecord {
+  t: number;
+  speech: false;
+  action: null;
+  latched: boolean;
+  turn?: Turn;
+}
+
+export interface SpeechRecord {
+  t: number;
+  speech: true;
+  /** P(calm, angry, distressed), before the backend's distressed scaling. */
+  p: [number, number, number];
+  /** -1 to 1. Null with the emotion2vec+ engine. */
+  arousal: number | null;
+  valence: number | null;
+  reading: Reading;
+  action: Action;
+  allowed: Action[];
+  latched: boolean;
+  reason: string;
+  /** Processing time. Null on replay calls, which are not measured. */
+  ms: number | null;
+  turn?: Turn;
+}
+
+export type SecondRecord = SilentRecord | SpeechRecord;
