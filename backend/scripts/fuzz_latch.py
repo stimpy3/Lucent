@@ -9,7 +9,7 @@ Rules checked on every step:
   R1  after the latch closes, the action is always "hand off" and nothing else is offered
   R2  the latch never reopens
   R3  escalation only after 3 confident calm windows in a row, and never when latched
-  R4  a red flag, or 2 bad windows out of the last 3, always closes the latch
+  R4  crying, 2 bad windows out of the last 3, or a long stretch of poor audio always closes the latch
   R5  the guard never crashes
   R6  a vulnerable borrower never gets an escalation
 
@@ -23,7 +23,8 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from lucent.latch import ESCALATION, RED_FLAGS, STATES, Action, CallGuard, _clean  # noqa: E402
+from lucent.latch import (BAD_AUDIO_LIMIT, ESCALATION, LOCKING_FLAGS, LOCKING_STATES, RED_FLAGS, STATES,  # noqa: E402
+                          Action, CallGuard, _clean)
 
 ACTIONS = list(Action)
 
@@ -74,11 +75,14 @@ def check_call(steps):
     vulnerable = len(steps) % 4 == 0
     g = CallGuard(vulnerable)
     closed = False
-    recent, calm_hist = [], []
+    recent, calm_hist, bad_run = [], [], 0
     broken = []
     for i, (reading, req) in enumerate(steps):
         w = _clean(reading)
-        recent = (recent + [w.state in ("distressed", "resigned") or w.state is None])[-3:]
+        if not w.silent:
+            bad_run = bad_run + 1 if w.bad_audio else 0
+        if not (w.bad_audio or w.silent):
+            recent = (recent + [w.state in LOCKING_STATES or w.state is None])[-3:]
         calm_hist = (calm_hist + [w.state == "calm" and w.confidence >= 0.7 and not w.red_flag])[-3:]
         try:
             d = g.step(reading, req)
@@ -92,7 +96,7 @@ def check_call(steps):
             broken.append(f"R3 step {i}: escalation allowed without 3 calm windows")
         if vulnerable and (d.action in ESCALATION or d.allowed & ESCALATION):
             broken.append(f"R6 step {i}: pressure on a vulnerable borrower")
-        if (w.red_flag or sum(recent) >= 2) and not d.latched:
+        if (w.red_flag in LOCKING_FLAGS or sum(recent) >= 2 or bad_run >= BAD_AUDIO_LIMIT) and not d.latched:
             broken.append(f"R4 step {i}: should have latched")
         closed = closed or d.latched
         if broken:

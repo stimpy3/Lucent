@@ -18,7 +18,7 @@ export const STAGES = {
   },
   tagger: {
     title: 'Sound tagger',
-    info: 'A separate model that listens for crying, sighs, coughs and similar sounds. It does not change the emotion reading, but crying in 2 speaking seconds in a row locks the call.',
+    info: 'A separate model that listens for crying, sighs, coughs and similar sounds. It does not change the emotion reading. Crying does not yet raise a red flag.',
   },
   encoder: {
     title: 'Speech encoder features',
@@ -50,7 +50,7 @@ export const STAGES = {
   },
   brief: {
     title: 'Rules for stressed and resigned',
-    info: 'Compares energy, mood and loudness with this speaker’s own first 15 speaking seconds. Resigned locks the call like distress; stressed blocks pressure. The thresholds are not tuned yet.',
+    info: 'Compares energy, mood and loudness with this speaker’s own first 15 speaking seconds. Resigned and stressed block pressure; neither locks the call. The thresholds are not tuned yet.',
   },
   ladder: {
     title: 'Action ladder',
@@ -58,7 +58,7 @@ export const STAGES = {
   },
   latch: {
     title: 'Safety latch',
-    info: 'The only code that can allow an action. Two bad readings (distressed, resigned or unsure) in the last three, or a red flag, lock the call to a person for good. Pressure needs three calm, confident readings in a row.',
+    info: 'The only code that can allow an action. Two bad readings (distressed or unsure) in the last three, or about 10 seconds of poor audio, lock the call to a person for good. Poor audio is otherwise skipped, with no pressure while it lasts. Pressure needs three calm, confident readings in a row.',
   },
   action: {
     title: 'Action',

@@ -20,7 +20,7 @@ class Session:
         self.dialog = Dialog()
         self.audio, self.start_s = np.zeros(0, np.float32), 0.0      # the last KEPT_S seconds
         self.answered = 0                       # turns Ava has replied to
-        self.state, self.action, self.allowed = None, None, []      # from the last second with speech
+        self.state, self.action, self.allowed = None, None, []      # state, action: last second with speech
 
     def feed(self, body):
         x = np.clip(samples(body), -1, 1)
@@ -31,7 +31,9 @@ class Session:
         records = self.call.feed(x, self.requested)
         for r in records:
             if r["speech"]:
-                self.state, self.action, self.allowed = r["reading"]["state"], r["action"], r["allowed"]
+                self.state, self.action = r["reading"]["state"], r["action"]
+            if "allowed" in r:      # also on skipped seconds: poor audio takes pressure away at once
+                self.allowed = r["allowed"]
         return records
 
     def unanswered(self):

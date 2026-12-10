@@ -41,7 +41,7 @@ def main():
     if a.m is not None:
         det.m = a.m
     tagger = make_tagger(dev)
-    print("sound tagger on: crying locks the call" if tagger else "no tagger weights: the crying flag is off", flush=True)
+    print("sound tagger on (tags only: the crying flag is switched off)" if tagger else "no tagger weights: no sound tags", flush=True)
     recognizer = make_recognizer(a.asr, dev)
     print(f"speech recognition: {recognizer.name}" if recognizer else "speech recognition off: Ava cannot hear words",
           flush=True)

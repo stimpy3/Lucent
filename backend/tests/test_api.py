@@ -46,10 +46,7 @@ def test_health(client):
 
 def test_two_calls_do_not_share_a_latch(client):
     a, b = start(client), start(client)
-    send(client, a, audio(2))
-    client.post(f"/calls/{a}/asked")
-    quiet = np.zeros(9 * SR, "<f4").tobytes()
-    assert send(client, a, quiet).json()["records"][-1]["latched"]
+    assert send(client, a, audio(10, amplitude=1.0)).json()["records"][-1]["latched"]   # clipped throughout
     assert not send(client, b, audio()).json()["records"][-1]["latched"]
 
 
@@ -157,11 +154,10 @@ def test_without_a_recognizer_the_reply_says_so(tmp_path):
     assert response.status_code == 503 and "recognition" in response.json()["error"]
 
 
-def test_silence_after_a_question_is_answered_with_a_handoff(tmp_path):
+def test_a_locked_call_is_answered_with_a_handoff(tmp_path):
     c, call, _ = talk(tmp_path, Hears("yes"))
     c.post(f"/calls/{call}/reply")
-    c.post(f"/calls/{call}/asked")
-    send(c, call, np.zeros(10 * SR, "<f4").tobytes())
+    send(c, call, audio(10, amplitude=1.0))             # a long stretch of clipped audio
     assert c.post(f"/calls/{call}/reply", params={"lang": "hi"}).json()["line"] == "handoff_hi"
     assert c.post(f"/calls/{call}/reply").json()["line"] is None      # said once
 
@@ -177,3 +173,12 @@ def test_promises_survive_a_restart(tmp_path):
     with TestClient(create_app(detector(), runs_dir=tmp_path, store=tmp_path / "promises.json")) as c:
         assert [p["status"] for p in c.get("/promises").json()] == ["kept"]
         assert c.post("/promises", json={"id": "x"}).status_code == 422
+
+
+def test_bad_audio_takes_pressure_away_from_ava_at_once(tmp_path):
+    c, call, _ = talk(tmp_path, Hears("yes"))
+    c.post(f"/calls/{call}/mode", json={"pressure": True})
+    send(c, call, audio(10, amplitude=1.0 / 5))
+    send(c, call, audio(2, amplitude=1.0))               # clipped: skipped, not locked
+    answer = c.post(f"/calls/{call}/reply").json()
+    assert not answer.get("handoff") and not (answer.get("line") or "").startswith("push")

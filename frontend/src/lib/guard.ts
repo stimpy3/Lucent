@@ -1,5 +1,7 @@
 // The safety latch for replay calls: a mirror of backend/lucent/latch.py, same rules and reason strings.
 // Live calls trust the backend's own latch; this one makes scripted calls behave the same way.
+// SYNC: change both files together. backend/tests/test_latch_sync.py feeds both the same readings and
+// fails if they decide differently.
 import type { Action, RedFlag, State } from '@/types/desk';
 
 export const ESCALATION: readonly Action[] = ['push for payment today', 'warn about consequences'];
@@ -20,6 +22,12 @@ const ESCALATE_CONFIDENCE = 0.7; // calm readings need this much to count toward
 const ALERT_WINDOWS = 3; // look at the last 3 readings ...
 const ALERT_NEEDED = 2; // ... and 2 bad ones close the latch
 const CALM_RUN_FOR_ESCALATION = 3;
+const BAD_AUDIO_LIMIT = 10; // poor-audio readings (about seconds) in a row that hand off; to be tested
+
+// What closes the latch by itself. Resigned, sudden calm and no response are left out on purpose: they
+// are shown and block pressure, and whether they lock is undecided.
+const LOCKING_STATES: readonly State[] = ['distressed'];
+const LOCKING_FLAGS: readonly RedFlag[] = ['crying'];
 
 export interface Guard {
   readonly latched: boolean;
@@ -27,6 +35,9 @@ export interface Guard {
   /** Whether each of the last few readings was bad. */
   readonly recent: readonly boolean[];
   readonly calmRun: number;
+  readonly badAudioRun: number;
+  /** Never offered pressure. */
+  readonly vulnerable: boolean;
 }
 
 export interface Decision {
@@ -42,9 +53,19 @@ interface CleanReading {
   confidence: number;
   redFlag: RedFlag | null;
   unsure: string | null;
+  badAudio?: boolean;
+  /** Silence after a question: noted, nothing was heard to judge. */
+  silent?: boolean;
 }
 
-export const newGuard = (): Guard => ({ latched: false, reason: '', recent: [], calmRun: 0 });
+export const newGuard = (vulnerable = false): Guard => ({
+  latched: false,
+  reason: '',
+  recent: [],
+  calmRun: 0,
+  badAudioRun: 0,
+  vulnerable,
+});
 
 const unusable = (unsure: string, redFlag: RedFlag | null = null, confidence = 0): CleanReading => ({
   state: null,
@@ -56,16 +77,24 @@ const unusable = (unsure: string, redFlag: RedFlag | null = null, confidence = 0
 /** Turns anything into a reading. Never throws. */
 function clean(input: unknown): CleanReading {
   try {
-    if (typeof input !== 'object' || input === null) return unusable('missing or broken reading');
+    if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+      return unusable('missing or broken reading');
+    }
     const raw = input as Record<string, unknown>;
     const redFlag = RED_FLAGS.find((f) => f === raw.red_flag) ?? null;
     const state = STATES.find((s) => s === raw.state);
     const confidence = raw.confidence;
+    if (raw.audio_ok === false) return { ...unusable('poor audio', redFlag), badAudio: true };
+    if ((raw.state ?? null) === null && redFlag === 'no_response') {
+      return { ...unusable('no response', redFlag), silent: true };
+    }
     if (!state) return unusable('unknown state', redFlag);
     if (typeof confidence !== 'number' || !(confidence >= 0 && confidence <= 1)) {
       return unusable('nonsense confidence', redFlag);
     }
-    if ((raw.audio_ok ?? true) !== true) return unusable('poor audio', redFlag, confidence);
+    if (raw.audio_ok !== undefined && raw.audio_ok !== true) {
+      return unusable('unreadable audio flag', redFlag, confidence);
+    }
     if (confidence < MIN_CONFIDENCE) return unusable('low confidence', redFlag, confidence);
     return { state, confidence, redFlag, unsure: null };
   } catch {
@@ -88,29 +117,42 @@ function handOff(guard: Guard, reason: string) {
 export function stepGuard(guard: Guard, reading: unknown, requested?: Action) {
   if (guard.latched) return handOff(guard, guard.reason);
 
-  const { state, confidence, redFlag, unsure } = clean(reading);
-  const bad = state === null || state === 'distressed' || state === 'resigned';
+  const { state, confidence, redFlag, unsure, badAudio, silent } = clean(reading);
+  // Poor audio and silence are skipped: they are not bad readings, and neither opens pressure.
+  const skipped = badAudio || silent;
+  const calm = state === 'calm' && confidence >= ESCALATE_CONFIDENCE && !redFlag;
   const next: Guard = {
     ...guard,
-    recent: [...guard.recent, bad].slice(-ALERT_WINDOWS),
-    calmRun: state === 'calm' && confidence >= ESCALATE_CONFIDENCE ? guard.calmRun + 1 : 0,
+    badAudioRun: silent ? guard.badAudioRun : badAudio ? guard.badAudioRun + 1 : 0,
+    recent: skipped
+      ? guard.recent
+      : [...guard.recent, state === null || LOCKING_STATES.includes(state)].slice(-ALERT_WINDOWS),
+    calmRun: calm ? guard.calmRun + 1 : 0,
   };
 
-  if (redFlag) return handOff(next, `red flag: ${redFlag}`);
+  if (redFlag && LOCKING_FLAGS.includes(redFlag)) return handOff(next, `red flag: ${redFlag}`);
   if (next.recent.filter(Boolean).length >= ALERT_NEEDED) {
-    return handOff(next, 'distress, resigned or unsure in 2 of the last 3 windows');
+    return handOff(next, 'distress or unsure in 2 of the last 3 windows');
+  }
+  if (next.badAudioRun >= BAD_AUDIO_LIMIT) {
+    return handOff(next, `poor audio for ${BAD_AUDIO_LIMIT} windows`);
   }
 
-  const allowed = next.calmRun >= CALM_RUN_FOR_ESCALATION ? [...SAFE_ACTIONS, ...ESCALATION] : SAFE_ACTIONS;
+  const pressureOpen = next.calmRun >= CALM_RUN_FOR_ESCALATION && !next.vulnerable;
+  const allowed = pressureOpen ? [...SAFE_ACTIONS, ...ESCALATION] : SAFE_ACTIONS;
   let action: Action = state === 'calm' ? 'continue' : 'slow down and empathise';
   let reason = state === 'calm' ? 'calm' : `${state ?? unsure}: slow down`;
+  if (redFlag) reason += `; ${redFlag} noted, not locked`;
 
-  if (requested && allowed.includes(requested)) {
-    if (requested === 'hand off to a human') return handOff(next, 'handed off on request');
-    action = requested;
+  // Anything that is not one of the six actions is ignored, as the backend ignores it.
+  const wanted = ALL_ACTIONS.find((a) => a === requested);
+  if (wanted && allowed.includes(wanted)) {
+    if (wanted === 'hand off to a human') return handOff(next, 'handed off on request');
+    action = wanted;
     reason = 'requested and allowed';
-  } else if (requested) {
-    reason += `; '${requested}' blocked`;
+  } else {
+    if (next.vulnerable) reason += '; vulnerable borrower: no pressure';
+    if (wanted) reason += `; '${wanted}' blocked`;
   }
 
   return { guard: next, decision: { action, latched: false, reason, allowed } satisfies Decision };

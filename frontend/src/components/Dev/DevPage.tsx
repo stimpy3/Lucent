@@ -65,7 +65,12 @@ function Stages({
 }) {
   const trace = record?.trace;
   const noGru = engine && !engine.gru ? 'This engine has no GRU of ours, so this stage is not used.' : null;
-  const waiting = record && !record.speech ? 'Skipped: no speech in this second.' : 'Waiting for speech.';
+  const waiting =
+    record && !record.speech
+      ? record.red_flag
+        ? `No speech. ${record.red_flag} noted, not locked.`
+        : `Skipped: ${record.skipped ?? 'no speech in this second'}.`
+      : 'Waiting for speech.';
   const memory = trace?.memory;
   const before = previous?.trace.memory;
 
@@ -352,7 +357,7 @@ export function DevPage() {
         )}
 
         <AgentVoice
-          record={records.findLast((r) => r.speech || r.latched)}
+          record={records.findLast((r) => r.speech || r.latched || r.allowed)}
           running={running}
           speaking={speaking}
           onSay={say}

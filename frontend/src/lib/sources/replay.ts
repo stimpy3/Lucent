@@ -26,7 +26,7 @@ const duration = (script: ReplayScript) => script.segments.reduce((sum, s) => su
 function segmentAt(script: ReplayScript, t: number) {
   let start = 0;
   for (const segment of script.segments) {
-    if (t <= start + segment.seconds) return { segment, first: t === start + 1 };
+    if (t <= start + segment.seconds) return { segment };
     start += segment.seconds;
   }
   return null;
@@ -64,7 +64,7 @@ export function advanceReplay(call: ReplayCall): ReplayCall {
   const t = call.records.length + 1;
   const found = segmentAt(call.script, t);
   if (!found || call.status === 'ended') return call;
-  const { segment, first } = found;
+  const { segment } = found;
 
   let guard = call.guard;
   let record: SecondRecord;
@@ -77,7 +77,7 @@ export function advanceReplay(call: ReplayCall): ReplayCall {
       state: segment.state,
       confidence: segment.confidence,
       audio_ok: true,
-      red_flag: first ? segment.redFlag : undefined,
+      red_flag: segment.redFlag,
     };
     const wanted = call.script.lines.find((l) => l.at === t)?.requests;
     const requested = call.noPressure && wanted && ESCALATION.includes(wanted) ? undefined : wanted;

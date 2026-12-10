@@ -3,7 +3,7 @@
 import { AssistPanel } from '@/components/AssistPanel/AssistPanel';
 import { Banner } from '@/components/ui/Banner/Banner';
 import { CURRENT_AGENT } from '@/config';
-import { clock, hasPressuringTone, isBotHandled } from '@/lib/desk';
+import { clock, hasPressuringTone, isBotHandled, notedFlags } from '@/lib/desk';
 import { useSelectedDeskCall } from '@/store/desk-store';
 import { LiveControls } from './LiveControls';
 import { TranscriptHeader } from './TranscriptHeader';
@@ -28,6 +28,13 @@ export function TranscriptPanel() {
           </Banner>
         </div>
       )}
+      {notedFlags(call).map((flag) => (
+        <div key={flag.label} className="mx-3.5 mt-2.5">
+          <Banner tone="accent">
+            {flag.label} at {clock(flag.at)}. Noted: no pressure at that point, the call is not locked for it.
+          </Banner>
+        </div>
+      ))}
       {hasPressuringTone(call) && (
         <div className="mx-3.5 mt-2.5">
           <Banner tone="alert" icon="alert" note="Scripted: not detected by a model">

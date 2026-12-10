@@ -6,10 +6,11 @@ Two kinds:
 Run: python -m pytest tests -q
 """
 
+import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from lucent.latch import ESCALATION, RED_FLAGS, STATES, Action, CallGuard
+from lucent.latch import BAD_AUDIO_LIMIT, ESCALATION, RED_FLAGS, STATES, Action, CallGuard
 
 PUSH = Action.PUSH_PAYMENT_TODAY
 calm = {"state": "calm", "confidence": 0.9}
@@ -33,8 +34,42 @@ def test_two_of_three_distressed_closes_latch():
     assert not d[1].latched and d[3].latched and d[3].action is Action.HAND_OFF
 
 
-def test_resigned_latches_like_distress():
-    g, _ = run([{"state": "resigned", "confidence": 0.8}] * 2)
+def test_resigned_blocks_pressure_without_locking():
+    g, d = run([calm] * 3 + [{"state": "resigned", "confidence": 0.8}] * 20)
+    assert not g.latched
+    assert all(not (x.allowed & ESCALATION) and x.action is Action.SLOW_DOWN_EMPATHISE for x in d[3:])
+
+
+@pytest.mark.parametrize("flag", ["sudden_calm", "no_response"])
+def test_flags_that_are_only_noted_block_pressure_without_locking(flag):
+    noted = {"state": "calm", "confidence": 0.9, "red_flag": flag}
+    g, d = run([calm] * 3 + [noted] * 5)
+    assert not g.latched and all(flag in x.reason and not (x.allowed & ESCALATION) for x in d[3:])
+
+
+def test_silence_after_a_question_is_not_a_bad_window():
+    silence = {"state": None, "red_flag": "no_response"}
+    g, _ = run([{"state": "distressed", "confidence": 0.9}, silence, silence, calm, calm])
+    assert not g.latched
+
+
+bad_audio = {"state": None, "audio_ok": False}
+
+
+def test_a_short_bad_patch_is_skipped_but_stops_pressure():
+    g, d = run([calm] * 3 + [bad_audio] * (BAD_AUDIO_LIMIT - 1) + [calm] * 3)
+    assert not g.latched
+    assert all(not (x.allowed & ESCALATION) for x in d[3:-1]) and d[-1].action is PUSH
+
+
+def test_a_long_bad_stretch_hands_off():
+    g, d = run([calm] + [bad_audio] * BAD_AUDIO_LIMIT)
+    assert not d[-2].latched and d[-1].latched and "poor audio" in d[-1].reason
+
+
+def test_bad_audio_does_not_wipe_out_a_bad_window():
+    distressed = {"state": "distressed", "confidence": 0.9}
+    g, _ = run([distressed, bad_audio, bad_audio, distressed])
     assert g.latched
 
 
@@ -110,10 +145,19 @@ call = st.lists(st.tuples(reading, requested), max_size=300)
 SETTINGS = settings(max_examples=3000, deadline=None, suppress_health_check=list(HealthCheck))
 
 
-def is_bad(r):
+def must_latch(history):
+    """What the rules say, written out again: should the latch be closed after these readings?"""
     from lucent.latch import _clean
-    w = _clean(r)
-    return w.state in ("distressed", "resigned") or w.state is None
+    recent, bad_run = [], 0
+    for r in history:
+        w = _clean(r)
+        if not w.silent:
+            bad_run = bad_run + 1 if w.bad_audio else 0
+        if not (w.bad_audio or w.silent):
+            recent = (recent + [w.state == "distressed" or w.state is None])[-3:]
+        if w.red_flag == "crying" or sum(recent) >= 2 or bad_run >= BAD_AUDIO_LIMIT:
+            return True
+    return False
 
 
 @SETTINGS
@@ -145,15 +189,13 @@ def test_escalation_only_after_three_confident_calm_windows(steps):
 
 @SETTINGS
 @given(call)
-def test_red_flag_or_two_bad_of_three_always_latches(steps):
-    from lucent.latch import _clean
+def test_crying_two_bad_of_three_or_long_bad_audio_always_latches(steps):
     g = CallGuard()
-    recent = []
+    history = []
     for r, req in steps:
-        w = _clean(r)
-        recent = (recent + [is_bad(r)])[-3:]
+        history.append(r)
         d = g.step(r, req)
-        if w.red_flag or sum(recent) >= 2:
+        if must_latch(history):
             assert d.latched and d.action is Action.HAND_OFF
 
 

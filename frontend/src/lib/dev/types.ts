@@ -46,6 +46,7 @@ export interface DevRecord {
   t: number;
   speech: boolean;
   skipped?: string;
+  red_flag?: string;
   p?: number[];
   tags?: (Record<string, number> & { heard?: string[] }) | null;
   arousal?: number | null;

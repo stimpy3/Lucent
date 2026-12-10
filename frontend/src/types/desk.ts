@@ -28,8 +28,14 @@ export interface Turn {
 }
 
 export interface SilentRecord {
-  /** Set when silence itself locked the call. */
+  /** Set once the call is locked. */
   reason?: string;
+  /** A flag that silence itself raised. */
+  red_flag?: RedFlag;
+  /** Why speech was not read: 'poor audio', or a sound that is not speech. */
+  skipped?: string;
+  /** Set when the latch had something to say about a second with no reading (it never opens pressure). */
+  allowed?: Action[];
   t: number;
   speech: false;
   action: null;

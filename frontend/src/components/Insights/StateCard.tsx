@@ -5,7 +5,9 @@ import type { DeskCall } from '@/types/desk';
 
 export function StateCard({ call }: { call: DeskCall }) {
   const heard = call.records.findLast((r) => r.speech);
-  const silentNow = call.records.at(-1)?.speech === false;
+  const last = call.records.at(-1);
+  const silentNow = last?.speech === false;
+  const badAudio = last?.speech === false && last.skipped === 'poor audio';
   const state = heard?.speech ? heardState(heard) : null;
   // A state the rules added: the model's confidence is about its own reading, not this.
   const rule = heard?.speech && state !== heard.reading.state ? heard.brief?.why : undefined;
@@ -13,7 +15,9 @@ export function StateCard({ call }: { call: DeskCall }) {
   return (
     <Card>
       <CardHeader icon="user" title="Borrower sounds" subtitle="From the voice only">
-        {silentNow && <span className="text-2xs text-muted">quiet now</span>}
+        {silentNow && (
+          <span className="text-2xs text-muted">{badAudio ? 'poor audio: no pressure' : 'quiet now'}</span>
+        )}
       </CardHeader>
       <CardBody>
         {heard?.speech && state ? (

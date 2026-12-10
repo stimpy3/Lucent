@@ -21,7 +21,7 @@ function allowedNow(action: Action, record: DevRecord | undefined) {
 }
 
 interface Props {
-  /** The newest second with speech: it says what the latch allows. */
+  /** The newest second on which the latch said what it allows. */
   record?: DevRecord;
   running: boolean;
   speaking: string | null;

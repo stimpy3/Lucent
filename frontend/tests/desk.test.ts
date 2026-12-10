@@ -27,7 +27,7 @@ describe('desk', () => {
     expect(guided.latched).toBe(true);
   });
 
-  it.each(['R-103', 'R-104', 'R-105', 'R-106'])('%s offers no payment ask once latched', (id) => {
+  it.each(['R-103'])('%s offers no payment ask once latched', (id) => {
     const suggestions = suggestionsFor(play(id));
     expect(suggestions.length).toBeGreaterThan(0);
     expect(suggestions.some((s) => s.asksForPayment)).toBe(false);
@@ -51,6 +51,12 @@ describe('desk', () => {
   });
 
   it('shows hand off as the action of a latched call', () => {
-    expect(currentAction(play('R-105'))).toBe('hand off to a human');
+    expect(currentAction(play('R-103'))).toBe('hand off to a human');
+  });
+
+  it.each(['R-104', 'R-105', 'R-106'])('%s stops the pressure line without locking', (id) => {
+    const call = play(id);
+    expect(call.latched).toBe(false);
+    expect(transcriptFor(call).find((i) => i.requests === 'push for payment today')?.blocked).toBe(true);
   });
 });

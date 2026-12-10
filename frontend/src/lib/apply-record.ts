@@ -41,7 +41,7 @@ export function applyRecord(call: DeskCall, record: SecondRecord): DeskCall {
     records: [...call.records, record],
     turns: record.turn ? [...call.turns, record.turn] : call.turns,
     state: speech ? heardState(speech) : call.state,
-    allowed: latched ? HAND_OFF_ONLY : withoutPressure(call, speech?.allowed ?? call.allowed),
+    allowed: latched ? HAND_OFF_ONLY : withoutPressure(call, record.allowed ?? call.allowed),
     latched,
     latchedAt: justLatched ? record.t : call.latchedAt,
     reason: justLatched ? (record.reason ?? 'latched') : call.reason,

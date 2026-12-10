@@ -11,6 +11,8 @@ const SECTIONS: { title: string; points: string[] }[] = [
       'Every action passes through the safety latch. Once distress is detected, the only action left is hand off to a human, and nothing reopens it for that call.',
       'Before that, pressure opens only after 3 calm, confident readings in a row, and never for a vulnerable borrower.',
       'A missing or unreadable reading counts against the call: two bad readings in the last three, or a dropped connection, and it goes to a person.',
+      'Poor audio is skipped, with no pressure while it lasts; about 10 seconds of it goes to a person.',
+      'Resigned, sudden calm after anger and no reply to a question are shown and block pressure, but do not lock the call. Whether they should is undecided.',
     ],
   },
   {

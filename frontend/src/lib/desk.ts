@@ -39,6 +39,15 @@ export const byUrgency = (a: DeskCall, b: DeskCall) =>
   Number(b.source === 'live' && !isIdle(b)) - Number(a.source === 'live' && !isIdle(a)) ||
   (a.latchedAt ?? 0) - (b.latchedAt ?? 0);
 
+/** Flags that are shown but do not lock the call, with the second each was first raised. */
+export function notedFlags(call: Pick<DeskCall, 'records'>): { label: string; at: number }[] {
+  const labels = { sudden_calm: 'Sudden calm after anger', no_response: 'No reply to a question' };
+  return Object.entries(labels).flatMap(([flag, label]) => {
+    const first = call.records.find((r) => (r.speech ? r.reading.red_flag : r.red_flag) === flag);
+    return first ? [{ label, at: first.t }] : [];
+  });
+}
+
 /** The action in force now, or null before anyone has spoken. */
 export function currentAction(call: DeskCall): Action | null {
   if (call.latched) return 'hand off to a human';

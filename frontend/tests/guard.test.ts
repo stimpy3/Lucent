@@ -31,9 +31,28 @@ describe('latch', () => {
     expect(decisions[3]).toMatchObject({ latched: true, action: HAND_OFF, allowed: [HAND_OFF] });
   });
 
-  it('treats resigned like distress', () => {
+  it('blocks pressure on resigned without latching', () => {
     const resigned = { state: 'resigned', confidence: 0.8 };
-    expect(run([resigned, resigned]).guard.latched).toBe(true);
+    const { guard, decisions } = run([calm, calm, calm, resigned, resigned, resigned]);
+    expect(guard.latched).toBe(false);
+    expect(decisions.slice(3).every((d) => !d.allowed.includes(PUSH))).toBe(true);
+  });
+
+  it('notes sudden calm and no response without latching', () => {
+    for (const red_flag of ['sudden_calm', 'no_response']) {
+      const { guard, decisions } = run([calm, calm, calm, { ...calm, red_flag }]);
+      expect(guard.latched).toBe(false);
+      expect(decisions[3].reason).toContain(`${red_flag} noted`);
+      expect(decisions[3].allowed).not.toContain(PUSH);
+    }
+  });
+
+  it('skips a short patch of poor audio and latches on a long one', () => {
+    const noisy = { state: null, audio_ok: false };
+    const short = run([calm, calm, calm, ...Array(9).fill(noisy)]);
+    expect(short.guard.latched).toBe(false);
+    expect(short.decisions.slice(3).every((d) => !d.allowed.includes(PUSH))).toBe(true);
+    expect(run(Array(10).fill(noisy)).guard.latched).toBe(true);
   });
 
   it('latches at once on a red flag', () => {
@@ -67,7 +86,6 @@ describe('latch', () => {
       { state: 'calm', confidence: 5 },
       { state: 'calm', confidence: Number.NaN },
       { state: 'calm', confidence: 0.4 },
-      { state: 'calm', confidence: 0.9, audio_ok: false },
     ];
     for (const reading of bad) expect(run([reading, reading]).guard.latched).toBe(true);
   });

@@ -45,7 +45,7 @@ CONTEXT_S = 3.0         # WavLM window
 LAYERS = (4, 8, 12)
 POOL = 5                # 5 x 20 ms frames = one 0.1 s step
 MODEL_STATES = ("calm", "angry", "distressed")
-CRY_CUT = 0.001         # crying score that counts: <= 1% of calm validation speech fires (clean audio, untested on phone)
+CRY_CUT = None          # tagger crying score that counts; None = tags shown only (still being tested)
 SKIP_SOUNDS = {"sneeze": None, "sniff": None}   # tagger score at which a second is skipped like silence (9 Dec)
 CRY_RUN_S = 2           # crying in this many speaking seconds in a row -> red flag (closes the latch)
 SILENCE_DBFS = -45.0    # first 3 s of a call: a 0.1 s frame quieter than this is quiet
@@ -364,7 +364,11 @@ class Call:
         tags, crying = None, False
         if rec["speech"] and self.tagger is not None:   # tagger first: it may say "skip this second"
             tags, crying = self._tag(rec, t0)
-        if rec["speech"]:
+        problem = poor_audio(new) if rec["speech"] else None
+        if problem:         # skipped like silence: the model is not asked about audio it cannot trust
+            self._unusable(rec, problem, tags, crying)
+            rec["ms"] = round(1000 * (time.perf_counter() - t0))
+        elif rec["speech"]:
             p = self._hear(rec, new, float(fdb[voiced].mean()), tags, crying, requested, trace)
             rec["ms"] = round(1000 * (time.perf_counter() - t0))
             if trace is not None:
@@ -406,14 +410,9 @@ class Call:
             self.det.probe = None
 
         r = self.det.reading(p)
-        poor = poor_audio(new)
-        if poor:      # the latch treats it as unsure, whatever the model said
-            r = dict(r, audio_ok=False, audio_problem=poor)
         flag = self.flags.speech(r["state"], speech_db)
-        if tags is not None:
-            self.cry_run = self.cry_run + 1 if crying else 0
-            if self.cry_run >= CRY_RUN_S:
-                flag = "crying"
+        if self._crying(tags, crying):
+            flag = "crying"
         if flag:
             r = dict(r, red_flag=flag)
 
@@ -431,12 +430,36 @@ class Call:
                    reason=d.reason)
         return p
 
+    def _crying(self, tags, crying):
+        """Counts crying seconds in a row. True when there are enough for the red flag."""
+        if tags is None:
+            return False
+        self.cry_run = self.cry_run + 1 if crying else 0
+        return self.cry_run >= CRY_RUN_S
+
+    def _unusable(self, rec, problem, tags, crying):
+        """Speech on audio that cannot be trusted: no reading and no turn, but the latch is told, so it
+        allows no pressure meanwhile and hands off if this goes on."""
+        reading = {"state": None, "audio_ok": False}
+        if self._crying(tags, crying):
+            reading["red_flag"] = "crying"
+        rec.update(speech=False, skipped="poor audio", audio_problem=problem)
+        self._skip(rec, self.guard.step(reading))
+
     def _silent(self, rec):
         """No speech. The latch is stepped only if the silence itself is a red flag."""
         flag = self.flags.silence()
-        if flag and not self.guard.latched:
-            self.guard.step({"state": None, "red_flag": flag})
+        decision = None
+        if flag:
+            rec["red_flag"] = flag
+            decision = self.guard.step({"state": None, "red_flag": flag})
+        self._skip(rec, decision)
+
+    def _skip(self, rec, decision):
+        """Fills in a record with no reading. `allowed` is set when the latch had something to say."""
         rec.update(action=None, latched=self.guard.latched)
+        if decision is not None:
+            rec["allowed"] = sorted(a.value for a in decision.allowed)
         if self.guard.latched:
             rec["reason"] = self.guard.reason
 

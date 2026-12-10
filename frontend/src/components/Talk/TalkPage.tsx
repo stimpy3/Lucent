@@ -102,7 +102,9 @@ export function TalkPage() {
     void send('mode', { pressure: on });
   };
 
-  const allowsPressure = !locked && (heard?.allowed?.includes('push for payment today') ?? false);
+  // The latest word from the latch: a second of poor audio takes pressure away without a new reading.
+  const allowed = records.findLast((r) => r.allowed)?.allowed;
+  const allowsPressure = !locked && (allowed?.includes('push for payment today') ?? false);
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-3 overflow-y-auto p-4">

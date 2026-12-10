@@ -1,4 +1,5 @@
 import type { TagTone } from '@/components/ui/Tag/Tag';
+import { notedFlags } from '@/lib/desk';
 import type { DeskCall } from '@/types/desk';
 import type { PaymentPromise, PromiseStatus } from '@/types/promise';
 
@@ -9,11 +10,16 @@ export const CREDIBILITY_VERDICT = 'not attempted';
 export const CREDIBILITY = `Credibility: ${CREDIBILITY_VERDICT}`;
 
 /**
- * A promise from a borrower who is locked to a person, giving up, distressed or not heard at all is
- * for a person to look at, never a firm promise.
+ * A promise from a borrower who is locked to a person, giving up, distressed, suddenly calm after
+ * anger, silent after a question or not heard at all is for a person to look at, never a firm promise.
  */
-export function statusAtCapture(call: Pick<DeskCall, 'latched' | 'state'>): PromiseStatus {
-  const firm = !call.latched && call.state !== null && !['resigned', 'distressed'].includes(call.state);
+export function statusAtCapture({
+  latched,
+  state,
+  records = [],
+}: Pick<DeskCall, 'latched' | 'state'> & Partial<Pick<DeskCall, 'records'>>): PromiseStatus {
+  const doubtful = state === null || state === 'resigned' || state === 'distressed';
+  const firm = !latched && !doubtful && notedFlags({ records }).length === 0;
   return firm ? 'open' : 'needs human';
 }
 

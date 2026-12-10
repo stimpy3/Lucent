@@ -53,17 +53,18 @@ def voiced_call(readings, **kwargs):
 
 
 CALM, ANGRY = [0.9, 0.05, 0.05], [0.05, 0.9, 0.05]
+PUSH = "push for payment today"
 
 
-def test_resigned_closes_the_latch():
+def test_resigned_is_shown_and_blocks_pressure_without_locking():
     readings = [CALM, (0.3, 0.2)]
     call = voiced_call(readings)
     call.feed(tone(0.2, 15))                       # their normal
     readings[1] = (-0.3, -0.2)                     # now flatter and much quieter
-    records = call.feed(tone(0.02, 8))
+    records = call.feed(tone(0.02, 8), requested="push for payment today")
     resigned = [r for r in records if r["brief"]["state"] == "resigned"]
     assert resigned and resigned[0]["reading"]["state"] == "resigned"
-    assert records[-1]["latched"] and records[-1]["action"] == "hand off to a human"
+    assert not records[-1]["latched"] and records[-1]["action"] != "push for payment today"
 
 
 def test_a_stressed_borrower_cannot_be_pushed():
@@ -76,19 +77,34 @@ def test_a_stressed_borrower_cannot_be_pushed():
     assert records[-1]["action"] != "push for payment today" and not records[-1]["latched"]
 
 
-def test_clipped_speech_goes_to_a_person():
+def test_a_short_clipped_patch_is_skipped_but_stops_pressure():
     call = voiced_call([CALM, (0.0, 0.2)])
-    records = call.feed(tone(1.0, 3))
-    assert records[0]["reading"]["audio_ok"] is False and records[1]["latched"]
+    assert call.feed(tone(0.2, 4), requested=PUSH)[-1]["action"] == PUSH
+    bad = call.feed(tone(1.0, 3), requested=PUSH)
+    assert all(r["skipped"] == "poor audio" and not r["speech"] and not r["latched"] for r in bad)
+    assert all(PUSH not in r["allowed"] for r in bad)
+    after = call.feed(tone(0.2, 1), requested=PUSH)[-1]
+    assert after["speech"] and after["action"] != PUSH
 
 
-def test_no_answer_to_a_question_hands_off():
+def test_a_long_clipped_stretch_goes_to_a_person():
     call = voiced_call([CALM, (0.0, 0.2)])
-    call.feed(tone(0.2, 3))
+    records = call.feed(tone(1.0, 10))
+    assert not records[-2]["latched"] and records[-1]["latched"] and "poor audio" in records[-1]["reason"]
+
+
+def test_no_answer_to_a_question_is_shown_not_locked():
+    call = voiced_call([CALM, (0.0, 0.2)])
+    call.feed(tone(0.2, 4))
     call.asked()
-    records = call.feed(np.zeros(9 * SR, np.float32))
-    assert not records[-3]["latched"]
-    assert records[-1]["latched"] and "no_response" in records[-1]["reason"]
+    records = call.feed(np.zeros(12 * SR, np.float32))
+    assert records[-1]["red_flag"] == "no_response" and PUSH not in records[-1]["allowed"]
+    assert not any(r["latched"] for r in records)
+
+
+def test_the_crying_flag_is_switched_off():
+    call = voiced_call([CALM, (0.0, 0.2)], tagger=CryingTagger([1.0]))
+    assert not any(r["latched"] for r in call.feed(tone(0.2, 5)))
 
 
 def energy_at(x, hz):
@@ -121,7 +137,8 @@ class CryingTagger:
         return []
 
 
-def test_two_seconds_of_crying_lock_the_call():
+def test_two_seconds_of_crying_lock_the_call_when_the_flag_is_on(monkeypatch):
+    monkeypatch.setattr("lucent.pipeline.CRY_CUT", 0.001)
     holds = [0.0]
     call = voiced_call([CALM, (0.0, 0.2)], tagger=CryingTagger(holds))
     call.feed(tone(0.2, 3))
