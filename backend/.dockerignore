@@ -1,0 +1,10 @@
+data/
+models/
+recordings/
+tests/
+results/
+**/__pycache__/
+.venv/
+.env
+*.wav
+*.mp3

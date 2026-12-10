@@ -1,0 +1,12 @@
+# The backend in a container: `docker compose up --build`, then run the desk as usual (npm run dev).
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - ./backend/models:/app/models        # trained weights and the sound tagger
+      - ./backend/data:/app/data            # run logs and saved promises
+      - hf-cache:/root/.cache/huggingface   # downloaded models, kept between runs
+volumes:
+  hf-cache:
