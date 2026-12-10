@@ -26,7 +26,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
-from lucent.pipeline import SR, Call, Detector, E2VDetector, E2VGruDetector  # noqa: E402
+from lucent.pipeline import SR, Call, make_detector  # noqa: E402
 
 NEVER_PLAY = ("bhavvani", "omg", "nonspeech7k", "emota")
 CHUNK_S = 0.25
@@ -273,14 +273,7 @@ def main():
             sys.exit("Microphone needs the sounddevice package: pip install sounddevice")
     print("loading the model ...", flush=True)
     dev = "cpu" if a.cpu else None
-    if a.engine == "v1":
-        det = Detector(device=dev)
-    elif a.engine == "e2v-gru":
-        det = E2VGruDetector(ROOT / "models" / a.model, device=dev)
-    elif a.engine == "e2v-clip":  # no memory: clip model on each 3 s window (9 Dec)
-        det = E2VGruDetector(ROOT / "models" / "gru_e2v_s42", device=dev, memory=False)
-    else:
-        det = E2VDetector(a.engine.split("-")[1], device=dev)
+    det = make_detector(a.engine, a.model, dev)
     if a.m is not None:
         det.m = a.m
     hub = Hub()

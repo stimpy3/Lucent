@@ -23,7 +23,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
-from lucent.pipeline import SR, Call, Detector, E2VDetector, E2VGruDetector  # noqa: E402
+from lucent.pipeline import SR, Call, make_detector  # noqa: E402
 from lucent.simcalls import DATA, fixed_calls, load_call  # noqa: E402
 from phone_sim import _load  # noqa: E402
 from train_calls import predict  # noqa: E402
@@ -56,14 +56,7 @@ def main():
     a = ap.parse_args()
     dev = "cpu" if a.cpu else None
     v1 = a.engine == "v1"
-    if a.engine == "v1":
-        det = Detector(device=dev)
-    elif a.engine == "e2v-gru":
-        det = E2VGruDetector(ROOT / "models" / a.model, device=dev)
-    elif a.engine == "e2v-clip":  # no memory: clip model on each 3 s window (9 Dec)
-        det = E2VGruDetector(ROOT / "models" / "gru_e2v_s42", device=dev, memory=False)
-    else:
-        det = E2VDetector(a.engine.split("-")[1], device=dev)
+    det = make_detector(a.engine, a.model, dev)
     tag = a.model.replace("calls_", "") if a.engine == "e2v-gru" and a.model != "calls_e2v_s42" else a.engine
     tag += "" if a.timing == "varied" else f"_{a.timing}"
     tag += ("_tags" if a.tags else "") + ("_phone" if a.phone else "")

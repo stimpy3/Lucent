@@ -54,7 +54,8 @@ MIN_VOICE_DBFS = -55.0  # never counted as voice below this, however quiet the f
 #                         after digital silence the floor fell to -95 and -61 dB noise was read as speech)
 MIN_SPEECH_S = 0.2      # a second with less voiced time than this is "silent": no reading
 TURN_PAUSE_S = 0.5      # a quiet run this long ends the borrower's turn
-DEFAULT_MODEL = ROOT / "models" / "calls_gru_varied_s42"
+MODELS = ROOT / "models"
+DEFAULT_MODEL = MODELS / "calls_gru_varied_s42"
 DEFAULT_M = 0.28
 
 
@@ -274,7 +275,7 @@ class Call:
         self.turn = []              # (t, raw p) of the current turn
         self.turns = []
         self.frames_db = deque(maxlen=600)   # loudness of the last 60 s of 0.1 s frames (noise floor)
-        self.brief = BriefStates()   # the brief's 5 states (rules on top; display only, 9 Dec)
+        self.brief = BriefStates()   # the brief's 5 states: stressed and resigned are rules on top
         self.flags = RedFlags()       # no answer to a question, sudden calm after anger
         self.ladder = ActionLadder()  # proposes slow down / offer restructuring; the guard decides (9 Dec)
 
@@ -305,91 +306,125 @@ class Call:
             new = self.audio[self.done:self.done + step]
             self.done += step
             self.t += UPDATE_S
-            fdb = frame_db(new)
-            self.frames_db.extend(fdb)
-            thr = max(np.percentile(self.frames_db, 10) + FLOOR_MARGIN_DB, MIN_VOICE_DBFS) if len(self.frames_db) >= 30                 else SILENCE_DBFS
-            v = fdb > thr
-            rec = {"t": self.t, "speech": bool(v.sum() / 10 >= MIN_SPEECH_S)}
-            pause = longest_quiet(v) >= TURN_PAUSE_S
-            tags, crying, t0 = None, False, time.perf_counter()
-            trace = None
-            if self.trace:
-                trace = {"window_s": round(min(self.done, int(CONTEXT_S * SR)) / SR, 1),
-                         "frames_db": rounded(fdb, 1), "threshold_db": round(float(thr), 1),
-                         "voiced": v.tolist(), "voiced_s": round(float(v.sum()) / 10, 1), "pause": bool(pause),
-                         "level_db": round(float(dbfs(new)), 1), "peak": round(float(np.abs(new).max()), 3)}
-                rec["trace"] = trace
-            if rec["speech"] and self.tagger is not None:   # tagger first: it may say "skip this second"
-                sc = self.tagger.scores(self.audio[max(0, self.done - int(CONTEXT_S * SR)):self.done])
-                tags = _tags(self.tagger, sc)
-                crying = CRY_CUT is not None and sc["crying"] >= CRY_CUT       # crying is never skipped
-                hit = [] if crying else [k for k, c in SKIP_SOUNDS.items() if c is not None and sc[k] >= c]
-                if hit:    # a sneeze/sniff, not speech: handled exactly like a silent second (no reading)
-                    rec.update(speech=False, skipped=hit[0], tags=tags,
-                               ms=round(1000 * (time.perf_counter() - t0)))
-            if rec["speech"]:
-                lo = max(0, self.done - int(CONTEXT_S * SR))
-                probe = {} if self.trace else None
-                self.det.probe = probe
-                try:
-                    window = self.audio[lo:self.done]
-                    if self.phone:
-                        window = phone_line(window)
-                    if trace is not None:
-                        trace.update(spectrum_in=spectrum(new), spectrum_model=spectrum(window[-step:]))
-                    p, av, self.hidden = self.det.infer(window, step, self.hidden)
-                finally:
-                    self.det.probe = None
-                r = self.det.reading(p)
-                poor = poor_audio(new)
-                if poor:      # the latch treats it as unsure, whatever the model said
-                    r = dict(r, audio_ok=False, audio_problem=poor)
-                flag = self.flags.speech(r["state"], float(fdb[v].mean()))
-                if flag:
-                    r = dict(r, red_flag=flag)
-                if tags is not None:
-                    self.cry_run = self.cry_run + 1 if crying else 0
-                    if self.cry_run >= CRY_RUN_S:
-                        r = dict(r, red_flag="crying")
-                ar, va = (None, None) if av is None else (round(float(av[0]), 3), round(float(av[1]), 3))
-                brief = self.brief.step(r["state"], ar, va, float(fdb[v].mean()))
-                if brief["state"] != r["state"]:     # a rule state: the latch must hear it too
-                    r = dict(r, state=brief["state"])
-                proposal, why = self.ladder.step(brief["state"], requested)
-                d = self.guard.step(r, proposal)
-                self.turn.append((self.t, p))
-                rec.update(p=[round(float(x), 3) for x in p], tags=tags, arousal=ar, valence=va, reading=r, brief=brief,
-                           # getattr: an unknown requested string passes through; the guard ignores it
-                           ladder={"level": self.ladder.level, "proposed": getattr(proposal, "value", proposal),
-                                   "why": why},
-                           action=d.action.value, allowed=sorted(a.value for a in d.allowed), latched=d.latched,
-                           reason=d.reason, ms=round(1000 * (time.perf_counter() - t0)))
-                if trace is not None:
-                    q = self.det.scaled(p)
-                    trace.update(probe, p_scaled=rounded(q), m=self.det.m)
-                if pause:  # the borrower paused inside this second: the turn ends here
-                    tr = self._close_turn()
-                    if tr:
-                        rec["turn"] = tr
-            else:
-                rec.update(action=None, latched=self.guard.latched)
-                flag = self.flags.silence()
-                if flag and not self.guard.latched:     # silence steps the latch only when it is a red flag
-                    self.guard.step({"state": None, "red_flag": flag})
-                    rec["latched"] = self.guard.latched
-                if self.guard.latched:
-                    rec["reason"] = self.guard.reason
-                tr = self._close_turn()
-                if tr:
-                    rec["turn"] = tr
-            if trace is not None:
-                trace["turn_so_far"] = [MODEL_STATES[int(self.det.scaled(p).argmax())] for _, p in self.turn]
-                # read only: the guard's own memory, to show why it decided
-                trace["latch"] = {"recent_bad": list(self.guard._recent), "calm_run": self.guard._calm_run,
-                                  "latched": self.guard.latched, "reason": self.guard.reason}
-            out.append(rec)
+            out.append(self._second(new, requested))
             # keep memory bounded: only the last CONTEXT_S of audio is ever needed
             cut = max(0, self.done - int(CONTEXT_S * SR))
             if cut:
                 self.audio, self.done = self.audio[cut:], self.done - cut
         return out
+
+    def _window(self):
+        """The audio the model and the tagger see: the last CONTEXT_S up to now."""
+        return self.audio[max(0, self.done - int(CONTEXT_S * SR)):self.done]
+
+    def _threshold(self, frames):
+        """Loudness a frame must pass to count as voice, from this call's noise floor."""
+        self.frames_db.extend(frames)
+        if len(self.frames_db) < 30:
+            return SILENCE_DBFS
+        return max(np.percentile(self.frames_db, 10) + FLOOR_MARGIN_DB, MIN_VOICE_DBFS)
+
+    def _second(self, new, requested):
+        """One new second of audio -> its record."""
+        fdb = frame_db(new)
+        thr = self._threshold(fdb)
+        voiced = fdb > thr
+        rec = {"t": self.t, "speech": bool(voiced.sum() / 10 >= MIN_SPEECH_S)}
+        pause = longest_quiet(voiced) >= TURN_PAUSE_S
+        t0 = time.perf_counter()
+        trace = None
+        if self.trace:
+            trace = rec["trace"] = {
+                "window_s": round(min(self.done, int(CONTEXT_S * SR)) / SR, 1),
+                "frames_db": rounded(fdb, 1), "threshold_db": round(float(thr), 1),
+                "voiced": voiced.tolist(), "voiced_s": round(float(voiced.sum()) / 10, 1), "pause": bool(pause),
+                "level_db": round(float(dbfs(new)), 1), "peak": round(float(np.abs(new).max()), 3)}
+        tags, crying = None, False
+        if rec["speech"] and self.tagger is not None:   # tagger first: it may say "skip this second"
+            tags, crying = self._tag(rec, t0)
+        if rec["speech"]:
+            p = self._hear(rec, new, float(fdb[voiced].mean()), tags, crying, requested, trace)
+            rec["ms"] = round(1000 * (time.perf_counter() - t0))
+            if trace is not None:
+                trace.update(p_scaled=rounded(self.det.scaled(p)), m=self.det.m)
+        else:
+            self._silent(rec)
+        if pause or not rec["speech"]:      # the borrower paused or stopped: the turn ends here
+            tr = self._close_turn()
+            if tr:
+                rec["turn"] = tr
+        if trace is not None:
+            trace["turn_so_far"] = [MODEL_STATES[int(self.det.scaled(p).argmax())] for _, p in self.turn]
+            # read only: the guard's own memory, to show why it decided
+            trace["latch"] = {"recent_bad": list(self.guard._recent), "calm_run": self.guard._calm_run,
+                              "latched": self.guard.latched, "reason": self.guard.reason}
+        return rec
+
+    def _tag(self, rec, t0):
+        """Sound tagger on this second. A sneeze or sniff turns the record into a silent one."""
+        sc = self.tagger.scores(self._window())
+        tags = _tags(self.tagger, sc)
+        crying = CRY_CUT is not None and sc["crying"] >= CRY_CUT       # crying is never skipped
+        hit = [] if crying else [k for k, c in SKIP_SOUNDS.items() if c is not None and sc[k] >= c]
+        if hit:    # not speech: handled exactly like a silent second (no reading)
+            rec.update(speech=False, skipped=hit[0], tags=tags, ms=round(1000 * (time.perf_counter() - t0)))
+        return tags, crying
+
+    def _hear(self, rec, new, speech_db, tags, crying, requested, trace):
+        """A speaking second: model -> reading -> rules -> latch. Fills `rec`, returns p."""
+        window = self._window()
+        if self.phone:
+            window = phone_line(window)
+        if trace is not None:
+            trace.update(spectrum_in=spectrum(new), spectrum_model=spectrum(window[-len(new):]))
+        self.det.probe = trace      # the detector adds its own stages to the trace
+        try:
+            p, av, self.hidden = self.det.infer(window, len(new), self.hidden)
+        finally:
+            self.det.probe = None
+
+        r = self.det.reading(p)
+        poor = poor_audio(new)
+        if poor:      # the latch treats it as unsure, whatever the model said
+            r = dict(r, audio_ok=False, audio_problem=poor)
+        flag = self.flags.speech(r["state"], speech_db)
+        if tags is not None:
+            self.cry_run = self.cry_run + 1 if crying else 0
+            if self.cry_run >= CRY_RUN_S:
+                flag = "crying"
+        if flag:
+            r = dict(r, red_flag=flag)
+
+        ar, va = (None, None) if av is None else (round(float(av[0]), 3), round(float(av[1]), 3))
+        brief = self.brief.step(r["state"], ar, va, speech_db)
+        if brief["state"] != r["state"]:     # a rule state: the latch must hear it too
+            r = dict(r, state=brief["state"])
+        proposal, why = self.ladder.step(brief["state"], requested)
+        d = self.guard.step(r, proposal)
+        self.turn.append((self.t, p))
+        rec.update(p=[round(float(x), 3) for x in p], tags=tags, arousal=ar, valence=va, reading=r, brief=brief,
+                   # getattr: an unknown requested string passes through; the guard ignores it
+                   ladder={"level": self.ladder.level, "proposed": getattr(proposal, "value", proposal), "why": why},
+                   action=d.action.value, allowed=sorted(a.value for a in d.allowed), latched=d.latched,
+                   reason=d.reason)
+        return p
+
+    def _silent(self, rec):
+        """No speech. The latch is stepped only if the silence itself is a red flag."""
+        flag = self.flags.silence()
+        if flag and not self.guard.latched:
+            self.guard.step({"state": None, "red_flag": flag})
+        rec.update(action=None, latched=self.guard.latched)
+        if self.guard.latched:
+            rec["reason"] = self.guard.reason
+
+
+def make_detector(engine, model="calls_e2v_s42", device=None):
+    """The detector behind each --engine name (demo server and practice-call run)."""
+    if engine == "v1":
+        return Detector(device=device)
+    if engine == "e2v-gru":
+        return E2VGruDetector(MODELS / model, device=device)
+    if engine == "e2v-clip":    # no memory: clip model on each 3 s window (9 Dec)
+        return E2VGruDetector(MODELS / "gru_e2v_s42", device=device, memory=False)
+    return E2VDetector(engine.split("-")[1], device=device)
