@@ -42,7 +42,7 @@ export function PromisesView() {
           <div className="flex-1">
             <h1 className="text-2xl leading-tight font-extrabold tracking-tight">Promises to pay</h1>
             <p className="text-body text-muted">
-              What borrowers said they will pay. {CREDIBILITY}: none is treated as certain.
+              What borrowers said they will pay. {CREDIBILITY}, so none is treated as certain.
             </p>
           </div>
           <SegmentedControl options={VIEWS} value={view} onChange={filters.setView} />

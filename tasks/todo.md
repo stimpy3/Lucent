@@ -146,4 +146,5 @@ call code (task 21), then add the ethics note (task 23).
   - Verify: read against the app's behaviour. Depends: 21.
 
 ### Final checkpoint
-- [ ] Every success criterion in `spec/` checked in the browser at 1280 × 800, and any miss reported.
+- [x] Every success criterion in `spec/` checked in the browser at 1280 × 800, and any miss reported.
+  - Checked 10 Dec. Miss: live-console 2 (`lucent_demo.py --mic` readings within 2 s) is not run: no Python here.

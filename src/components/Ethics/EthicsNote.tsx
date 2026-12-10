@@ -10,7 +10,7 @@ const SECTIONS: { title: string; points: string[] }[] = [
     points: [
       'Every action passes through the safety latch. Once distress is detected, the only action left is hand off to a human, and nothing reopens it for that call.',
       'Before that, pressure opens only after 3 calm, confident readings in a row, and never for a vulnerable borrower.',
-      'If the connection drops or a reading cannot be read, the call goes to a person.',
+      'A missing or unreadable reading counts against the call: two bad readings in the last three, or a dropped connection, and it goes to a person.',
     ],
   },
   {
