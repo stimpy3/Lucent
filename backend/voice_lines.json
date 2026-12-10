@@ -9,6 +9,13 @@
     { "id": "push_hi", "lang": "hi", "action": "push for payment today", "asks": true, "label": "Push for today (Hindi)", "text": "क्या आप आज ही भुगतान कर सकती हैं?" },
     { "id": "ask_date_en", "lang": "en", "action": "continue", "asks": true, "label": "Ask for a date (English)", "text": "Your instalment of five thousand is pending. Will it be paid by Friday?" },
     { "id": "empathise_en", "lang": "en", "action": "slow down and empathise", "asks": true, "label": "Empathise (English)", "text": "I understand. Take your time and tell me what has happened." },
-    { "id": "handoff_en", "lang": "en", "action": "hand off to a human", "asks": false, "label": "Hand over (English)", "text": "I will connect you to a colleague. Nobody will ask you for a payment now." }
+    { "id": "handoff_en", "lang": "en", "action": "hand off to a human", "asks": false, "label": "Hand over (English)", "text": "I will connect you to a colleague. Nobody will ask you for a payment now." },
+    { "id": "greet_en", "lang": "en", "action": "continue", "asks": false, "label": "Greet (English)", "text": "Hello, this is Ava calling from J P Mohan." },
+    { "id": "restructure_en", "lang": "en", "action": "offer restructuring", "asks": true, "label": "Offer restructuring (English)", "text": "Would a later date or smaller instalments help?" },
+    { "id": "push_en", "lang": "en", "action": "push for payment today", "asks": true, "label": "Push for today (English)", "text": "Can you make the payment today?" },
+    { "id": "thank_en", "lang": "en", "action": "continue", "asks": false, "label": "Confirm (English)", "text": "Thank you. I have noted that." },
+    { "id": "thank_hi", "lang": "hi", "action": "continue", "asks": false, "label": "Confirm (Hindi)", "text": "धन्यवाद। मैंने यह लिख लिया है।" },
+    { "id": "repeat_en", "lang": "en", "action": "continue", "asks": true, "label": "Ask again (English)", "text": "Sorry, could you say that again?" },
+    { "id": "repeat_hi", "lang": "hi", "action": "continue", "asks": true, "label": "Ask again (Hindi)", "text": "माफ़ कीजिए, क्या आप दोबारा बता सकती हैं?" }
   ]
 }
