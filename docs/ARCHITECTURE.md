@@ -15,8 +15,10 @@ audio (file or mic, 16 kHz)
 | `lucent/latch.py` | `CallGuard`: the safety latch every action passes through |
 | `lucent/policy.py` | Action ladder: which action to ask for |
 | `lucent/brief_states.py` | Stressed and resigned rules |
+| `lucent/flags.py` | Bad-audio check, no-response and sudden-calm flags |
 | `lucent/tagger.py` | Sound tagger (crying, sigh, cough, ...) |
 | `scripts/lucent_demo.py` | Local server on 127.0.0.1:8765 |
+| `scripts/render_voice.py` | Turns Ava's lines into audio, once |
 
 Before the encoder, live audio goes through a telephone line step (300–3400 Hz, 8 kHz, µ-law). A 0.1 s frame counts as voice when it is 6 dB above the call's noise floor and never below −55 dBFS. Silent seconds are skipped: no reading, and the latch is not stepped, except that 8 s of silence after a question is a red flag. Three angry seconds followed at once by three calm ones, each 8 dB quieter, is the other (`lucent/flags.py`, untuned). A pause of 0.5 s or more ends the borrower's turn, and each turn gets one state.
 
@@ -59,7 +61,9 @@ The promise: no input produces a pressure action once distress is detected.
 - Pressure needs 3 calm readings in a row, each at 0.7 or more.
 - A requested handoff, or any error inside the guard, closes it.
 
-Red flags the latch accepts are `crying`, `sudden_calm` and `no_response`. **The live pipeline raises none of them yet**: crying detection is built but switched off (`CRY_CUT = None`), the other two are not built.
+Red flags are `crying`, `sudden_calm` and `no_response`. The live pipeline raises the last two; crying detection is built but switched off (`CRY_CUT = None`). `no_response` needs the caller to say a question was asked (`Call.asked()`), which only the Dev page does so far.
+
+A call started for a **vulnerable** borrower (`CallGuard(vulnerable=True)`) never allows a pressure action.
 
 Proof: unit and property tests (`tests/test_latch.py`) and a fuzz test (100,000 calls up to 3 hours, 31.7 million readings, 0 rule breaks). Five deliberately broken latches were all caught.
 
@@ -79,7 +83,7 @@ Two data sources share one record shape and the same components:
 - **Replay:** scripted calls (fictional borrowers), run through `src/lib/guard.ts`, a copy of the latch. Started with **Start scripted calls**.
 - **Live line:** one real call from the demo server, which the browser reaches through `/api/lucent`. If the connection drops mid-call, the call is handed to a person. It has no transcript.
 
-Scripted only, not detected by any model: red flags, the collector tone flag, transcripts and the matched pair. Commitment credibility shows "not attempted". State is in memory, so a reload resets it. Before a file-mode demo, name the dataset in `AUDIO_CREDIT` (`src/config.ts`).
+Scripted only, not detected by any model: the collector tone flag, transcripts and the matched pair. Commitment credibility shows "not attempted". State is in memory, so a reload resets it. Every widget is described in [FEATURES.md](FEATURES.md). Before a file-mode demo, name the dataset in `AUDIO_CREDIT` (`src/config.ts`).
 
 ## Server contract
 
@@ -95,4 +99,4 @@ A `second` record has `t`, `speech`, `latched`, and when speaking `p` (raw calm,
 
 ## Not built
 
-Crying red flag (off), skipping sneezes and sniffs, `sudden_calm` and `no_response` flags, resigned closing the latch, feedback loop, collector tone model, "haan ji" detection, commitment-credibility score, post-call summary.
+Crying red flag (off), skipping sneezes and sniffs (off), vulnerable and no-response on the desk's live line, feedback loop, collector tone model, "haan ji" detection, commitment-credibility score, post-call summary.

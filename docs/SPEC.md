@@ -1,6 +1,6 @@
 # Spec: Lucent backend for the finals, V1
 
-Status: **approved on 10 Dec**; the work is in [PLAN.md](PLAN.md). The dev page (row 20) and a minimum loudness for the voice check were built on 10 Dec.
+Status: **approved on 10 Dec**; the work is in [PLAN.md](PLAN.md). The dev page (row 20) and a minimum loudness for the voice check were built on 10 Dec, then rows 1, 2, 4, 5 and 7 (crying still off). The table's "Current system" column describes the system before that work.
 
 ## Objective
 

@@ -17,7 +17,7 @@ const SECTIONS: { title: string; points: string[] }[] = [
     title: 'What a state is',
     points: [
       'An estimate from the sound of a voice. It is not proof of what someone feels.',
-      'Calm, angry and distressed come from the model. Stressed and resigned are rules: today they appear in scripted calls only, not on the live line.',
+      'Calm, angry and distressed come from the model. Stressed and resigned are rules on the borrower’s own normal, with untuned thresholds.',
       'Evasive is counted as stressed, and cooperative as calm.',
     ],
   },

@@ -2,9 +2,9 @@
 
 Done once, before the demo: nothing is generated during a call. The voices are synthetic.
 Kokoro lives in its own environment so it cannot disturb the model's packages:
-    python -m venv ../../.venv-tts
-    ../../.venv-tts/Scripts/pip install kokoro soundfile
-    ../../.venv-tts/Scripts/python -I scripts/render_voice.py
+    python -m venv ../.venv-tts
+    ../.venv-tts/Scripts/pip install kokoro soundfile
+    ../.venv-tts/Scripts/python -I scripts/render_voice.py
 Output (git-ignored): frontend/public/voice/<id>.wav and lines.json, which the desk reads.
 """
 import json

@@ -53,7 +53,7 @@ T11 API ─ T12 middleware ─ T13 upload ─ T14 desk actions ─ T15 one latch
 
 ### Phase D: demo (14 Dec)
 
-- [ ] **T16 Ava speaks** (row 21, S). Done when each sales line plays from a pre-made file and the borrower's analysis pauses while it plays, so Ava's voice is never read as the borrower. Needs the lines and a voice choice.
+- [ ] **T16 Ava speaks** (row 21, S). Done when each sales line plays from a pre-made file and the borrower's analysis pauses while it plays, so Ava's voice is never read as the borrower. Voice chosen (Kokoro-82M) and working on the dev page with placeholder lines; waits for the sales lines.
 - [ ] **T17 Matched pair** (row 14, S). Done when two team recordings of the same words run through the model from the desk, with consent forms.
 - [ ] **T18 Collector tone** (row 19, S, first to cut). Done when an angry collector recording raises the flag.
 - [ ] **T19 Wording** (S). Ethics and fairness panel, then README, describe the final system.

@@ -11,7 +11,7 @@ Read this before building, recording or presenting anything.
 - **Basis (Hindi):** excerpts of at most 30 s each and 5 min in total, credit "Basis Global Emotions (Basis AI)", never identify the speaker.
 - **Avoid** RAVDESS, CREMA-D, Svarah and Rasa; credit them if one is needed.
 - **Team recordings** (the "haan ji" takes below): demo only, with written consent.
-- No synthetic voices for the matched pair.
+- No synthetic voices for the matched pair (Ava's synthetic lines are the agent, not the borrower; say they are synthetic).
 
 ## What the brief requires
 
@@ -59,14 +59,17 @@ Borrower: "Haan ji... theek hai. Ho jayega." (English take: "Yes... okay. It wil
 | I pressuring: "Dekhiye, humein aaj hi payment chahiye. Aur kitna time doon?" | raised, fast | flag |
 | J same words as H | sharp, impatient | flag |
 
-Takes B and E–J state the intended behaviour. The live system does not yet detect resigned, red flags or collector tone ([ARCHITECTURE.md](ARCHITECTURE.md)).
+Takes B and E–J state the intended behaviour. Resigned and sudden calm are now rules with untuned thresholds, so rehearse F and B before relying on them; no response works on the Dev page; crying and collector tone are not detected ([ARCHITECTURE.md](ARCHITECTURE.md)).
 
 ## Open work
 
 - [ ] Test the call desk's live line against the real server (mic and file mode)
 - [ ] Get CPU latency under 500 ms (702 ms now; first try int8 emotion2vec+)
 - [ ] Try the mic with 2–3 more people
-- [ ] Tune stressed and resigned thresholds; let resigned close the latch
+- [x] Resigned closes the latch; vulnerable, bad-audio, silence and sudden-calm rules
+- [ ] Tune those thresholds on validation and re-measure false handoffs
+- [ ] Replace Ava's placeholder lines with the sales team's
+- [ ] Pass vulnerable and "question asked" to the desk's live line
 - [ ] Turn on the crying red flag and skip sneezes/sniffs after testing on phone audio
 - [ ] Hand off on anger that continues after de-escalation (23% false handoffs on long anger now)
 - [ ] Record the "haan ji" matched pair

@@ -2,6 +2,8 @@
 
 All numbers are on **validation** data. The test split has not been opened.
 
+**Measured before the 10 Dec changes** (telephone-line step on live audio, minimum voice loudness, resigned locking the call, new red flags). Re-run `run_live_calls` before quoting them for the current code.
+
 ## Current model
 
 `calls_e2v_s42`: a small GRU with memory across the call, on emotion2vec+ large features, run with **m = 0.4**.
