@@ -1,9 +1,11 @@
 import { create } from 'zustand';
 import { CURRENT_AGENT } from '@/config';
+import { REPLAY_SCRIPTS } from '@/data/replay-calls';
 import { SUGGESTIONS } from '@/data/suggestions';
 import { INITIAL_TICKETS } from '@/data/tickets';
 import { dominantEmotionLabel } from '@/lib/emotions';
 import { line } from '@/lib/script';
+import { advanceReplay, createReplayCall, type ReplayCall } from '@/lib/sources/replay';
 import { advanceCalls, createInitialCalls } from '@/lib/simulation';
 import type { Call, CustomerId, ScriptLine, Ticket } from '@/types';
 
@@ -11,6 +13,8 @@ const REPLY_DELAY_MS = 1800;
 
 interface CallCenterState {
   calls: Call[];
+  /** Calls in the new shape. Screens move over to these one at a time (tasks/plan.md). */
+  deskCalls: ReplayCall[];
   tickets: Ticket[];
   tick: number;
   selectedCallId: string;
@@ -21,6 +25,7 @@ interface CallCenterState {
   toast: string | null;
 
   advance: () => void;
+  advanceDesk: () => void;
   selectCall: (callId: string) => void;
   viewCustomer: (customerId: CustomerId) => void;
   takeCall: (callId: string, agent?: string) => void;
@@ -61,6 +66,7 @@ export const useCallCenter = create<CallCenterState>()((set, get) => {
 
   return {
     calls: createInitialCalls(),
+    deskCalls: REPLAY_SCRIPTS.map(createReplayCall),
     tickets: INITIAL_TICKETS,
     tick: 0,
     selectedCallId: 'C-4821',
@@ -81,6 +87,8 @@ export const useCallCenter = create<CallCenterState>()((set, get) => {
           tick: state.tick + 1,
         };
       }),
+
+    advanceDesk: () => set((state) => ({ deskCalls: state.deskCalls.map(advanceReplay) })),
 
     selectCall: (selectedCallId) => set({ selectedCallId }),
     viewCustomer: (lastViewedCustomerId) => set({ lastViewedCustomerId }),

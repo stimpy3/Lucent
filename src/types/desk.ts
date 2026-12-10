@@ -54,3 +54,35 @@ export interface SpeechRecord {
 }
 
 export type SecondRecord = SilentRecord | SpeechRecord;
+
+export type DeskStatus = 'ai' | 'pending' | 'human' | 'ended';
+
+export interface TranscriptEntry {
+  /** Second of the call at which it is said. */
+  at: number;
+  speaker: 'ai' | 'cust' | 'agent' | 'sys';
+  text: string;
+  /** English, for lines in another language. */
+  translation?: string;
+  /** What the bot script wants to do with this line. The latch decides whether it may. */
+  requests?: Action;
+}
+
+/** A call as the desk shows it, whether its records come from the backend or from a script. */
+export interface DeskCall {
+  id: string;
+  /** Null for the live line, where the caller is not known. */
+  borrowerId: string | null;
+  source: 'replay' | 'live';
+  title: string;
+  status: DeskStatus;
+  records: SecondRecord[];
+  turns: Turn[];
+  /** Latest state heard; null until someone speaks. */
+  state: State | null;
+  allowed: readonly Action[];
+  latched: boolean;
+  /** Second at which the latch closed, and why. */
+  latchedAt: number | null;
+  reason: string;
+}

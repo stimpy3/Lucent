@@ -4,14 +4,23 @@ import { useEffect } from 'react';
 import { TICK_MS } from '@/lib/simulation';
 import { useCallCenter } from '@/store/call-center-store';
 
+const REPLAY_TICK_MS = 1000;
+
 /** Drives the fake live calls. Mounted once, so they keep running across pages. */
 export function SimulationClock() {
   const advance = useCallCenter((s) => s.advance);
+  const advanceDesk = useCallCenter((s) => s.advanceDesk);
 
   useEffect(() => {
     const interval = setInterval(advance, TICK_MS);
     return () => clearInterval(interval);
   }, [advance]);
+
+  // Replay calls produce one record a second, as the backend does.
+  useEffect(() => {
+    const interval = setInterval(advanceDesk, REPLAY_TICK_MS);
+    return () => clearInterval(interval);
+  }, [advanceDesk]);
 
   return null;
 }

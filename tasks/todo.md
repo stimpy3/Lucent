@@ -5,33 +5,34 @@ Done before planning: old `frontend-vite` demo moved to the Recycle Bin.
 
 ## Phase 1: foundation
 
-- [ ] **1. Put the frontend under git** (XS)
+- [x] **1. Put the frontend under git** (XS)
   - Accept: repo initialised; first commit holds source, specs and tasks, no `node_modules` or `.next`.
   - Verify: `git status` clean. Depends: none.
-- [ ] **2. Safety rules and tests** (M)
+- [x] **2. Safety rules and tests** (M)
   - Accept: `applyGuard` matches `latch.py`: 2 bad of 3; red flag at once; unusable reading is bad;
     pressure only after 3 calm at 0.7+; requested handoff latches; nothing unlatches.
   - Verify: `npm test`. Depends: 1.
   - Files: `package.json`, `src/types/desk.ts`, `src/lib/guard.ts`, `tests/guard.test.ts`.
-- [ ] **3. States and shared primitives** (M)
+- [x] **3. States and shared primitives** (M)
   - Accept: five states with label, colour token, source (model or rule) and the evasive/cooperative mapping;
     `StateTag`, `Banner` in `ui/`.
   - Verify: typecheck; both console notice bars use `Banner` and look unchanged. Depends: 2.
   - Files: `src/lib/states.ts`, `c/ui/StateTag/`, `c/ui/Banner/`, `c/Transcript/TranscriptPanel.tsx`.
-- [ ] **4. Replay calls and store slice** (M)
+- [x] **4. Replay calls and store slice** (M)
   - Accept: six fictional borrowers and scripted calls (cooperative, angry then calm, distressed, resigned,
     sudden calm, withdrawn "haan ji"); `deskCalls` advances one record per second through the guard.
   - Verify: tests: distressed, resigned and sudden-calm calls latch; angry does not. Depends: 2.
-  - Files: `src/data/replay-calls.ts`, `src/data/customers.ts`, `src/lib/sources/replay.ts`,
+  - Files: `src/data/replay-calls.ts`, `src/data/borrowers.ts` (new, beside the old `customers.ts`), `src/lib/sources/replay.ts`,
     `src/store/call-center-store.ts`, `c/layout/SimulationClock.tsx`.
 
 ### Checkpoint A
-- [ ] Tests, typecheck and build pass; the old screens still work.
+- [x] Tests, typecheck and build pass; the old screens still work.
 
 ## Phase 2: console and safety
 
 - [ ] **5. Call list on the new calls** (S)
   - Accept: shows `StateTag`, latched marker, "scripted" tag; filters All, Needs human, With staff.
+  - Accept: a "Replay again" control restarts a finished scripted call (they run about 30 to 40 s).
   - Verify: browser; latched calls sort first. Depends: 3, 4.
   - Files: `c/CallList/CallList.tsx`, `c/CallList/CallListItem.tsx`.
 - [ ] **6. Transcript and header** (M)
