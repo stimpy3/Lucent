@@ -1,4 +1,4 @@
-// The safety latch for replay calls: a mirror of Lucent/lucent/latch.py, same rules and reason strings.
+// The safety latch for replay calls: a mirror of backend/lucent/latch.py, same rules and reason strings.
 // Live calls trust the backend's own latch; this one makes scripted calls behave the same way.
 import type { Action, RedFlag, State } from '@/types/desk';
 

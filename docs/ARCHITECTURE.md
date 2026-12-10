@@ -1,0 +1,96 @@
+# Architecture
+
+```
+audio (file or mic, 16 kHz)
+  → every 1 s: features of the last 3 s (emotion2vec+ or WavLM)
+  → GRU with memory of the call → P(calm, angry, distressed), arousal, valence
+  → distressed probability × m, renormalised → reading
+  → action ladder proposes → CallGuard decides → action
+  → demo server events → call desk
+```
+
+| File (in `backend/`) | Job |
+|---|---|
+| `lucent/pipeline.py` | `Detector` (loaded once) and `Call` (feed audio, get one record per second) |
+| `lucent/latch.py` | `CallGuard`: the safety latch every action passes through |
+| `lucent/policy.py` | Action ladder: which action to ask for |
+| `lucent/brief_states.py` | Stressed and resigned rules |
+| `lucent/tagger.py` | Sound tagger (crying, sigh, cough, ...) |
+| `scripts/lucent_demo.py` | Local server on 127.0.0.1:8765 |
+
+A 0.1 s frame counts as voice when it is 6 dB above the call's noise floor and never below −55 dBFS. Silent seconds are skipped: no reading, and the latch is not stepped. A pause of 0.5 s or more ends the borrower's turn, and each turn gets one state.
+
+## States
+
+The brief lists seven states and allows merging where public data is too thin. No public data labels evasive or cooperative.
+
+| State | Source | Sounds like |
+|---|---|---|
+| Calm (includes cooperative) | model | steady, engaged |
+| Angry | model | loud, firm, voice stays strong |
+| Distressed | model | shaky, breaking, crying |
+| Stressed (includes evasive) | rule | energy above their own normal, mood neutral or negative |
+| Resigned | rule | quieter and lower in energy than their own normal |
+
+The two rules compare against the borrower's own first 15 speaking seconds (three 5 s parts, the odd one dropped) and only apply while the model says calm. Thresholds are starting values, not tuned, and no labels exist to score them. **They are shown on screen but do not drive the latch yet.**
+
+## Actions
+
+`continue`, `slow down and empathise`, `offer restructuring`, `hand off to a human`, and two pressure actions we added so the latch has something to block: `push for payment today`, `warn about consequences`.
+
+The ladder asks for:
+
+| Borrower | Request |
+|---|---|
+| Calm | whatever the bot script wants |
+| Angry, stressed or resigned | slow down and empathise |
+| Still tense after 20 speaking seconds | offer restructuring |
+| Calm again | steps down after 10 calm seconds; pressure stays off for 60 more |
+
+The ladder never asks for a handoff. Anger alone never hands off.
+
+## Safety latch
+
+The promise: no input produces a pressure action once distress is detected.
+
+- A reading is **bad** if it is distressed, resigned or unsure (missing, broken, confidence below 0.5, poor audio).
+- 2 bad of the last 3 readings closes the latch. A red flag closes it at once.
+- Once closed, only `hand off to a human` is possible until the call ends. Nothing reopens it.
+- Pressure needs 3 calm readings in a row, each at 0.7 or more.
+- A requested handoff, or any error inside the guard, closes it.
+
+Red flags the latch accepts are `crying`, `sudden_calm` and `no_response`. **The live pipeline raises none of them yet**: crying detection is built but switched off (`CRY_CUT = None`), the other two are not built.
+
+Proof: unit and property tests (`tests/test_latch.py`) and a fuzz test (100,000 calls up to 3 hours, 31.7 million readings, 0 rule breaks). Five deliberately broken latches were all caught.
+
+## Call desk (`frontend/`)
+
+Next.js (App Router), TypeScript, Tailwind, Zustand. Desktop only (1220 px or wider).
+
+| Route | Screen |
+|---|---|
+| `/console` (`/` redirects) | Live console: call list, transcript or turn timeline, state, actions, handoff |
+| `/home` | Shift overview with an escalation bar (scaled distressed probability) |
+| `/tickets` | Promises to pay |
+| `/account/[borrowerId]` | Borrower: loans, history, vulnerability flag, consent |
+
+Two data sources share one record shape and the same components:
+
+- **Replay:** scripted calls (fictional borrowers), run through `src/lib/guard.ts`, a copy of the latch. Started with **Start scripted calls**.
+- **Live line:** one real call from the demo server, which the browser reaches through `/api/lucent`. If the connection drops mid-call, the call is handed to a person. It has no transcript.
+
+Scripted only, not detected by any model: red flags, the collector tone flag, transcripts and the matched pair. Commitment credibility shows "not attempted". State is in memory, so a reload resets it. Before a file-mode demo, name the dataset in `AUDIO_CREDIT` (`src/config.ts`).
+
+## Server contract
+
+`GET /events` (server-sent events), `GET /audio` (file mode), `POST /start`, `POST /stop`.
+
+Dev page: `POST /dev/start` (add `?pushy=1` for a bot that keeps asking for payment), then `POST /dev/audio` with raw 16 kHz float32 audio; the reply holds one record per new second, each with a `trace` of every stage.
+
+Messages: `start {m, device, engine}`, `second`, `turn`, `end {saved}`, `error {message}`.
+
+A `second` record has `t`, `speech`, `latched`, and when speaking `p` (raw calm, angry, distressed), `arousal` and `valence` (−1 to +1, null with `e2v-large`), `reading`, `brief` (state with the rules applied), `action`, `allowed`, `reason` and `ms`. The types are in `frontend/src/types/desk.ts`.
+
+## Not built
+
+Crying red flag (off), skipping sneezes and sniffs, `sudden_calm` and `no_response` flags, resigned closing the latch, feedback loop, collector tone model, "haan ji" detection, commitment-credibility score, post-call summary.

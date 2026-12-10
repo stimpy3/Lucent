@@ -1,6 +1,6 @@
 // Passes the browser's requests on to the Lucent demo server (the backend sends no CORS headers).
 const BACKEND = 'http://127.0.0.1:8765';
-const ALLOWED = { GET: ['events', 'audio'], POST: ['start', 'stop'] };
+const ALLOWED = { GET: ['events', 'audio'], POST: ['start', 'stop', 'dev/start', 'dev/audio'] };
 
 type Context = { params: Promise<{ path: string[] }> };
 
@@ -18,7 +18,13 @@ async function forward(method: keyof typeof ALLOWED, request: Request, { params 
   if (!ALLOWED[method].includes(path)) return new Response('not found', { status: 404 });
 
   try {
-    const upstream = await fetch(`${BACKEND}/${path}`, { method, signal: request.signal, cache: 'no-store' });
+    const upstream = await fetch(`${BACKEND}/${path}${new URL(request.url).search}`, {
+      method,
+      // The dev page posts audio; the others send nothing.
+      body: method === 'POST' ? await request.arrayBuffer() : undefined,
+      signal: request.signal,
+      cache: 'no-store',
+    });
     const events = path === 'events' && upstream.ok && upstream.body;
     return new Response(events ? openAtOnce(upstream.body!) : upstream.body, {
       status: upstream.status,

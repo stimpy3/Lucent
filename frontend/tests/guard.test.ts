@@ -1,4 +1,4 @@
-// Mirrors Lucent/tests/test_latch.py, so the two latches stay in step.
+// Mirrors backend/tests/test_latch.py, so the two latches stay in step.
 import { describe, expect, it } from 'vitest';
 import { ESCALATION, type Guard, newGuard, stepGuard } from '@/lib/guard';
 import type { Action } from '@/types/desk';

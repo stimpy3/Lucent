@@ -22,3 +22,6 @@ __pycache__/
 
 # The data/ rule above is for datasets; the frontend keeps source in src/data/
 !/frontend/src/data/
+
+# Figures are rebuilt by scripts/make_report.py
+backend/results/figures/

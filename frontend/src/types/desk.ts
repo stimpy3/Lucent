@@ -1,4 +1,4 @@
-// The shape of a call, matching what the backend sends (Lucent/lucent/pipeline.py).
+// The shape of a call, matching what the backend sends (backend/lucent/pipeline.py).
 // State and action strings are exactly the backend's, so nothing is translated between them.
 
 export type ModelState = 'calm' | 'angry' | 'distressed';
