@@ -9,7 +9,8 @@ const SAFE_ACTIONS: readonly Action[] = [
   'offer restructuring',
   'hand off to a human',
 ];
-const HAND_OFF_ONLY: readonly Action[] = ['hand off to a human'];
+/** All that is left once the latch closes. */
+export const HAND_OFF_ONLY: readonly Action[] = ['hand off to a human'];
 
 const STATES: readonly State[] = ['calm', 'stressed', 'angry', 'distressed', 'resigned'];
 const RED_FLAGS: readonly RedFlag[] = ['crying', 'sudden_calm', 'no_response'];

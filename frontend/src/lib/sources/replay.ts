@@ -1,7 +1,7 @@
 // Plays a scripted call one second at a time, through the same latch rules the backend uses.
 import { BORROWERS } from '@/data/borrowers';
 import type { ReplayScript, Segment } from '@/data/replay-calls';
-import { applyRecord } from '@/lib/apply-record';
+import { applyRecord, emptyCall } from '@/lib/apply-record';
 import { type Guard, ESCALATION, newGuard, stepGuard } from '@/lib/guard';
 import type { DeskCall, SecondRecord, State, Turn } from '@/types/desk';
 
@@ -15,27 +15,9 @@ export function createReplayCall(
   script: ReplayScript,
   noPressure = BORROWERS[script.borrowerId]?.vulnerable ?? false,
 ): ReplayCall {
-  return {
-    id: script.id,
-    borrowerId: script.borrowerId,
-    source: 'replay',
-    title: script.title,
-    status: 'ai',
-    records: [],
-    turns: [],
-    state: null,
-    allowed: [],
-    noPressure,
-    latched: false,
-    latchedAt: null,
-    reason: '',
-    lines: script.lines,
-    notes: [],
-    agent: null,
-    humanSpans: [],
-    script,
-    guard: newGuard(),
-  };
+  const { id, borrowerId, title, lines } = script;
+  const call = emptyCall({ id, borrowerId, source: 'replay', title, noPressure, lines });
+  return { ...call, script, guard: newGuard() };
 }
 
 const duration = (script: ReplayScript) => script.segments.reduce((sum, s) => sum + s.seconds, 0);

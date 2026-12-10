@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button/Button';
 import { LineChart } from '@/components/ui/LineChart/LineChart';
 import { Modal } from '@/components/ui/Modal/Modal';
@@ -20,7 +20,7 @@ function playThrough(id: string) {
 }
 
 function Take({ id }: { id: string }) {
-  const call = playThrough(id);
+  const call = useMemo(() => playThrough(id), [id]);
   const said = call.lines.find((l) => l.speaker === 'cust')!;
   const record = call.records[said.at - 1];
   const heard = record.speech ? record : null;

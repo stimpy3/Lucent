@@ -9,7 +9,7 @@ import { Tag } from '@/components/ui/Tag/Tag';
 import { BORROWERS } from '@/data/borrowers';
 import { clock } from '@/lib/desk';
 import { rupees } from '@/lib/format';
-import { CREDIBILITY, groupInfo, isOutstanding, shortDate } from '@/lib/promises';
+import { CREDIBILITY_VERDICT, groupInfo, isOutstanding, shortDate } from '@/lib/promises';
 import { useApp } from '@/store/app-store';
 import type { PaymentPromise } from '@/types/promise';
 
@@ -57,7 +57,7 @@ export function PromiseDetail({ promise, onClose }: { promise: PaymentPromise; o
         <FieldList
           fields={[
             ['State when said', promise.state ? <StateTag state={promise.state} /> : 'Not heard'],
-            ['Credibility', CREDIBILITY.split(': ')[1]],
+            ['Credibility', CREDIBILITY_VERDICT],
             ['Recorded by', promise.recordedBy],
             [
               'Call',

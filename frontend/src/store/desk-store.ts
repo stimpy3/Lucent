@@ -61,9 +61,12 @@ export const useDesk = create<DeskState>()((set) => {
     flagged: [],
 
     advance: () =>
-      set((state) =>
-        state.playing ? { calls: state.calls.map((c) => (isReplay(c) ? advanceReplay(c) : c)) } : state,
-      ),
+      set((state) => {
+        if (!state.playing) return state;
+        const calls = state.calls.map((c) => (isReplay(c) ? advanceReplay(c) : c));
+        // Once every script is over there is nothing new to draw.
+        return calls.some((c, i) => c !== state.calls[i]) ? { calls } : state;
+      }),
 
     connect: () => set({ connected: true }),
 

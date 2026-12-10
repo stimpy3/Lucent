@@ -11,7 +11,7 @@ import { isVulnerable } from '@/lib/borrowers';
 import { cn } from '@/lib/cn';
 import { isOnTheLine } from '@/lib/desk';
 import { rupees } from '@/lib/format';
-import { groupInfo, shortDate } from '@/lib/promises';
+import { CREDIBILITY, groupInfo, shortDate } from '@/lib/promises';
 import { useApp } from '@/store/app-store';
 import { useDesk } from '@/store/desk-store';
 import { AccountHeader } from './AccountHeader';
@@ -63,7 +63,7 @@ export function AccountView({ borrowerId }: { borrowerId: string }) {
         <div className="col-span-8 flex flex-col gap-3">
           <ContactHistoryCard borrower={borrower} calls={calls} />
           <Card>
-            <CardHeader icon="inbox" title="Promises to pay" subtitle="Credibility: not attempted" />
+            <CardHeader icon="inbox" title="Promises to pay" subtitle={CREDIBILITY} />
             <CardBody className="gap-2">
               {own.map((promise) => (
                 <Link

@@ -1,5 +1,6 @@
 // Turns the backend's messages into live calls. Anything that goes wrong closes the latch.
-import { applyRecord } from '@/lib/apply-record';
+import { applyRecord, emptyCall } from '@/lib/apply-record';
+import { HAND_OFF_ONLY } from '@/lib/guard';
 import type { DeskCall, SecondRecord, Turn } from '@/types/desk';
 
 export const LIVE_API = '/api/lucent';
@@ -18,25 +19,7 @@ export type ServerMessage =
   | { type: 'error'; message: string };
 
 export function createLiveCall(number: number): DeskCall {
-  return {
-    id: `L-${number}`,
-    borrowerId: null,
-    source: 'live',
-    title: 'Not started',
-    status: 'ai',
-    records: [],
-    turns: [],
-    state: null,
-    allowed: [],
-    noPressure: false,
-    latched: false,
-    latchedAt: null,
-    reason: '',
-    lines: [],
-    notes: [],
-    agent: null,
-    humanSpans: [],
-  };
+  return emptyCall({ id: `L-${number}`, borrowerId: null, source: 'live', title: 'Not started' });
 }
 
 /** Reads one event. Null if it is not a message we can trust. */
@@ -55,14 +38,14 @@ export function parseMessage(data: string): ServerMessage | null {
 }
 
 /** Closes the latch on a call we can no longer hear. */
-export function failSafe(call: DeskCall, reason: string): DeskCall {
+function failSafe(call: DeskCall, reason: string): DeskCall {
   if (call.latched) return call;
   return {
     ...call,
     latched: true,
     latchedAt: call.records.at(-1)?.t ?? 0,
     reason,
-    allowed: ['hand off to a human'],
+    allowed: HAND_OFF_ONLY,
     status: call.status === 'ai' ? 'pending' : call.status,
   };
 }

@@ -1,10 +1,31 @@
-import { ESCALATION } from '@/lib/guard';
+import { ESCALATION, HAND_OFF_ONLY } from '@/lib/guard';
 import type { Action, DeskCall, SecondRecord } from '@/types/desk';
-
-const HAND_OFF_ONLY: readonly Action[] = ['hand off to a human'];
 
 const withoutPressure = (call: DeskCall, allowed: readonly Action[]) =>
   call.noPressure ? allowed.filter((a) => !ESCALATION.includes(a)) : allowed;
+
+type NewCall = Pick<DeskCall, 'id' | 'borrowerId' | 'source' | 'title'> &
+  Partial<Pick<DeskCall, 'noPressure' | 'lines'>>;
+
+/** A call before anyone has spoken. */
+export function emptyCall({ noPressure = false, lines = [], ...identity }: NewCall): DeskCall {
+  return {
+    ...identity,
+    noPressure,
+    lines,
+    status: 'ai',
+    records: [],
+    turns: [],
+    state: null,
+    allowed: [],
+    latched: false,
+    latchedAt: null,
+    reason: '',
+    notes: [],
+    agent: null,
+    humanSpans: [],
+  };
+}
 
 /** Adds one second to a call. A latch, once closed, never reopens, whatever later records say. */
 export function applyRecord(call: DeskCall, record: SecondRecord): DeskCall {

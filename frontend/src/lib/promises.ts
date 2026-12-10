@@ -5,7 +5,8 @@ import type { PaymentPromise, PromiseStatus } from '@/types/promise';
 /** The demo is set on one day. */
 export const TODAY = '2026-12-10';
 
-export const CREDIBILITY = 'Credibility: not attempted';
+export const CREDIBILITY_VERDICT = 'not attempted';
+export const CREDIBILITY = `Credibility: ${CREDIBILITY_VERDICT}`;
 
 /**
  * A promise from a borrower who is locked to a person, giving up, distressed or not heard at all is

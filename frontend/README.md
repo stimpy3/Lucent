@@ -16,12 +16,15 @@ Also: `npm test`, `npm run build`, `npm run typecheck`, `npm run format`.
 
 ## Live line
 
-Run the backend from the `Lucent` repo (its README says how to install it):
+Run the backend from the repository root (the [root README](../README.md) says how to install it and get
+the model):
 
 ```
-python -I scripts/lucent_demo.py --mic --cpu --engine e2v-large
-python -I scripts/lucent_demo.py --file call.wav --cpu --engine e2v-large
+python -I scripts/lucent_demo.py --mic --engine e2v-gru --m 0.4
+python -I scripts/lucent_demo.py --file call.wav --engine e2v-gru --m 0.4
 ```
+
+Without access to our model, use the public one: `--engine e2v-large --m 0.013`.
 
 Then open `/console`, pick **Live line** and press **Start**. The app reaches the backend at
 `127.0.0.1:8765` through `/api/lucent`. If the connection drops during a call, the call is handed to a
