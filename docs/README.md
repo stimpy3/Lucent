@@ -73,6 +73,7 @@ Task by task: [PLAN.md](PLAN.md).
 | [QA.md](QA.md) | Answers for judges, sources |
 | [SPEC.md](SPEC.md) | What is being changed in the backend, and why |
 | [PLAN.md](PLAN.md) | Tasks and their status |
+| [DELIVERABLES.md](DELIVERABLES.md) | What we owe the finals, and its status |
 
 PDFs: [problem statement](Perfios_Problem_Statement.pdf), [Round 1 abstract](Team_ReBased_Lucent_Round1.pdf) (as submitted, not updated), [training report](Lucent_training_report.pdf) (graphs, before the 10 Dec changes).
 
