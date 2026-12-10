@@ -24,3 +24,9 @@ Datasets live in `data/` (git-ignored). Never commit data or model weights.
 | **Graphs** | Never written by hand: `scripts/make_report.py` rebuilds `docs/report/Lucent_training_report.pdf` from saved results |
 
 A challenge that is both (e.g. Hindi calm misread): full detail where its fix lives, one line pointing there in the other doc.
+
+## Since 10 Dec (`dev/soumil`)
+- Code is in `backend/` and `frontend/`; paths such as `lucent/` and `scripts/` mean `backend/lucent/`, `backend/scripts/`.
+- More docs exist in `docs/` (listed in [docs/README.md](docs/README.md)). The four above stay; restructure only after, and never by deleting content.
+- Change `backend/lucent/latch.py` and `frontend/src/lib/guard.ts` together; `backend/tests/test_latch_sync.py` checks it.
+- Crying is being tested by the team: leave `CRY_CUT` and the tagger rule alone.
