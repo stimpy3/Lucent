@@ -18,7 +18,7 @@ export const STAGES = {
   },
   tagger: {
     title: 'Sound tagger',
-    info: 'A separate model that listens for crying, sighs, coughs and similar sounds. It does not change the emotion reading. Crying does not yet raise a red flag.',
+    info: 'A separate model that listens for crying, sighs, coughs and similar sounds. It does not change the emotion reading, but crying in 2 speaking seconds in a row locks the call.',
   },
   encoder: {
     title: 'Speech encoder features',

@@ -106,3 +106,26 @@ def test_the_model_hears_a_telephone_line():
     window, = heard
     assert len(window) == SR
     assert energy_at(window, 6000) < 0.02 * energy_at(window, 1000)       # above the phone band: gone
+
+
+class CryingTagger:
+    """Stand-in sound tagger: crying with the score `holds` says."""
+
+    def __init__(self, holds):
+        self.holds = holds
+
+    def scores(self, window):
+        return {"crying": self.holds[0], "sneeze": 0.0, "sniff": 0.0}
+
+    def heard(self, scores):
+        return []
+
+
+def test_two_seconds_of_crying_lock_the_call():
+    holds = [0.0]
+    call = voiced_call([CALM, (0.0, 0.2)], tagger=CryingTagger(holds))
+    call.feed(tone(0.2, 3))
+    holds[0] = 0.2
+    first, second = call.feed(tone(0.2, 2))
+    assert not first["latched"]
+    assert second["latched"] and "crying" in second["reason"]

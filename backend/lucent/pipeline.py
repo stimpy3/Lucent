@@ -45,7 +45,7 @@ CONTEXT_S = 3.0         # WavLM window
 LAYERS = (4, 8, 12)
 POOL = 5                # 5 x 20 ms frames = one 0.1 s step
 MODEL_STATES = ("calm", "angry", "distressed")
-CRY_CUT = None          # tagger crying score that counts; None = tags shown only (set from validation, 9 Dec)
+CRY_CUT = 0.001         # crying score that counts: <= 1% of calm validation speech fires (clean audio, untested on phone)
 SKIP_SOUNDS = {"sneeze": None, "sniff": None}   # tagger score at which a second is skipped like silence (9 Dec)
 CRY_RUN_S = 2           # crying in this many speaking seconds in a row -> red flag (closes the latch)
 SILENCE_DBFS = -45.0    # first 3 s of a call: a 0.1 s frame quieter than this is quiet
@@ -417,6 +417,12 @@ class Call:
         rec.update(action=None, latched=self.guard.latched)
         if self.guard.latched:
             rec["reason"] = self.guard.reason
+
+
+def make_tagger(device=None):
+    """The sound tagger when its weights are in models/, else None (the crying red flag is then off)."""
+    from lucent.tagger import WEIGHTS, SoundTagger
+    return SoundTagger(device=device) if WEIGHTS.exists() else None
 
 
 def make_detector(engine, model="calls_e2v_s42", device=None):

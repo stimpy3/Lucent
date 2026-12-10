@@ -26,7 +26,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
-from lucent.pipeline import SR, Call, make_detector  # noqa: E402
+from lucent.pipeline import SR, Call, make_detector, make_tagger  # noqa: E402
 
 NEVER_PLAY = ("bhavvani", "omg", "nonspeech7k", "emota")
 CHUNK_S = 0.25
@@ -250,8 +250,6 @@ def main():
     ap.add_argument("--pushy-bot", action="store_true",
                     help="simulate a bot script that asks to 'push for payment today' every second, "
                          "to show the ladder and the latch blocking it")
-    ap.add_argument("--tags", action="store_true",
-                    help="run the sound tagger next to the model (crying, sigh, cough...; 9 Dec)")
     ap.add_argument("--m", type=float, default=None,
                     help="distressed scaling factor; default 0.28 for v1, 1.0 for emotion2vec+")
     a = ap.parse_args()
@@ -277,10 +275,8 @@ def main():
     if a.m is not None:
         det.m = a.m
     hub = Hub()
-    tagger = None
-    if a.tags:
-        from lucent.tagger import SoundTagger
-        tagger = SoundTagger(device=dev)
+    tagger = make_tagger(dev)
+    print("sound tagger on: crying locks the call" if tagger else "no tagger weights: the crying flag is off", flush=True)
     runner = Runner(det, hub, wav=wav, mic=a.mic, requested="push for payment today" if a.pushy_bot else None,
                     tagger=tagger)
     page = (ROOT / "lucent" / "demo_page.html").read_bytes().replace(b"__MODE__", b"file" if a.file else b"mic")
