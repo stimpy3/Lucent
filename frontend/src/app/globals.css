@@ -1,0 +1,87 @@
+@import 'tailwindcss';
+
+@theme inline {
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+}
+
+@theme {
+  /* Only the design's palette is available. */
+  --color-*: initial;
+
+  --color-ink: #15161a;
+  --color-ink-hover: #2a2c33;
+  --color-ink-raised: #25272c;
+  --color-ink-line: #3a3c43;
+  --color-ink-subtle: #4a4d55;
+  --color-muted: #5e616b;
+  --color-muted-inverse: #a3a6af;
+
+  --color-canvas: #e8e9ed;
+  --color-surface: #ffffff;
+  --color-surface-soft: #f3f4f6;
+  --color-surface-sunken: #f1f2f4;
+  --color-track: #ecedf0;
+  --color-line: #d3d5db;
+  --color-line-soft: #e3e4e8;
+  --color-calm: #b9bcc4;
+
+  --color-accent: #96a6ee;
+  --color-accent-hover: #a9b6f2;
+  --color-accent-soft: #dfe4fb;
+  --color-accent-strong: #6f82db;
+  --color-accent-text: #3b4ba0;
+  --color-accent-ink: #263170;
+  --color-accent-ink-deep: #1f2858;
+
+  --color-alert: #e07a3c;
+  --color-alert-soft: #fbe6d8;
+  --color-alert-ink: #4a1f06;
+  --color-warn: #a84a14;
+
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: normal;
+  --text-body: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: normal;
+  --text-base--line-height: normal;
+  --text-lg--line-height: normal;
+  --text-xl--line-height: normal;
+  --text-title: 1.375rem;
+  --text-2xl--line-height: normal;
+  --text-figure-sm: 1.75rem;
+  --text-3xl--line-height: normal;
+  --text-figure: 2.125rem;
+  --text-figure-lg: 2.375rem;
+
+  --tracking-snug: -0.01em;
+  --tracking-tight: -0.02em;
+  --tracking-tighter: -0.035em;
+
+  --radius-control: 0.4375rem;
+  --radius-card: 0.625rem;
+
+  --shadow-toast: 0 8px 24px rgb(21 22 26 / 0.3);
+  --shadow-float: 0 16px 40px rgb(21 22 26 / 0.25);
+  --shadow-modal: 0 20px 50px rgb(21 22 26 / 0.3);
+
+  --animate-flow: flow 1s linear infinite;
+
+  @keyframes flow {
+    to {
+      stroke-dashoffset: -24;
+    }
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-ink;
+    line-height: normal;
+  }
+
+  button {
+    cursor: pointer;
+  }
+}
