@@ -15,8 +15,6 @@ export const CURRENT_AGENT = {
 export const SETTINGS = {
   /** Escalation index (0 to 1) at which a call is handed to a person. */
   handoffThreshold: 0.75,
-  handoffStyle: 'modal' as 'modal' | 'corner',
-  emotionView: 'network' as 'bars' | 'network',
 };
 
 /** Where "/" redirects to. */

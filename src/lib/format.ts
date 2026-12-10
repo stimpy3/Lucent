@@ -7,3 +7,8 @@ export function formatDuration(totalSeconds: number): string {
 export function firstName(fullName: string): string {
   return fullName.split(' ')[0];
 }
+
+/** 18600 → "₹18,600" */
+export function rupees(amount: number): string {
+  return `₹${amount.toLocaleString('en-IN')}`;
+}

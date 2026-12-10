@@ -2,22 +2,14 @@
 
 import { Button } from '@/components/ui/Button/Button';
 import { Tag } from '@/components/ui/Tag/Tag';
+import type { DeskSuggestion } from '@/data/desk-suggestions';
 import { cn } from '@/lib/cn';
-import { useCallCenter } from '@/store/call-center-store';
-import type { Call, Suggestion } from '@/types';
+import { useDesk } from '@/store/desk-store';
+import type { DeskCall } from '@/types/desk';
 
-interface SuggestionCardProps {
-  call: Call;
-  suggestion: Suggestion;
-  index: number;
-}
-
-export function SuggestionCard({ call, suggestion, index }: SuggestionCardProps) {
-  const saySuggestion = useCallCenter((s) => s.saySuggestion);
-  const runSuggestionAction = useCallCenter((s) => s.runSuggestionAction);
-
-  const said = call.usedSuggestions.includes(index);
-  const showAction = suggestion.action && !call.completedActions.includes(index);
+export function SuggestionCard({ call, suggestion }: { call: DeskCall; suggestion: DeskSuggestion }) {
+  const say = useDesk((s) => s.say);
+  const said = call.notes.some((note) => note.text === suggestion.text);
 
   return (
     <article
@@ -25,22 +17,11 @@ export function SuggestionCard({ call, suggestion, index }: SuggestionCardProps)
     >
       <p className="text-sm leading-normal font-semibold text-pretty">“{suggestion.text}”</p>
       <p className="text-xs leading-snug text-muted">{suggestion.reason}</p>
-      <div className="mt-auto flex flex-wrap items-center gap-1.5">
-        {suggestion.sources.map((source) => (
-          <Tag key={source} tone="accent">
-            {source}
-          </Tag>
-        ))}
-        <span className="flex-1" />
-        {showAction && (
-          <Button variant="secondary" size="sm" onClick={() => runSuggestionAction(call.id, index)}>
-            {suggestion.action}
-          </Button>
-        )}
+      <div className="mt-auto flex items-center justify-end">
         {said ? (
           <Tag>Said</Tag>
         ) : (
-          <Button size="sm" onClick={() => saySuggestion(call.id, index)}>
+          <Button size="sm" onClick={() => say(call.id, suggestion.text)}>
             Say this
           </Button>
         )}

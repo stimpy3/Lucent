@@ -85,4 +85,12 @@ export interface DeskCall {
   /** Second at which the latch closed, and why. */
   latchedAt: number | null;
   reason: string;
+  /** Scripted lines; empty on the live line, which has no transcript. */
+  lines: TranscriptEntry[];
+  /** Added while the call runs: joins, guidance, what the specialist said. */
+  notes: TranscriptEntry[];
+  /** The specialist who last joined. */
+  agent: string | null;
+  /** Stretches when a person had the call, so the bot was silent. `to` is null while they still do. */
+  humanSpans: { from: number; to: number | null }[];
 }

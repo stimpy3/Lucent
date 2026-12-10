@@ -114,3 +114,6 @@ export function stepGuard(guard: Guard, reading: unknown, requested?: Action) {
 
   return { guard: next, decision: { action, latched: false, reason, allowed } satisfies Decision };
 }
+
+/** Every action, in the order the console lists them. */
+export const ALL_ACTIONS: readonly Action[] = [...SAFE_ACTIONS, ...ESCALATION];

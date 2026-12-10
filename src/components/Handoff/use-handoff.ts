@@ -1,53 +1,30 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { SETTINGS } from '@/config';
-import { CUSTOMERS } from '@/data/customers';
-import { formatDuration } from '@/lib/format';
-import { TICK_MS } from '@/lib/simulation';
-import { useCallCenter } from '@/store/call-center-store';
-import type { Call } from '@/types';
+import { byUrgency, needsPerson } from '@/lib/desk';
+import { useDesk } from '@/store/desk-store';
 
 const BACKUP_SPECIALIST = 'Rosa Lindqvist';
 
-/** Why this call is being handed to a person. */
-function handoffReasons(call: Call): string[] {
-  const reasons: string[] = [];
-  const request = call.script.find((l) => l.asksForHuman);
-  if (request) {
-    reasons.push(`Customer asked for a person: “${request.text.split('. ').at(-1)}”`);
-  }
-  if (call.escalation >= SETTINGS.handoffThreshold) {
-    reasons.push(
-      `Escalation index ${call.escalation.toFixed(2)} crossed the ${SETTINGS.handoffThreshold.toFixed(2)} ` +
-        `threshold, up from ${call.escalationHistory[0].toFixed(2)} at the start of the call.`,
-    );
-  }
-  if (call.blocker) reasons.push(call.blocker);
-  return reasons;
-}
-
-/** The pending handoff with everything the alert shows, or null. */
+/**
+ * The call waiting longest for a person, or null. There is no way to dismiss it: someone takes it
+ * here or it goes to a colleague, and the next one in line follows.
+ */
 export function useHandoff() {
   const router = useRouter();
-  const call = useCallCenter((s) => s.calls.find((c) => c.id === s.handoffCallId));
-  const waitingTicks = useCallCenter((s) => s.tick - s.handoffStartedTick);
-  const takeCall = useCallCenter((s) => s.takeCall);
-  const dismiss = useCallCenter((s) => s.dismissHandoff);
+  const calls = useDesk((s) => s.calls);
+  const take = useDesk((s) => s.take);
 
+  const [call, ...rest] = calls.filter(needsPerson).sort(byUrgency);
   if (!call) return null;
 
   return {
     call,
-    customer: CUSTOMERS[call.customerId],
-    reasons: handoffReasons(call),
-    waiting: formatDuration((waitingTicks * TICK_MS) / 1000),
-    queue: call.topic.includes('loan') ? 'lending overflow' : 'card disputes',
+    alsoWaiting: rest.length,
     backupName: BACKUP_SPECIALIST,
-    dismiss,
-    sendToBackup: () => takeCall(call.id, BACKUP_SPECIALIST),
+    sendToBackup: () => take(call.id, BACKUP_SPECIALIST),
     take: () => {
-      takeCall(call.id);
+      take(call.id);
       router.push('/console');
     },
   };

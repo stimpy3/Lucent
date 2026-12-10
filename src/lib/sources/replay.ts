@@ -23,6 +23,10 @@ export function createReplayCall(script: ReplayScript): ReplayCall {
     latched: false,
     latchedAt: null,
     reason: '',
+    lines: script.lines,
+    notes: [],
+    agent: null,
+    humanSpans: [],
     script,
     guard: newGuard(),
   };
@@ -64,6 +68,8 @@ function closingTurn(records: SecondRecord[], end: number): Turn | undefined {
   const [state, count] = [...counts].sort((a, b) => b[1] - a[1])[0];
   return { start: spoken[0].t - 1, end, state, confidence: count / spoken.length };
 }
+
+export const isFinished = (call: ReplayCall) => call.records.length >= duration(call.script);
 
 /** Moves a replay call on by one second. Returns it unchanged once the script is over. */
 export function advanceReplay(call: ReplayCall): ReplayCall {

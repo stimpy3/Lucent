@@ -1,16 +1,20 @@
 'use client';
 
-import { CustomerCards } from './CustomerCards';
-import { EmotionCard } from './EmotionCard';
-import { useSelectedCall } from '@/store/use-selected-call';
+import { borrowerOf } from '@/lib/desk';
+import { useSelectedDeskCall } from '@/store/desk-store';
+import { ActionCard } from './ActionCard';
+import { BorrowerCard } from './BorrowerCard';
+import { NetworkCard } from './NetworkCard';
 
 export function InsightsPanel() {
-  const call = useSelectedCall();
+  const call = useSelectedDeskCall();
+  const borrower = borrowerOf(call);
 
   return (
     <aside className="flex min-h-0 flex-col gap-3 overflow-auto">
-      <EmotionCard call={call} />
-      <CustomerCards customerId={call.customerId} />
+      <ActionCard call={call} />
+      <NetworkCard call={call} />
+      {borrower && <BorrowerCard borrower={borrower} />}
     </aside>
   );
 }

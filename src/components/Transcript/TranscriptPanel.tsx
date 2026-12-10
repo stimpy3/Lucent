@@ -2,24 +2,33 @@
 
 import { AssistPanel } from '@/components/AssistPanel/AssistPanel';
 import { Banner } from '@/components/ui/Banner/Banner';
-import { isHandledByAi, isMine } from '@/lib/calls';
-import { useSelectedCall } from '@/store/use-selected-call';
+import { CURRENT_AGENT } from '@/config';
+import { clock, isBotHandled } from '@/lib/desk';
+import { useSelectedDeskCall } from '@/store/desk-store';
 import { TranscriptHeader } from './TranscriptHeader';
 import { TranscriptMessages } from './TranscriptMessages';
 import { WhisperBar } from './WhisperBar';
 
 export function TranscriptPanel() {
-  const call = useSelectedCall();
-  const mine = isMine(call);
+  const call = useSelectedDeskCall();
+  const mine = call.status === 'human' && call.agent === CURRENT_AGENT.name;
 
   return (
     <section className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-card border border-line bg-surface">
       <TranscriptHeader call={call} />
 
+      {call.latchedAt !== null && (
+        <div className="mx-3.5 mt-2.5">
+          <Banner tone="alert" icon="alert">
+            Locked to a person at {clock(call.latchedAt)}: {call.reason}. No pressure for the rest of this
+            call.
+          </Banner>
+        </div>
+      )}
       {mine && (
         <div className="mx-3.5 mt-2.5">
-          <Banner tone="ink" icon="mic" note="Customer hears you">
-            You&apos;re on the call. Ava is muted and drafting suggestions.
+          <Banner tone="ink" icon="mic" note="Borrower hears you">
+            You&apos;re on the call. Ava is muted.
           </Banner>
         </div>
       )}
@@ -31,7 +40,7 @@ export function TranscriptPanel() {
 
       <TranscriptMessages call={call} />
 
-      {isHandledByAi(call) && <WhisperBar key={call.id} callId={call.id} />}
+      {isBotHandled(call) && <WhisperBar key={call.id} callId={call.id} />}
       {mine && <AssistPanel call={call} />}
     </section>
   );

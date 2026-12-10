@@ -1,11 +1,15 @@
-// Layout and made-up activations for the decorative emotion network.
-import { EMOTIONS } from '@/lib/emotions';
-import { clampReading } from '@/lib/simulation';
-import type { Readings } from '@/types';
+// Layout and made-up activations for the illustrative network. Nothing here comes from the model's weights.
+import type { ModelState } from '@/types/desk';
 
-export const VIEW = { width: 360, height: 236, top: 24, bottom: 8 };
-export const LAYER_SIZES = [6, 7, 5, 5];
-export const LAYER_X = [70, 145, 212, 262];
+export const OUTPUTS: { id: ModelState; label: string }[] = [
+  { id: 'calm', label: 'Calm' },
+  { id: 'angry', label: 'Angry' },
+  { id: 'distressed', label: 'Distress' },
+];
+
+export const VIEW = { width: 360, height: 220, top: 24, bottom: 8 };
+export const LAYER_SIZES = [6, 7, 5, OUTPUTS.length];
+export const LAYER_X = [88, 156, 218, 266];
 
 // Server and browser must render identical numbers: use integer hashing (Math.sin differs between
 // JavaScript engines) and round anything derived from Math.exp.
@@ -16,27 +20,30 @@ function noise(a: number, b: number, c: number): number {
 }
 
 const round = (value: number) => Math.round(value * 1000) / 1000;
+const clamp = (value: number) => Math.max(0.02, Math.min(0.98, value));
 const sigmoid = (x: number) => round(1 / (1 + Math.exp(-x)));
 
 export const nodeY = (layer: number, index: number) =>
   round(VIEW.top + ((index + 0.5) * (VIEW.height - VIEW.top - VIEW.bottom)) / LAYER_SIZES[layer]);
 
-function inputSignals(r: Readings) {
+/** Voice measures that would go with these readings. All come from the sound, none from words. */
+function inputSignals([, angry, distressed]: [number, number, number], arousal: number) {
+  const energy = (arousal + 1) / 2;
   return [
-    { label: 'Pitch Δ', value: 0.25 + 0.6 * r.anger },
-    { label: 'Volume', value: 0.2 + 0.65 * r.anger },
-    { label: 'Speech rate', value: 0.25 + 0.55 * r.frustration },
-    { label: 'Pauses', value: 0.15 + 0.7 * r.confusion },
-    { label: 'Lexical −', value: 0.1 + 0.8 * r.frustration },
-    { label: 'Interrupts', value: 0.05 + 0.85 * r.anger },
+    { label: 'Pitch change', value: 0.2 + 0.7 * energy },
+    { label: 'Loudness', value: 0.15 + 0.7 * energy },
+    { label: 'Loud. range', value: 0.2 + 0.65 * angry },
+    { label: 'Speech rate', value: 0.7 - 0.5 * distressed },
+    { label: 'Pauses', value: 0.15 + 0.75 * distressed },
+    { label: 'Voice quality', value: 0.2 + 0.6 * distressed },
   ];
 }
 
-export function buildNetwork(readings: Readings, tick: number) {
-  const inputs = inputSignals(readings).map((signal, i) => ({
+export function buildNetwork(p: [number, number, number], arousal: number, tick: number) {
+  const inputs = inputSignals(p, arousal).map((signal, i) => ({
     ...signal,
-    // A little jitter each tick so the network looks alive.
-    value: clampReading(signal.value + noise(tick, i, 0) * 0.04),
+    // A little jitter each tick so the picture looks alive.
+    value: round(clamp(signal.value + noise(tick, i, 0) * 0.04)),
   }));
 
   const activations: number[][] = [inputs.map((input) => input.value)];
@@ -48,7 +55,7 @@ export function buildNetwork(readings: Readings, tick: number) {
       ),
     );
   }
-  activations.push(EMOTIONS.map(({ id }) => readings[id]));
+  activations.push([...p]);
 
   const edges = LAYER_SIZES.slice(0, -1).flatMap((size, layer) =>
     Array.from({ length: size }, (_, i) =>

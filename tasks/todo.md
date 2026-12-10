@@ -30,34 +30,35 @@ Done before planning: old `frontend-vite` demo moved to the Recycle Bin.
 
 ## Phase 2: console and safety
 
-- [ ] **5. Call list on the new calls** (S)
+- [x] **5. Call list on the new calls** (S)
   - Accept: shows `StateTag`, latched marker, "scripted" tag; filters All, Needs human, With staff.
   - Accept: a "Replay again" control restarts a finished scripted call (they run about 30 to 40 s).
   - Verify: browser; latched calls sort first. Depends: 3, 4.
   - Files: `c/CallList/CallList.tsx`, `c/CallList/CallListItem.tsx`.
-- [ ] **6. Transcript and header** (M)
+- [x] **6. Transcript and header** (M)
   - Accept: scripted transcript marked "never an input"; consent notice; blocked bot requests shown;
     borrower name not truncated at 1280 wide.
   - Verify: browser at 1280 × 800. Depends: 5.
   - Files: `c/Transcript/TranscriptPanel.tsx`, `TranscriptHeader.tsx`, `TranscriptMessages.tsx`, `TranscriptLine.tsx`.
-- [ ] **7. Actions and latch banner** (S)
+- [x] **7. Actions and latch banner** (S)
   - Accept: six actions always listed; current highlighted; disallowed greyed with the reason; banner
     names the second it latched.
   - Verify: browser on a distressed call. Depends: 6.
   - Files: `c/Insights/ActionCard.tsx` (new), `c/Insights/InsightsPanel.tsx`, `c/Transcript/TranscriptPanel.tsx`.
-- [ ] **8. Handoff alert** (M)
+- [x] **8. Handoff alert** (M)
   - Accept: opens on latch; "Take the call" or "Send to" only; later latches queue; the corner variant and
     its setting are removed.
   - Verify: browser with two latched calls. Depends: 7.
   - Files: `c/Handoff/use-handoff.ts`, `HandoffModal.tsx`, `HandoffAlert.tsx`, `HandoffCorner.tsx` (delete), store.
-- [ ] **9. After joining a call** (M)
+- [x] **9. After joining a call** (M)
   - Accept: no "Hand back to Ava" once latched; guidance never changes allowed actions; latched
     suggestions hold no payment ask.
   - Verify: test for suggestion filtering; browser. Depends: 8.
-  - Files: `c/AssistPanel/AssistPanel.tsx`, `WrapUpBar.tsx`, `src/data/suggestions.ts`, store.
+  - Files: `c/AssistPanel/AssistPanel.tsx`, `WrapUpBar.tsx`, `src/data/desk-suggestions.ts`, store.
+  - Note: "Leave open · follow up" is off the console until task 16 adds promise capture.
 
 ### Checkpoint B: safety
-- [ ] No control reopens a latch. Tests and build pass. **Review with you before Phase 3.**
+- [x] No control reopens a latch. Tests and build pass. **Review with you before Phase 3.**
 
 ## Phase 3: live console
 
@@ -70,7 +71,7 @@ Done before planning: old `frontend-vite` demo moved to the Recycle Bin.
   - Accept: one row per turn; last, median, p95 against 500 ms; "not measured" on replay.
   - Verify: unit test for the percentiles; browser. Depends: 10.
   - Files: `c/Insights/TurnsCard.tsx`, `LatencyCard.tsx`, `InsightsPanel.tsx`, `src/lib/latency.ts`.
-- [ ] **12. Network graphic** (S)
+- [x] **12. Network graphic** (S, done early so the console never lost it)
   - Accept: voice-only inputs; three model outputs with two rule badges; captioned as an illustration;
     no "Voice + text", "Lexical" or "Interrupts".
   - Verify: browser; no hydration warning in the console. Depends: 10.

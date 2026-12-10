@@ -1,30 +1,26 @@
 'use client';
 
 import { Avatar, type AvatarTone } from '@/components/ui/Avatar/Avatar';
-import { Meter } from '@/components/ui/Meter/Meter';
+import { StateTag } from '@/components/ui/StateTag/StateTag';
 import { Tag } from '@/components/ui/Tag/Tag';
-import { CUSTOMERS } from '@/data/customers';
-import { callStatus } from '@/lib/calls';
+import { callerInitials, callerName, clock, deskStatus, elapsed, needsPerson } from '@/lib/desk';
 import { cn } from '@/lib/cn';
-import { dominantEmotionLabel } from '@/lib/emotions';
-import { formatDuration } from '@/lib/format';
-import { useCallCenter } from '@/store/call-center-store';
-import type { Call } from '@/types';
+import { useDesk } from '@/store/desk-store';
+import type { DeskCall } from '@/types/desk';
 
-export function CallListItem({ call }: { call: Call }) {
-  const selected = useCallCenter((s) => s.selectedCallId === call.id);
-  const selectCall = useCallCenter((s) => s.selectCall);
+export function CallListItem({ call }: { call: DeskCall }) {
+  const selected = useDesk((s) => s.selectedId === call.id);
+  const select = useDesk((s) => s.select);
 
-  const customer = CUSTOMERS[call.customerId];
-  const status = callStatus(call);
-  const pending = call.status === 'pending';
+  const status = deskStatus(call);
+  const pending = needsPerson(call);
   const avatarTone: AvatarTone = selected ? 'accent' : pending ? 'alert' : 'soft';
   const secondary = selected ? 'text-muted-inverse' : 'text-muted';
 
   return (
     <button
       type="button"
-      onClick={() => selectCall(call.id)}
+      onClick={() => select(call.id)}
       className={cn(
         'flex flex-none flex-col gap-2 rounded-lg border px-3 py-2.5 text-left',
         selected ? 'border-ink bg-ink text-surface' : pending ? 'border-alert' : 'border-line',
@@ -32,19 +28,20 @@ export function CallListItem({ call }: { call: Call }) {
       )}
     >
       <div className="flex w-full items-center gap-2.5">
-        <Avatar tone={avatarTone}>{customer.initials}</Avatar>
+        <Avatar tone={avatarTone}>{callerInitials(call)}</Avatar>
         <div className="min-w-0 flex-1 leading-tight">
-          <div className="text-body font-bold">{customer.name}</div>
-          <div className={cn('truncate text-xs', secondary)}>{call.topic}</div>
+          <div className="text-body font-bold">{callerName(call)}</div>
+          <div className={cn('truncate text-xs', secondary)}>{call.title}</div>
         </div>
-        <span className={cn('font-mono text-2xs', secondary)}>{formatDuration(call.durationSeconds)}</span>
+        <span className={cn('font-mono text-2xs', secondary)}>{clock(elapsed(call))}</span>
       </div>
-      <Meter value={call.escalation} size="xs" />
-      <div className="flex w-full items-center gap-2">
+      <div className="flex w-full flex-wrap items-center gap-1.5">
         <Tag tone={status.tone}>{status.label}</Tag>
-        <span className={cn('ml-auto text-2xs font-semibold whitespace-nowrap', secondary)}>
-          {dominantEmotionLabel(call.readings)}
-        </span>
+        {call.state && <StateTag state={call.state} />}
+        {call.latched && <Tag tone="ink">Locked</Tag>}
+        {call.source === 'replay' && (
+          <span className={cn('ml-auto text-2xs font-semibold', secondary)}>scripted</span>
+        )}
       </div>
     </button>
   );
