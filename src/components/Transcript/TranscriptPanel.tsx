@@ -3,7 +3,7 @@
 import { AssistPanel } from '@/components/AssistPanel/AssistPanel';
 import { Banner } from '@/components/ui/Banner/Banner';
 import { CURRENT_AGENT } from '@/config';
-import { clock, isBotHandled } from '@/lib/desk';
+import { clock, hasPressuringTone, isBotHandled } from '@/lib/desk';
 import { useSelectedDeskCall } from '@/store/desk-store';
 import { LiveControls } from './LiveControls';
 import { TranscriptHeader } from './TranscriptHeader';
@@ -25,6 +25,13 @@ export function TranscriptPanel() {
           <Banner tone="alert" icon="alert">
             Locked to a person at {clock(call.latchedAt)}: {call.reason}. No pressure for the rest of this
             call.
+          </Banner>
+        </div>
+      )}
+      {hasPressuringTone(call) && (
+        <div className="mx-3.5 mt-2.5">
+          <Banner tone="alert" icon="alert" note="Scripted: not detected by a model">
+            Collector tone flagged as pressuring.
           </Banner>
         </div>
       )}

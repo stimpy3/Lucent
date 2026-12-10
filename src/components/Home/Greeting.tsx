@@ -19,7 +19,7 @@ export function Greeting() {
           Good afternoon, {CURRENT_AGENT.firstName}
         </h1>
         <p className="max-w-95 text-sm text-accent-ink-deep">
-          {AI_AGENT_NAME} is on {aiCount} calls.{' '}
+          {AI_AGENT_NAME} is on {aiCount} {aiCount === 1 ? 'call' : 'calls'}.{' '}
           {pendingCount
             ? `${pendingCount} waiting for a person right now.`
             : 'No calls are waiting for a person right now.'}

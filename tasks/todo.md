@@ -138,10 +138,10 @@ call code (task 21), then add the ethics note (task 23).
 
 ## Phase 5: extras
 
-- [ ] **22. Collector tone flag** (S)
+- [x] **22. Collector tone flag** (S)
   - Accept: pressuring take flags on console and Home; same words said respectfully do not; marked scripted.
   - Verify: browser. Depends: 20.
-- [ ] **23. Ethics and fairness note** (S)
+- [x] **23. Ethics and fairness note** (S)
   - Accept: one click from the console header; covers the points in the spec; no accuracy figures.
   - Verify: read against the app's behaviour. Depends: 21.
 

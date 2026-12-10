@@ -3,7 +3,15 @@
 import { Avatar, type AvatarTone } from '@/components/ui/Avatar/Avatar';
 import { StateTag } from '@/components/ui/StateTag/StateTag';
 import { Tag } from '@/components/ui/Tag/Tag';
-import { callerInitials, callerName, clock, deskStatus, elapsed, needsPerson } from '@/lib/desk';
+import {
+  callerInitials,
+  callerName,
+  clock,
+  deskStatus,
+  elapsed,
+  hasPressuringTone,
+  needsPerson,
+} from '@/lib/desk';
 import { cn } from '@/lib/cn';
 import { useDesk } from '@/store/desk-store';
 import type { DeskCall } from '@/types/desk';
@@ -39,6 +47,7 @@ export function CallListItem({ call }: { call: DeskCall }) {
         <Tag tone={status.tone}>{status.label}</Tag>
         {call.state && <StateTag state={call.state} />}
         {call.latched && <Tag tone="ink">Locked</Tag>}
+        {hasPressuringTone(call) && <Tag tone="alert">Tone</Tag>}
         {
           <span className={cn('ml-auto text-2xs font-semibold', secondary)}>
             {call.source === 'replay' ? 'scripted' : 'live'}

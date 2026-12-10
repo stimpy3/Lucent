@@ -57,6 +57,8 @@ export type SecondRecord = SilentRecord | SpeechRecord;
 
 export type DeskStatus = 'ai' | 'pending' | 'human' | 'ended';
 
+export type CollectorTone = 'respectful' | 'pressuring';
+
 export interface TranscriptEntry {
   /** Second of the call at which it is said. */
   at: number;
@@ -66,6 +68,8 @@ export interface TranscriptEntry {
   translation?: string;
   /** What the bot script wants to do with this line. The latch decides whether it may. */
   requests?: Action;
+  /** How a collector said it. Scripted: no model detects this. */
+  tone?: CollectorTone;
 }
 
 /** A call as the desk shows it, whether its records come from the backend or from a script. */

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Avatar } from '@/components/ui/Avatar/Avatar';
+import { Button } from '@/components/ui/Button/Button';
 import { EmptyState } from '@/components/ui/EmptyState/EmptyState';
 import { Icon } from '@/components/ui/Icon/Icon';
 import { SegmentedControl } from '@/components/ui/SegmentedControl/SegmentedControl';
@@ -28,6 +29,8 @@ const MATCHES: Record<Filter, (call: DeskCall) => boolean> = {
 export function CallList() {
   const [filter, setFilter] = useState<Filter>('all');
   const calls = useDesk((s) => s.calls);
+  const playing = useDesk((s) => s.playing);
+  const setPlaying = useDesk((s) => s.setPlaying);
 
   const visible = calls.filter(MATCHES[filter]).sort(byUrgency);
   const liveCount = calls.filter(isOnTheLine).length;
@@ -47,6 +50,9 @@ export function CallList() {
             </p>
           </div>
         </div>
+        <Button size="sm" onClick={() => setPlaying(!playing)}>
+          {playing ? 'Pause scripted calls' : 'Start scripted calls'}
+        </Button>
         <MatchedPairButton />
         <SegmentedControl options={FILTERS} value={filter} onChange={setFilter} stretch />
       </div>

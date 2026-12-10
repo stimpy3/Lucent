@@ -4,7 +4,7 @@ import { REPLAY_SCRIPTS } from '@/data/replay-calls';
 import { guide, handBack, isReplay, join, resolve, say } from '@/lib/desk';
 import * as live from '@/lib/sources/live';
 import { advanceReplay, createReplayCall, isFinished } from '@/lib/sources/replay';
-import type { DeskCall } from '@/types/desk';
+import type { CollectorTone, DeskCall } from '@/types/desk';
 import { useApp } from './app-store';
 
 interface DeskState {
@@ -12,6 +12,9 @@ interface DeskState {
   selectedId: string;
   /** Whether the backend's event stream is open. */
   connected: boolean;
+  /** The scripted calls are running. They wait for a button, so no alert interrupts a demo. */
+  playing: boolean;
+  setPlaying: (playing: boolean) => void;
   /** A live run is in progress. */
   running: boolean;
   engine: live.Engine | null;
@@ -28,7 +31,7 @@ interface DeskState {
   handBack: (callId: string) => void;
   resolve: (callId: string) => void;
   guide: (callId: string, text: string) => void;
-  say: (callId: string, text: string) => void;
+  say: (callId: string, text: string, tone?: CollectorTone) => void;
   /** Plays a finished scripted call from the start, as a new call. */
   replayAgain: (callId: string) => void;
 }
@@ -50,12 +53,17 @@ export const useDesk = create<DeskState>()((set) => {
   return {
     calls: [...REPLAY_SCRIPTS.map((script) => createReplayCall(script)), live.createLiveCall(1)],
     selectedId: REPLAY_SCRIPTS[0].id,
+    playing: false,
+    setPlaying: (playing) => set({ playing }),
     connected: false,
     running: false,
     engine: null,
     flagged: [],
 
-    advance: () => set((state) => ({ calls: state.calls.map((c) => (isReplay(c) ? advanceReplay(c) : c)) })),
+    advance: () =>
+      set((state) =>
+        state.playing ? { calls: state.calls.map((c) => (isReplay(c) ? advanceReplay(c) : c)) } : state,
+      ),
 
     connect: () => set({ connected: true }),
 
@@ -92,7 +100,7 @@ export const useDesk = create<DeskState>()((set) => {
     },
 
     guide: (callId, text) => update(callId, (c) => guide(c, text)),
-    say: (callId, text) => update(callId, (c) => say(c, text)),
+    say: (callId, text, tone) => update(callId, (c) => say(c, text, tone)),
 
     replayAgain: (callId) =>
       set((state) => {

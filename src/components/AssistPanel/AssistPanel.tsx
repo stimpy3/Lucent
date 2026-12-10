@@ -2,6 +2,7 @@ import { Icon } from '@/components/ui/Icon/Icon';
 import { suggestionsFor } from '@/lib/suggestions';
 import type { DeskCall } from '@/types/desk';
 import { SuggestionCard } from './SuggestionCard';
+import { ToneDemo } from './ToneDemo';
 import { WrapUpBar } from './WrapUpBar';
 
 /** Suggested lines and wrap-up actions, shown once you've joined a call. */
@@ -23,6 +24,8 @@ export function AssistPanel({ call }: { call: DeskCall }) {
           <SuggestionCard key={suggestion.text} call={call} suggestion={suggestion} />
         ))}
       </div>
+
+      {call.source === 'replay' && <ToneDemo call={call} />}
 
       <WrapUpBar call={call} />
     </div>

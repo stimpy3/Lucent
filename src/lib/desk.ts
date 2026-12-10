@@ -4,7 +4,7 @@ import { AI_AGENT_NAME } from '@/config';
 import { BORROWERS } from '@/data/borrowers';
 import { formatDuration } from '@/lib/format';
 import type { ReplayCall } from '@/lib/sources/replay';
-import type { Action, DeskCall, State, TranscriptEntry } from '@/types/desk';
+import type { Action, CollectorTone, DeskCall, State, TranscriptEntry } from '@/types/desk';
 
 export const borrowerOf = (call: DeskCall) => (call.borrowerId ? BORROWERS[call.borrowerId] : undefined);
 export const callerName = (call: DeskCall) => borrowerOf(call)?.name ?? 'Live line';
@@ -12,10 +12,9 @@ export const callerInitials = (call: DeskCall) => borrowerOf(call)?.initials ?? 
 export const elapsed = (call: DeskCall) => call.records.at(-1)?.t ?? 0;
 
 export const isReplay = (call: DeskCall): call is ReplayCall => call.source === 'replay';
-/** The live line before anything has happened on it. */
-export const isIdleLive = (call: DeskCall) =>
-  call.source === 'live' && call.records.length === 0 && !call.latched;
-export const isOnTheLine = (call: DeskCall) => call.status !== 'ended' && !isIdleLive(call);
+/** Nothing has happened on this line yet. */
+export const isIdle = (call: DeskCall) => call.records.length === 0 && !call.latched;
+export const isOnTheLine = (call: DeskCall) => call.status !== 'ended' && !isIdle(call);
 
 export const needsPerson = (call: DeskCall) => call.status === 'pending';
 export const isBotHandled = (call: DeskCall) => call.status === 'ai' || call.status === 'pending';
@@ -37,7 +36,7 @@ export function deskStatus(call: DeskCall): { label: string; tone: TagTone } {
 export const byUrgency = (a: DeskCall, b: DeskCall) =>
   Number(needsPerson(b)) - Number(needsPerson(a)) ||
   Number(b.latched) - Number(a.latched) ||
-  Number(b.source === 'live' && !isIdleLive(b)) - Number(a.source === 'live' && !isIdleLive(a)) ||
+  Number(b.source === 'live' && !isIdle(b)) - Number(a.source === 'live' && !isIdle(a)) ||
   (a.latchedAt ?? 0) - (b.latchedAt ?? 0);
 
 /** The action in force now, or null before anyone has spoken. */
@@ -46,9 +45,14 @@ export function currentAction(call: DeskCall): Action | null {
   return call.records.findLast((r) => r.speech)?.action ?? null;
 }
 
-const addNote = <T extends DeskCall>(call: T, speaker: TranscriptEntry['speaker'], text: string): T => ({
+const addNote = <T extends DeskCall>(
+  call: T,
+  speaker: TranscriptEntry['speaker'],
+  text: string,
+  tone?: CollectorTone,
+): T => ({
   ...call,
-  notes: [...call.notes, { at: elapsed(call), speaker, text }],
+  notes: [...call.notes, { at: elapsed(call), speaker, text, tone }],
 });
 
 const endSpan = (call: DeskCall) =>
@@ -81,7 +85,11 @@ export function resolve<T extends DeskCall>(call: T): T {
 export const guide = <T extends DeskCall>(call: T, text: string): T =>
   addNote(call, 'sys', `Guidance to ${AI_AGENT_NAME}: “${text}”`);
 
-export const say = <T extends DeskCall>(call: T, text: string): T => addNote(call, 'agent', text);
+export const say = <T extends DeskCall>(call: T, text: string, tone?: CollectorTone): T =>
+  addNote(call, 'agent', text, tone);
+
+/** The collector has spoken in a pressuring tone on this call. It never touches the latch. */
+export const hasPressuringTone = (call: DeskCall) => call.notes.some((note) => note.tone === 'pressuring');
 
 export interface TranscriptItem extends TranscriptEntry {
   /** A pressure line the latch stopped the bot from saying. */

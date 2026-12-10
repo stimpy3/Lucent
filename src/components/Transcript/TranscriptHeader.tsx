@@ -12,7 +12,7 @@ import {
   deskStatus,
   elapsed,
   isBotHandled,
-  isIdleLive,
+  isIdle,
   isReplay,
 } from '@/lib/desk';
 import { isFinished } from '@/lib/sources/replay';
@@ -48,7 +48,7 @@ export function TranscriptHeader({ call }: { call: DeskCall }) {
           Replay again
         </Button>
       )}
-      {isBotHandled(call) && !isIdleLive(call) && (
+      {isBotHandled(call) && !isIdle(call) && (
         <Button onClick={() => take(call.id)}>
           <Icon name="phone" size={14} />
           Join call

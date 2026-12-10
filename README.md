@@ -51,4 +51,6 @@ src/
 
 Borrowers, calls and promises are fictional and held in memory, so a reload resets them.
 
+The scripted calls wait for **Start scripted calls** on the console.
+
 Desktop only, like the original design (minimum width 1220px).

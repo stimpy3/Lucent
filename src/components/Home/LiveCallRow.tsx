@@ -4,7 +4,15 @@ import Link from 'next/link';
 import { Avatar } from '@/components/ui/Avatar/Avatar';
 import { StateTag } from '@/components/ui/StateTag/StateTag';
 import { Tag } from '@/components/ui/Tag/Tag';
-import { callerInitials, callerName, clock, deskStatus, elapsed, needsPerson } from '@/lib/desk';
+import {
+  callerInitials,
+  callerName,
+  clock,
+  deskStatus,
+  elapsed,
+  hasPressuringTone,
+  needsPerson,
+} from '@/lib/desk';
 import { useDesk } from '@/store/desk-store';
 import type { DeskCall } from '@/types/desk';
 
@@ -35,9 +43,10 @@ export function LiveCallRow({ call }: { call: DeskCall }) {
       <div>
         <Tag tone={status.tone}>{status.label}</Tag>
       </div>
-      <div className="flex gap-1.5">
+      <div className="flex flex-wrap gap-1.5">
         {call.state && <StateTag state={call.state} />}
         {call.latched && <Tag tone="ink">Locked</Tag>}
+        {hasPressuringTone(call) && <Tag tone="alert">Tone: pressuring</Tag>}
       </div>
       <span className="text-right font-mono text-xs text-muted">{clock(elapsed(call))}</span>
     </Link>

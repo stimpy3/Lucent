@@ -1,13 +1,15 @@
 'use client';
 
 import { Card, CardAction, CardBody, CardHeader } from '@/components/ui/Card/Card';
-import { byUrgency, isOnTheLine } from '@/lib/desk';
+import { EmptyState } from '@/components/ui/EmptyState/EmptyState';
+import { byUrgency, hasPressuringTone, isOnTheLine } from '@/lib/desk';
 import { useDesk } from '@/store/desk-store';
 import { LIVE_CALL_COLUMNS, LiveCallRow } from './LiveCallRow';
 
 export function LiveCallsCard() {
   const calls = useDesk((s) => s.calls);
-  const live = calls.filter(isOnTheLine).sort(byUrgency);
+  // A flagged call stays listed after it ends, so the flag is not lost.
+  const live = calls.filter((c) => isOnTheLine(c) || hasPressuringTone(c)).sort(byUrgency);
 
   return (
     <Card>
@@ -21,6 +23,7 @@ export function LiveCallsCard() {
           <span>State</span>
           <span className="text-right">Time</span>
         </div>
+        {live.length === 0 && <EmptyState message="No calls yet. Start them from the console." />}
         {live.map((call) => (
           <LiveCallRow key={call.id} call={call} />
         ))}

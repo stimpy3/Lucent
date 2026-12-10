@@ -1,5 +1,6 @@
 import { Avatar } from '@/components/ui/Avatar/Avatar';
 import { Icon } from '@/components/ui/Icon/Icon';
+import { EthicsNote } from '@/components/Ethics/EthicsNote';
 import { BRAND } from '@/config';
 import { NavTabs } from './NavTabs';
 import { ShiftStatus } from './ShiftStatus';
@@ -20,6 +21,7 @@ export function Header() {
       <NavTabs />
 
       <div className="ml-auto flex items-center gap-2.5">
+        <EthicsNote />
         <ShiftStatus />
       </div>
     </header>
