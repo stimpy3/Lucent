@@ -17,7 +17,6 @@ import json
 import sys
 from pathlib import Path
 
-import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -39,7 +38,7 @@ def adjust(p, w):
 
 
 def score(calls, probs, w, which=None):
-    false = caught = n_dist = missed_after_false = 0
+    false = caught = n_dist = 0
     for i, (c, p) in enumerate(zip(calls, probs)):
         if which is not None and i not in which:
             continue

@@ -22,9 +22,6 @@ RESIGN_AROUSAL_DOWN = 0.15  # arousal this far below their normal ...
 RESIGN_DB_DOWN = 4.0       # ... and speech this many dB quieter than their normal
 STRESS_AVG_S, RESIGN_AVG_S = 3, 5  # averaged over the last N speaking seconds
 
-BRIEF_NAMES = {"calm": "Calm / cooperative", "stressed": "Stressed / evasive", "angry": "Angry",
-               "distressed": "Distressed", "resigned": "Resigned"}
-
 
 def majority_of_parts(values, parts=BASELINE_PARTS, avg=np.mean):
     """Split the baseline seconds into `parts` equal parts, summarise each, drop the part that
@@ -33,7 +30,7 @@ def majority_of_parts(values, parts=BASELINE_PARTS, avg=np.mean):
     vals = np.array([avg(c) for c in np.array_split(np.asarray(values, float), parts)])
     mid = np.median(vals)
     keep = np.argsort(np.abs(vals - mid))[:parts - 1]          # drop the 1 farthest from the middle
-    return float(vals[keep].mean()), [round(float(v), 3) for v in vals]
+    return float(vals[keep].mean())
 
 
 class BriefStates:
@@ -56,8 +53,8 @@ class BriefStates:
         if model_state != "calm":          # trained states win: angry / distressed come from the model
             return {"state": model_state, "why": "model", "baseline_s": BASELINE_S}
         if self.base is None:              # computed once, when the 15 s are in
-            self.base = (majority_of_parts(self.base_a)[0],
-                         majority_of_parts(self.base_db, avg=np.median)[0])
+            self.base = (majority_of_parts(self.base_a),
+                         majority_of_parts(self.base_db, avg=np.median))
         ba, bdb = self.base
         r = np.array(self.recent)
         if len(r) >= RESIGN_AVG_S:

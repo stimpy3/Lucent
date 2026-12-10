@@ -24,7 +24,6 @@ import csv
 import json
 import math
 import random
-import sys
 import time
 from collections import Counter
 from pathlib import Path

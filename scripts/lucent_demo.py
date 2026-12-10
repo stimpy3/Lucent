@@ -62,10 +62,10 @@ class Hub:
 
 
 class Runner:
-    def __init__(self, det, hub, wav=None, mic=False, requested=None):
+    def __init__(self, det, hub, wav=None, mic=False, requested=None, tagger=None):
         self.det, self.hub, self.wav, self.mic = det, hub, wav, mic
         self.requested = requested   # what the (simulated) bot script asks for every second
-        self.tagger = None           # lucent/tagger.py SoundTagger when --tags
+        self.tagger = tagger         # lucent/tagger.py SoundTagger when --tags
         self.thread, self.stop = None, threading.Event()
 
     def end(self):
@@ -74,9 +74,7 @@ class Runner:
             self.thread.join()
 
     def start(self):
-        if self.thread and self.thread.is_alive():
-            self.stop.set()
-            self.thread.join()
+        self.end()
         self.stop.clear()
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
@@ -222,10 +220,12 @@ def main():
     if a.m is not None:
         det.m = a.m
     hub = Hub()
-    runner = Runner(det, hub, wav=wav, mic=a.mic, requested="push for payment today" if a.pushy_bot else None)
+    tagger = None
     if a.tags:
         from lucent.tagger import SoundTagger
-        runner.tagger = SoundTagger(device=dev)
+        tagger = SoundTagger(device=dev)
+    runner = Runner(det, hub, wav=wav, mic=a.mic, requested="push for payment today" if a.pushy_bot else None,
+                    tagger=tagger)
     page = (ROOT / "lucent" / "demo_page.html").read_bytes().replace(b"__MODE__", b"file" if a.file else b"mic")
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(runner, hub, audio_bytes, page))
     print(f"open http://localhost:{a.port} and press Start (engine: {det.name}, device: {det.dev}). Ctrl+C to stop.", flush=True)

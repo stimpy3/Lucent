@@ -16,7 +16,6 @@ Usage: python -I scripts/fuzz_latch.py [--calls 100000] [--seed 42]
 Writes a one-line summary to stdout; exit code 1 if any rule broke.
 """
 import argparse
-import math
 import random
 import sys
 import time

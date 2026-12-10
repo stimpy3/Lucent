@@ -105,7 +105,6 @@ def part_b(rng, n):
         if r["dataset"] == "crema-d" and r["state"] == "calm":
             crema_calm.setdefault(r["speaker"], []).append(r["path"])
     speakers = sorted(crema_calm)
-    other_calm = [r["path"] for r in all_rows if r["state"] == "calm" and r["dataset"] == "crema-d"]
     classes = ["cough", "throatclearing", "sneeze", "sigh", "laughter", "sniff"]
     picks = {c: [r["path"] for r in all_rows if r["dataset"] == "vocalsound" and r["emotion"] == c] for c in classes}
     picks = {c: [p[i] for i in rng.choice(len(p), n, replace=False)] for c, p in picks.items()}

@@ -17,12 +17,15 @@ Decisions in this file (plain words in docs/HOW_IT_WORKS.md section 3):
   "no_response" red flag (not built yet).
 - m (distressed scaling factor) = 0.28 for v1, the operating point picked 8 Dec on validation calls
   (HOW_IT_WORKS.md section 14, "Operating point"). Not final until frozen.
-- Only calm / angry / distressed come from the model. Stressed and resigned are rules on top (not built yet).
+- Only calm / angry / distressed come from the model. Stressed and resigned are rules on top
+  (lucent/brief_states.py, shown on the demo page; they do not close the latch yet).
 """
 from __future__ import annotations
 
 import sys
 import time
+import types
+from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -30,7 +33,9 @@ import torch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+from lucent.brief_states import BriefStates  # noqa: E402
 from lucent.latch import CallGuard  # noqa: E402
+from lucent.policy import ActionLadder  # noqa: E402
 
 SR = 16000
 UPDATE_S = 1.0          # one reading per second
@@ -66,8 +71,18 @@ def longest_quiet(v):
     return best / 10
 
 
-from lucent.brief_states import BriefStates  # noqa: E402
-from lucent.policy import ActionLadder  # noqa: E402
+def pool_newest(h, n_new):
+    """Frames (n, 3, dim) at 50 per s -> 0.1 s steps (steps, 3, dim) for the newest n_new samples."""
+    k = min(n_new // (SR // 50), len(h)) // POOL * POOL    # newest frames, whole steps only
+    h = h[-k:]
+    return h.reshape(k // POOL, POOL, h.shape[1], -1).mean(1)
+
+
+def stub_librosa():
+    """FunASR imports librosa, but we pass arrays. Real librosa pulls in soxr, whose DLL Windows Smart App
+    Control blocks, which breaks transformers. So: load transformers first, then register an empty librosa."""
+    from transformers import WavLMModel  # noqa: F401
+    sys.modules.setdefault("librosa", types.ModuleType("librosa"))
 
 
 class Detector:
@@ -89,10 +104,8 @@ class Detector:
         """WavLM on the window; returns the steps (n, 3, 768) for its newest n_new samples."""
         hs = self.wavlm(torch.from_numpy(np.ascontiguousarray(window, dtype=np.float32))[None].to(self.dev),
                         output_hidden_states=True).hidden_states
-        h = torch.stack([hs[i][0] for i in LAYERS], 1)       # (frames, 3, 768), 50 frames per s
-        k = min(n_new // (SR // 50), len(h)) // POOL * POOL    # newest frames, whole steps only
-        h = h[-k:]
-        return h.reshape(k // POOL, POOL, len(LAYERS), -1).mean(1)
+        h = torch.stack([hs[i][0] for i in LAYERS], 1)       # (frames, 3, 768)
+        return pool_newest(h, n_new)
 
     @torch.no_grad()
     def gru_step(self, feats, hidden):
@@ -132,10 +145,7 @@ class E2VDetector(Detector):
     rest renormalised. m defaults to 1 (no class-weight correction is needed: we did not train it)."""
 
     def __init__(self, size="base", m=1.0, device=None):
-        import types
-        from transformers import WavLMModel  # noqa: F401  (load transformers before the librosa stub)
-        sys.modules.setdefault("librosa", types.ModuleType("librosa"))  # FunASR imports librosa; we pass arrays.
-        # Real librosa pulls in soxr, whose DLL Windows Smart App Control blocks, which breaks transformers.
+        stub_librosa()
         from funasr import AutoModel
         self.dev = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.model = AutoModel(model=f"emotion2vec/emotion2vec_plus_{size}", hub="hf", disable_update=True,
@@ -157,9 +167,7 @@ class E2VGruDetector(Detector):
     its memory carried. Keeps v1's extras: memory across the call and arousal/valence."""
 
     def __init__(self, model_dir, m=DEFAULT_M, device=None, memory=True):
-        import types
-        from transformers import WavLMModel  # noqa: F401  (before the librosa stub)
-        sys.modules.setdefault("librosa", types.ModuleType("librosa"))
+        stub_librosa()
         from extract_e2v import E2VFeats
         # memory=False (9 Dec): no memory between updates. Each update reads the whole 3 s window from
         # a fresh start, the way the clip model was trained (one 2-4 s clip at a time), so nothing
@@ -182,10 +190,7 @@ class E2VGruDetector(Detector):
 
     @torch.no_grad()
     def features(self, window, n_new):
-        h = self.fx.frames(window)                              # (frames at 50 Hz, 3, 1024)
-        k = min(n_new // (SR // 50), len(h)) // POOL * POOL
-        h = h[-k:]
-        return h.reshape(k // POOL, POOL, h.shape[1], -1).mean(1)
+        return pool_newest(self.fx.frames(window), n_new)       # frames: (n, 3, 1024)
 
 
 def _tags(tagger, sc):
@@ -213,7 +218,7 @@ class Call:
         self.t = 0.0
         self.turn = []              # (t, raw p) of the current turn
         self.turns = []
-        self.frames_db = []         # loudness of recent 0.1 s frames (noise floor estimate)
+        self.frames_db = deque(maxlen=600)   # loudness of the last 60 s of 0.1 s frames (noise floor)
         self.brief = BriefStates()   # the brief's 5 states (rules on top; display only, 9 Dec)
         self.ladder = ActionLadder()  # proposes slow down / offer restructuring; the guard decides (9 Dec)
 
@@ -241,27 +246,26 @@ class Call:
             self.done += step
             self.t += UPDATE_S
             fdb = frame_db(new)
-            self.frames_db = (self.frames_db + list(fdb))[-600:]          # last 60 s
+            self.frames_db.extend(fdb)
             thr = (np.percentile(self.frames_db, 10) + FLOOR_MARGIN_DB) if len(self.frames_db) >= 30                 else SILENCE_DBFS
             v = fdb > thr
             rec = {"t": self.t, "speech": bool(v.sum() / 10 >= MIN_SPEECH_S)}
             pause = longest_quiet(v) >= TURN_PAUSE_S
-            sc, t0 = None, time.perf_counter()
+            tags, crying, t0 = None, False, time.perf_counter()
             if rec["speech"] and self.tagger is not None:   # tagger first: it may say "skip this second"
                 sc = self.tagger.scores(self.audio[max(0, self.done - int(CONTEXT_S * SR)):self.done])
+                tags = _tags(self.tagger, sc)
                 crying = CRY_CUT is not None and sc["crying"] >= CRY_CUT       # crying is never skipped
                 hit = [] if crying else [k for k, c in SKIP_SOUNDS.items() if c is not None and sc[k] >= c]
                 if hit:    # a sneeze/sniff, not speech: handled exactly like a silent second (no reading)
-                    rec.update(speech=False, skipped=hit[0], tags=_tags(self.tagger, sc),
+                    rec.update(speech=False, skipped=hit[0], tags=tags,
                                ms=round(1000 * (time.perf_counter() - t0)))
             if rec["speech"]:
                 lo = max(0, self.done - int(CONTEXT_S * SR))
                 p, av, self.hidden = self.det.infer(self.audio[lo:self.done], step, self.hidden)
                 r = self.det.reading(p)
-                tags = None
-                if sc is not None:
-                    tags = _tags(self.tagger, sc)
-                    self.cry_run = self.cry_run + 1 if CRY_CUT is not None and sc["crying"] >= CRY_CUT else 0
+                if tags is not None:
+                    self.cry_run = self.cry_run + 1 if crying else 0
                     if self.cry_run >= CRY_RUN_S:
                         r = dict(r, red_flag="crying")
                 ar, va = (None, None) if av is None else (round(float(av[0]), 3), round(float(av[1]), 3))

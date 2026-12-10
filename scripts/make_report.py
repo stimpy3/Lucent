@@ -513,7 +513,6 @@ def people_page(pdf, model):
         calmd[k].append((p[: int(c["segments"][0][2])].argmax(1) == 2).mean())
     keys = sorted(per, key=lambda k: -per[k])
     tot = sum(per.values())
-    top3 = sum(per[k] for k in keys[:3])
     zero = sum(1 for k in keys if per[k] == 0)
     top3_calm = 100 * np.mean([np.mean(calmd[k]) for k in keys[:3]])
     rest_calm = 100 * np.mean([np.mean(calmd[k]) for k in keys[3:]])
