@@ -18,7 +18,7 @@ audio (file or mic, 16 kHz)
 | `lucent/tagger.py` | Sound tagger (crying, sigh, cough, ...) |
 | `scripts/lucent_demo.py` | Local server on 127.0.0.1:8765 |
 
-A 0.1 s frame counts as voice when it is 6 dB above the call's noise floor and never below −55 dBFS. Silent seconds are skipped: no reading, and the latch is not stepped, except that 8 s of silence after a question is a red flag. Three angry seconds followed at once by three calm ones, each 8 dB quieter, is the other (`lucent/flags.py`, untuned). A pause of 0.5 s or more ends the borrower's turn, and each turn gets one state.
+Before the encoder, live audio goes through a telephone line step (300–3400 Hz, 8 kHz, µ-law). A 0.1 s frame counts as voice when it is 6 dB above the call's noise floor and never below −55 dBFS. Silent seconds are skipped: no reading, and the latch is not stepped, except that 8 s of silence after a question is a red flag. Three angry seconds followed at once by three calm ones, each 8 dB quieter, is the other (`lucent/flags.py`, untuned). A pause of 0.5 s or more ends the borrower's turn, and each turn gets one state.
 
 ## States
 

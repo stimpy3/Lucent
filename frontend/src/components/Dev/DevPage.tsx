@@ -9,7 +9,7 @@ import type { DevEngine, DevRecord } from '@/lib/dev/types';
 import { useDevSession } from '@/lib/dev/use-dev-session';
 import { ALL_ACTIONS } from '@/lib/guard';
 import { LATENCY_BUDGET_MS, summarise } from '@/lib/latency';
-import { Bars, Heatmap, LoudnessBars, Waveform } from './plots';
+import { Bars, Heatmap, LoudnessBars, Spectrum, Waveform } from './plots';
 import { Stage } from './Stage';
 
 const OUTPUTS = ['calm', 'angry', 'distressed'];
@@ -344,8 +344,15 @@ export function DevPage() {
           <Stage id="mic" step={1} className="col-span-2" note={running ? 'live · last 5 s' : 'stopped'}>
             <Waveform samples={wave} />
           </Stage>
-          <Stage id="phone" step={2} missing>
-            <Empty>The audio goes on unchanged.</Empty>
+          <Stage id="phone" step={2} note="G.711 µ-law">
+            {record?.trace.spectrum_in && record.trace.spectrum_model ? (
+              <>
+                <Spectrum label="Recorded" db={record.trace.spectrum_in} />
+                <Spectrum label="Model hears" db={record.trace.spectrum_model} />
+              </>
+            ) : (
+              <Empty>Waiting for speech.</Empty>
+            )}
           </Stage>
           <Stage id="window" step={3} note={record && `window ${record.trace.window_s} s`}>
             <div className="flex h-5 gap-0.5" aria-hidden>

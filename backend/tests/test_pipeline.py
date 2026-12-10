@@ -89,3 +89,20 @@ def test_no_answer_to_a_question_hands_off():
     records = call.feed(np.zeros(9 * SR, np.float32))
     assert not records[-3]["latched"]
     assert records[-1]["latched"] and "no_response" in records[-1]["reason"]
+
+
+def energy_at(x, hz):
+    spectrum = np.abs(np.fft.rfft(x))
+    return spectrum[int(round(hz * len(x) / SR))]
+
+
+def test_the_model_hears_a_telephone_line():
+    heard = []
+    call = calm_call()
+    call.det.infer = lambda window, n_new, hidden: (heard.append(window.copy()), (np.array(CALM), None, None))[1]
+    t = np.arange(SR) / SR
+    audio = (0.2 * np.sin(2 * np.pi * 1000 * t) + 0.2 * np.sin(2 * np.pi * 6000 * t)).astype(np.float32)
+    call.feed(audio)
+    window, = heard
+    assert len(window) == SR
+    assert energy_at(window, 6000) < 0.02 * energy_at(window, 1000)       # above the phone band: gone

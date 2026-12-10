@@ -37,6 +37,7 @@ from lucent.brief_states import BriefStates  # noqa: E402
 from lucent.flags import RedFlags, poor_audio  # noqa: E402
 from lucent.latch import CallGuard  # noqa: E402
 from lucent.policy import ActionLadder  # noqa: E402
+from phone_sim import phone_line  # noqa: E402
 
 SR = 16000
 UPDATE_S = 1.0          # one reading per second
@@ -92,6 +93,12 @@ def rounded(x, digits=3):
     """Tensor or array -> nested lists of short floats, for the dev page."""
     x = x.detach().float().cpu().numpy() if torch.is_tensor(x) else np.asarray(x, np.float32)
     return np.round(x.astype(np.float64), digits).tolist()
+
+
+def spectrum(x, bands=16):
+    """Level in dB of 16 bands of 500 Hz, for the dev page."""
+    power = np.abs(np.fft.rfft(x))[: len(x) // 2] ** 2
+    return [round(float(10 * np.log10(np.mean(b) / len(x) + 1e-9)), 1) for b in np.array_split(power, bands)]
 
 
 def binned(feats, bins=32):
@@ -253,8 +260,9 @@ class Call:
     A turn = a run of speaking seconds; when it ends (a silent second, or finish()), the record also
     carries turn = {start, end, state, confidence}: the state from the turn's averaged, scaled readings."""
 
-    def __init__(self, det: Detector, tagger=None, trace=False, vulnerable=False):
+    def __init__(self, det: Detector, tagger=None, trace=False, vulnerable=False, phone=True):
         self.det = det
+        self.phone = phone          # the model hears a telephone line, as in training
         self.trace = trace          # dev page: each record also carries every stage's inputs and outputs
         self.tagger = tagger        # lucent/tagger.py SoundTagger or None (9 Dec): crying red flag + sound tags
         self.cry_run = 0            # speaking seconds in a row with crying above CRY_CUT
@@ -324,7 +332,12 @@ class Call:
                 probe = {} if self.trace else None
                 self.det.probe = probe
                 try:
-                    p, av, self.hidden = self.det.infer(self.audio[lo:self.done], step, self.hidden)
+                    window = self.audio[lo:self.done]
+                    if self.phone:
+                        window = phone_line(window)
+                    if trace is not None:
+                        trace.update(spectrum_in=spectrum(new), spectrum_model=spectrum(window[-step:]))
+                    p, av, self.hidden = self.det.infer(window, step, self.hidden)
                 finally:
                     self.det.probe = None
                 r = self.det.reading(p)

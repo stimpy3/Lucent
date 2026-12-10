@@ -109,6 +109,25 @@ export function Bars({ values }: { values: [string, number][] }) {
   );
 }
 
+/** Loudness in each 500 Hz band from low to high pitch. */
+export function Spectrum({ db, label }: { db: number[]; label: string }) {
+  return (
+    <figure className="flex items-end gap-2">
+      <figcaption className="w-20 flex-none text-2xs text-muted">{label}</figcaption>
+      <div className="flex h-10 flex-1 items-end gap-0.5 rounded-sm bg-surface-sunken px-1">
+        {db.map((v, i) => (
+          <span
+            key={i}
+            title={`${i * 500}–${(i + 1) * 500} Hz: ${v} dB`}
+            className="flex-1 rounded-t-sm bg-accent-strong"
+            style={{ height: `${Math.max(2, Math.min(100, ((v + 60) / 80) * 100))}%` }}
+          />
+        ))}
+      </div>
+    </figure>
+  );
+}
+
 /** Loudness of each tenth of a second; filled bars counted as voice. */
 export function LoudnessBars({
   db,

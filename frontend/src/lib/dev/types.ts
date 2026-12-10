@@ -20,6 +20,9 @@ export interface DevTrace {
   pause: boolean;
   level_db: number;
   peak: number;
+  /** dB in 16 bands of 500 Hz: the new second as recorded, and as the model hears it. */
+  spectrum_in?: number[];
+  spectrum_model?: number[];
   /** (steps, layers, bins): neighbouring features averaged. */
   features?: number[][][];
   feature_dim?: number;
@@ -45,7 +48,13 @@ export interface DevRecord {
   tags?: (Record<string, number> & { heard?: string[] }) | null;
   arousal?: number | null;
   valence?: number | null;
-  reading?: { state: State; confidence: number; audio_ok: boolean; audio_problem?: string; red_flag?: string };
+  reading?: {
+    state: State;
+    confidence: number;
+    audio_ok: boolean;
+    audio_problem?: string;
+    red_flag?: string;
+  };
   brief?: { state: State; why: string; baseline_s: number | null };
   ladder?: { level: number; proposed: string | null; why: string };
   action: string | null;

@@ -6,7 +6,7 @@ export const STAGES = {
   },
   phone: {
     title: 'Telephone-line processing',
-    info: 'Would cut the sound to the 300–3400 Hz band and 8 kHz of a phone call, as the training copies were. The live line does not do this yet, so the model gets clean wideband audio.',
+    info: 'The model hears the sound as a phone call would carry it: 300–3400 Hz, 8 kHz, µ-law coding, as the training copies were. The bars are loudness from low to high pitch: recorded, then what the model gets.',
   },
   window: {
     title: 'One-second updates, three-second window',

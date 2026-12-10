@@ -85,7 +85,7 @@ def main():
                                   for p, _, v in c["clips"]]).astype(np.float32)
         else:
             wav = np.concatenate([_load(DATA / p) for p, _, _ in c["clips"]]).astype(np.float32)
-        call = Call(det, tagger)
+        call = Call(det, tagger, phone=not a.phone)      # --phone clips are already telephone audio
         recs = []
         for s in range(0, len(wav), SR // 2):
             recs += call.feed(wav[s:s + SR // 2])
