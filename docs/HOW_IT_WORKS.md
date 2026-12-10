@@ -478,7 +478,7 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | `scripts/make_report.py` | Builds the training/validation report: `docs/report/Lucent_training_report.pdf` + PNG graphs |
 | `scripts/extract_basis.py` | Unpacks Basis Global Emotions (Hindi) to WAVs + labels |
 | `lucent/latch.py` | Safety latch and action gate |
-| [`../frontend/`](../frontend/README.md) | Next.js call desk: scripted calls plus one live line from `scripts/lucent_demo.py`. Its live line shows the model's 3 states; the stressed/resigned rule states are only on the demo page for now |
+| [`../frontend/`](../frontend/README.md) | Next.js call desk: scripted calls plus one live line from `scripts/lucent_demo.py`. Its live line shows all 5 states (stressed and resigned are display only). The Home list's escalation bar is the scaled distressed probability |
 | `tests/test_latch.py` | Latch tests (needs `pytest` and `hypothesis==6.130.0`; newer Hypothesis is blocked by Windows Application Control on this laptop) |
 | `scripts/fuzz_latch.py` | 100,000-call fuzz test |
 | `scripts/make_splits.py` rules | [DATASETS.md](DATASETS.md) section 4 |

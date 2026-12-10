@@ -16,6 +16,9 @@ One data shape for a call, used by both live and replay calls, so screens never 
 | resigned | rule against the caller's own start (scripted for now) | |
 
 The interface shows this mapping, because the problem statement requires merged states to be documented.
+Added 10 Dec: the Home list has an escalation bar again. It is the model's scaled distressed probability, not
+the old made-up index.
+
 Remove: `anger`, `frustration`, `anxiety`, `confusion`, the "escalation index" and its 0.75 threshold.
 
 ## Actions

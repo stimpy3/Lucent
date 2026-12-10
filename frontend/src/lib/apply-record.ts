@@ -1,8 +1,11 @@
 import { ESCALATION, HAND_OFF_ONLY } from '@/lib/guard';
-import type { Action, DeskCall, SecondRecord } from '@/types/desk';
+import type { Action, DeskCall, SecondRecord, SpeechRecord } from '@/types/desk';
 
 const withoutPressure = (call: DeskCall, allowed: readonly Action[]) =>
   call.noPressure ? allowed.filter((a) => !ESCALATION.includes(a)) : allowed;
+
+/** What the borrower sounds like: the rule states where the backend gives them, else the model's. */
+export const heardState = (record: SpeechRecord) => record.brief?.state ?? record.reading.state;
 
 type NewCall = Pick<DeskCall, 'id' | 'borrowerId' | 'source' | 'title'> &
   Partial<Pick<DeskCall, 'noPressure' | 'lines'>>;
@@ -37,7 +40,7 @@ export function applyRecord(call: DeskCall, record: SecondRecord): DeskCall {
     ...call,
     records: [...call.records, record],
     turns: record.turn ? [...call.turns, record.turn] : call.turns,
-    state: speech?.reading.state ?? call.state,
+    state: speech ? heardState(speech) : call.state,
     allowed: latched ? HAND_OFF_ONLY : withoutPressure(call, speech?.allowed ?? call.allowed),
     latched,
     latchedAt: justLatched ? record.t : call.latchedAt,

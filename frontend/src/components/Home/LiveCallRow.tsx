@@ -1,5 +1,7 @@
 'use client';
 
+import { EscalationBar } from '@/components/Home/EscalationBar';
+import { distressNow } from '@/lib/distress';
 import Link from 'next/link';
 import { Avatar } from '@/components/ui/Avatar/Avatar';
 import { StateTag } from '@/components/ui/StateTag/StateTag';
@@ -16,7 +18,8 @@ import {
 import { useDesk } from '@/store/desk-store';
 import type { DeskCall } from '@/types/desk';
 
-export const LIVE_CALL_COLUMNS = 'grid grid-cols-[minmax(0,1.6fr)_9rem_minmax(0,1fr)_4rem] gap-3.5';
+export const LIVE_CALL_COLUMNS =
+  'grid grid-cols-[minmax(0,1.4fr)_8.5rem_minmax(0,1fr)_minmax(0,1.2fr)_3rem] gap-3.5';
 
 export function LiveCallRow({ call }: { call: DeskCall }) {
   const select = useDesk((s) => s.select);
@@ -48,6 +51,7 @@ export function LiveCallRow({ call }: { call: DeskCall }) {
         {call.latched && <Tag tone="ink">Locked</Tag>}
         {hasPressuringTone(call) && <Tag tone="alert">Tone: pressuring</Tag>}
       </div>
+      <EscalationBar value={distressNow(call)} locked={call.latched} />
       <span className="text-right font-mono text-xs text-muted">{clock(elapsed(call))}</span>
     </Link>
   );

@@ -1,10 +1,14 @@
 import { Card, CardBody, CardHeader } from '@/components/ui/Card/Card';
+import { heardState } from '@/lib/apply-record';
 import { StateTag } from '@/components/ui/StateTag/StateTag';
 import type { DeskCall } from '@/types/desk';
 
 export function StateCard({ call }: { call: DeskCall }) {
   const heard = call.records.findLast((r) => r.speech);
   const silentNow = call.records.at(-1)?.speech === false;
+  const state = heard?.speech ? heardState(heard) : null;
+  // A state the rules added: the model's confidence is about its own reading, not this.
+  const rule = heard?.speech && state !== heard.reading.state ? heard.brief?.why : undefined;
 
   return (
     <Card>
@@ -12,13 +16,16 @@ export function StateCard({ call }: { call: DeskCall }) {
         {silentNow && <span className="text-2xs text-muted">quiet now</span>}
       </CardHeader>
       <CardBody>
-        {heard ? (
-          <div className="flex items-center gap-2">
-            <StateTag state={heard.reading.state} />
-            <span className="font-mono text-xs text-muted">
-              {Math.round(heard.reading.confidence * 100)}% confidence
-            </span>
-          </div>
+        {heard?.speech && state ? (
+          <>
+            <div className="flex items-center gap-2">
+              <StateTag state={state} />
+              <span className="font-mono text-xs text-muted">
+                {rule ?? `${Math.round(heard.reading.confidence * 100)}% confidence`}
+              </span>
+            </div>
+            {rule && <p className="text-2xs text-muted">Shown only: a rule state does not lock the call.</p>}
+          </>
         ) : (
           <p className="text-xs text-muted">Nobody has spoken yet.</p>
         )}

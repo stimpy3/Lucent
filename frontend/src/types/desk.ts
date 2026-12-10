@@ -44,6 +44,8 @@ export interface SpeechRecord {
   arousal: number | null;
   valence: number | null;
   reading: Reading;
+  /** The state with the stressed and resigned rules applied. Shown only: the latch uses `reading`. */
+  brief?: { state: State; why: string };
   action: Action;
   allowed: Action[];
   latched: boolean;
@@ -82,6 +84,8 @@ export interface DeskCall {
   status: DeskStatus;
   records: SecondRecord[];
   turns: Turn[];
+  /** The backend's distress scaling (m) for this call. Absent on scripted calls. */
+  scale?: number;
   /** Latest state heard; null until someone speaks. */
   state: State | null;
   allowed: readonly Action[];

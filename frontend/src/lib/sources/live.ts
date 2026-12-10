@@ -1,6 +1,7 @@
 // Turns the backend's messages into live calls. Anything that goes wrong closes the latch.
 import { applyRecord, emptyCall } from '@/lib/apply-record';
 import { HAND_OFF_ONLY } from '@/lib/guard';
+import { STATES } from '@/lib/states';
 import type { DeskCall, SecondRecord, Turn } from '@/types/desk';
 
 export const LIVE_API = '/api/lucent';
@@ -27,9 +28,10 @@ export function parseMessage(data: string): ServerMessage | null {
   try {
     const message = JSON.parse(data);
     if (message.type === 'second') {
-      const { t, speech, latched, reading, allowed, p } = message;
+      const { t, speech, latched, reading, allowed, p, brief } = message;
       if (!Number.isFinite(t) || typeof speech !== 'boolean' || typeof latched !== 'boolean') return null;
       if (speech && !(reading?.state && Array.isArray(allowed) && p?.length === 3)) return null;
+      if (brief && !Object.hasOwn(STATES, brief.state)) return null;
     }
     return ['start', 'second', 'turn', 'end', 'error'].includes(message.type) ? message : null;
   } catch {
@@ -63,7 +65,7 @@ export function receive(line: LiveLine, message: ServerMessage): LiveLine {
     case 'start': {
       const used = call.records.length > 0 || call.latched;
       const next = used ? createLiveCall(Number(call.id.slice(2)) + 1) : call;
-      return { call: { ...next, title: 'Live call' }, running: true };
+      return { call: { ...next, title: 'Live call', scale: message.m }, running: true };
     }
     case 'second': {
       const record: SecondRecord & { type?: string } = { ...message };
