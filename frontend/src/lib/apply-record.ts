@@ -44,7 +44,7 @@ export function applyRecord(call: DeskCall, record: SecondRecord): DeskCall {
     allowed: latched ? HAND_OFF_ONLY : withoutPressure(call, speech?.allowed ?? call.allowed),
     latched,
     latchedAt: justLatched ? record.t : call.latchedAt,
-    reason: justLatched ? (speech?.reason ?? 'latched') : call.reason,
+    reason: justLatched ? (record.reason ?? 'latched') : call.reason,
     status: latched && call.status === 'ai' ? 'pending' : call.status,
   };
 }

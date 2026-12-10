@@ -28,6 +28,8 @@ export interface Turn {
 }
 
 export interface SilentRecord {
+  /** Set when silence itself locked the call. */
+  reason?: string;
   t: number;
   speech: false;
   action: null;

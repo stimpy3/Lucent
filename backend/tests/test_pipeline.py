@@ -80,3 +80,12 @@ def test_clipped_speech_goes_to_a_person():
     call = voiced_call([CALM, (0.0, 0.2)])
     records = call.feed(tone(1.0, 3))
     assert records[0]["reading"]["audio_ok"] is False and records[1]["latched"]
+
+
+def test_no_answer_to_a_question_hands_off():
+    call = voiced_call([CALM, (0.0, 0.2)])
+    call.feed(tone(0.2, 3))
+    call.asked()
+    records = call.feed(np.zeros(9 * SR, np.float32))
+    assert not records[-3]["latched"]
+    assert records[-1]["latched"] and "no_response" in records[-1]["reason"]

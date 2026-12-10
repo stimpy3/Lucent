@@ -34,7 +34,7 @@ import torch
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 from lucent.brief_states import BriefStates  # noqa: E402
-from lucent.flags import poor_audio  # noqa: E402
+from lucent.flags import RedFlags, poor_audio  # noqa: E402
 from lucent.latch import CallGuard  # noqa: E402
 from lucent.policy import ActionLadder  # noqa: E402
 
@@ -267,7 +267,12 @@ class Call:
         self.turns = []
         self.frames_db = deque(maxlen=600)   # loudness of the last 60 s of 0.1 s frames (noise floor)
         self.brief = BriefStates()   # the brief's 5 states (rules on top; display only, 9 Dec)
+        self.flags = RedFlags()       # no answer to a question, sudden calm after anger
         self.ladder = ActionLadder()  # proposes slow down / offer restructuring; the guard decides (9 Dec)
+
+    def asked(self):
+        """The agent just asked something: a long silence from here is a red flag."""
+        self.flags.asked()
 
     def _close_turn(self):
         if not self.turn:
@@ -326,6 +331,9 @@ class Call:
                 poor = poor_audio(new)
                 if poor:      # the latch treats it as unsure, whatever the model said
                     r = dict(r, audio_ok=False, audio_problem=poor)
+                flag = self.flags.speech(r["state"], float(fdb[v].mean()))
+                if flag:
+                    r = dict(r, red_flag=flag)
                 if tags is not None:
                     self.cry_run = self.cry_run + 1 if crying else 0
                     if self.cry_run >= CRY_RUN_S:
@@ -352,6 +360,12 @@ class Call:
                         rec["turn"] = tr
             else:
                 rec.update(action=None, latched=self.guard.latched)
+                flag = self.flags.silence()
+                if flag and not self.guard.latched:     # silence steps the latch only when it is a red flag
+                    self.guard.step({"state": None, "red_flag": flag})
+                    rec["latched"] = self.guard.latched
+                if self.guard.latched:
+                    rec["reason"] = self.guard.reason
                 tr = self._close_turn()
                 if tr:
                     rec["turn"] = tr
