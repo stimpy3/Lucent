@@ -30,7 +30,7 @@ import torch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from lucent.latch import Action, CallGuard  # noqa: E402
+from lucent.latch import CallGuard  # noqa: E402
 
 SR = 16000
 UPDATE_S = 1.0          # one reading per second
@@ -270,7 +270,8 @@ class Call:
                 d = self.guard.step(r, proposal)
                 self.turn.append((self.t, p))
                 rec.update(p=[round(float(x), 3) for x in p], tags=tags, arousal=ar, valence=va, reading=r, brief=brief,
-                           ladder={"level": self.ladder.level, "proposed": proposal and Action(proposal).value,
+                           # getattr: an unknown requested string passes through; the guard ignores it
+                           ladder={"level": self.ladder.level, "proposed": getattr(proposal, "value", proposal),
                                    "why": why},
                            action=d.action.value, allowed=sorted(a.value for a in d.allowed), latched=d.latched,
                            reason=d.reason, ms=round(1000 * (time.perf_counter() - t0)))
