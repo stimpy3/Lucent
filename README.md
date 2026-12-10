@@ -80,6 +80,16 @@ Open http://localhost:8765, press **Start**, talk, press **Stop** (the run is sa
 - `--engine e2v-large` = emotion2vec+ large (downloads itself from Hugging Face, ~1.2 GB). This is the engine that read live voices correctly (HOW_IT_WORKS.md section 14). `--engine v1` = our own WavLM + GRU model; it needs the model folder in `models/calls_gru_varied_s42` and reads live laptop-mic voices as distressed.
 - If `pip install -r requirements.txt` pulls in `librosa` and WavLM then fails with "An Application Control policy has blocked this file" (Windows Smart App Control blocks `soxr`), run `pip uninstall -y librosa soxr`. The demo works without them.
 
+## 3c. Call desk (Next.js)
+
+The specialist's screen is in [frontend/](frontend/README.md). It shows scripted calls on its own, plus one live line fed by the dashboard server above (leave that running on port 8765).
+
+```powershell
+cd frontend
+npm install
+npm run dev    # http://localhost:3000
+```
+
 ## 4. Who works where
 
 The pipeline is split so nobody edits the same files at the same time.

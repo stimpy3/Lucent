@@ -413,6 +413,7 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | Are misread calm clips really "sad"? | CREMA-D listener votes: 10 of 11 are heard as calm, so no. But **56% of CREMA-D "distressed" training clips sound calm to listeners** (section 14) |
 | 40% of validation distress calls are built from clips people hear as calm, so the 95% safety bar partly rewards copying bad labels | Measured: every miss of the model trained without them is such a call. Counting safety only on distress people agree with, v1 gets ~15% false handoffs held out. The team decides whether calm-sounding "sad" must count (section 14) |
 | Practice calls are acted only; real speech is read as distressed 3× more | OMG natural clips voted neutral/happy: 13–18% of seconds read distressed vs 5% for acted CREMA-D calm. Tried natural calm training data: it lowered the lean but did not separate sad from calm any better (AUC 0.77 → 0.74), so v1 stays (section 14) |
+| The live pipeline crashed if the bot script asked for an unknown action name (10 Dec) | Only the reporting line failed; the latch already ignores such requests. Fixed, with a test (`tests/test_pipeline.py`) |
 | Training scripts exit with code 127 after finishing, so `&&` chains stopped | Measured from the logs; cause unknown. Steps chained without relying on the exit code |
 | Sound tagger gave junk on 3 s windows (a laugh read "sawing"), 9 Dec | It was trained on 10 s clips; padding each 3 s window with silence to 10 s fixed it: crying AUC 0.62 → 0.96 on validation (section 14) |
 | Sneezes, sniffs and sighs read as angry by our model (21%, 42%, 24% of calls vs 4% for calm speech), 9 Dec | Measured with a rule set beforehand; coughs and throat clears are fine. Fix planned: skip seconds the tagger marks as sneeze/sniff, like silence (section 14) |
@@ -477,6 +478,7 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | `scripts/make_report.py` | Builds the training/validation report: `docs/report/Lucent_training_report.pdf` + PNG graphs |
 | `scripts/extract_basis.py` | Unpacks Basis Global Emotions (Hindi) to WAVs + labels |
 | `lucent/latch.py` | Safety latch and action gate |
+| [`../frontend/`](../frontend/README.md) | Next.js call desk: scripted calls plus one live line from `scripts/lucent_demo.py`. Its live line shows the model's 3 states; the stressed/resigned rule states are only on the demo page for now |
 | `tests/test_latch.py` | Latch tests (needs `pytest` and `hypothesis==6.130.0`; newer Hypothesis is blocked by Windows Application Control on this laptop) |
 | `scripts/fuzz_latch.py` | 100,000-call fuzz test |
 | `scripts/make_splits.py` rules | [DATASETS.md](DATASETS.md) section 4 |
