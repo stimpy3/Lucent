@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { LIVE_API, parseMessage } from '@/lib/sources/live';
+import { useApp } from '@/store/app-store';
 import { useDesk } from '@/store/desk-store';
 
 const RETRY_MS = 5000;
@@ -15,7 +16,10 @@ export function LiveConnection() {
 
     const open = () => {
       source = new EventSource(`${LIVE_API}/events`);
-      source.onopen = connect;
+      source.onopen = () => {
+        connect();
+        void useApp.getState().loadPromises();
+      };
       source.onmessage = (event) =>
         receive(parseMessage(event.data) ?? { type: 'error', message: 'unreadable message' });
       source.onerror = () => {

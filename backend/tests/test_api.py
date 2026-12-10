@@ -164,3 +164,16 @@ def test_silence_after_a_question_is_answered_with_a_handoff(tmp_path):
     send(c, call, np.zeros(10 * SR, "<f4").tobytes())
     assert c.post(f"/calls/{call}/reply", params={"lang": "hi"}).json()["line"] == "handoff_hi"
     assert c.post(f"/calls/{call}/reply").json()["line"] is None      # said once
+
+
+PROMISE = {"id": "PTP-109", "borrowerId": "sharma", "amount": 5000, "due": "2026-12-14", "status": "open",
+           "words": "Friday", "recordedBy": "Jordan", "callId": "C-1", "second": 4, "state": "calm", "excerpt": []}
+
+
+def test_promises_survive_a_restart(tmp_path):
+    for status in ("open", "kept"):
+        with TestClient(create_app(detector(), runs_dir=tmp_path, store=tmp_path / "promises.json")) as c:
+            assert c.post("/promises", json={**PROMISE, "status": status}).status_code == 200
+    with TestClient(create_app(detector(), runs_dir=tmp_path, store=tmp_path / "promises.json")) as c:
+        assert [p["status"] for p in c.get("/promises").json()] == ["kept"]
+        assert c.post("/promises", json={"id": "x"}).status_code == 422

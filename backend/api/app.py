@@ -12,6 +12,7 @@ import queue
 import threading
 import time
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request
@@ -34,6 +35,21 @@ ROOT = Path(__file__).resolve().parent.parent
 
 class Mode(BaseModel):
     pressure: StrictBool
+
+
+class Promise(BaseModel):
+    """A promise to pay, as the desk records it. Kept in a JSON file: a demo, not a database."""
+    id: str
+    borrowerId: str
+    amount: float
+    due: str
+    status: Literal["open", "kept", "broken", "needs human"]
+    words: str
+    recordedBy: str
+    callId: str
+    second: float | None = None
+    state: str | None = None
+    excerpt: list[tuple[str, str]] = []
 
 
 def restricted(name):
@@ -65,14 +81,14 @@ def as_wav(x):
 
 
 def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio=False, runs_dir=ROOT / "data" / "runs",
-               recognizer=None):
+               recognizer=None, store=ROOT / "data" / "promises.json"):
     app = FastAPI(title="Lucent", version="1")
     sessions = Sessions(det, tagger)
     hub = Hub()
     runner = Runner(det, hub, Path(runs_dir), tagger=tagger, wav=wav, mic=mic, requested=requested,
                     save_audio=save_audio, model_lock=sessions.lock)
     app.state.sessions, app.state.runner = sessions, runner
-    asr_lock = threading.Lock()
+    asr_lock, store_lock = threading.Lock(), threading.Lock()
     app.state.audio = None if wav is None else as_wav(wav)
 
     def error(status, message):
@@ -216,6 +232,25 @@ def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio
                 hub.drop(q)
 
         return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+    # ---- promises to pay ----
+
+    def promises():
+        path = Path(store)
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+
+    @app.get("/promises")
+    def list_promises():
+        return promises()
+
+    @app.post("/promises")
+    def save_promise(body: Promise):
+        """Adds the promise, or replaces the one with the same id."""
+        with store_lock:
+            kept = [p for p in promises() if p["id"] != body.id] + [body.model_dump()]
+            Path(store).parent.mkdir(parents=True, exist_ok=True)
+            Path(store).write_text(json.dumps(kept, ensure_ascii=False, indent=1), encoding="utf-8")
+        return {}
 
     # ---- collector conduct (advisory: it never touches a latch) ----
 

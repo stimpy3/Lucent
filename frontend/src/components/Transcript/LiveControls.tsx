@@ -1,14 +1,62 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/ui/Button/Button';
+import { Button, buttonClasses } from '@/components/ui/Button/Button';
 import { Tag } from '@/components/ui/Tag/Tag';
 import { AUDIO_CREDIT } from '@/config';
 import { LIVE_API } from '@/lib/sources/live';
 import { useDesk } from '@/store/desk-store';
 
+/** A button that picks an audio file and sends it to the backend. */
+function SendFile({
+  label,
+  path,
+  disabled,
+  onReply,
+}: {
+  label: string;
+  path: string;
+  disabled: boolean;
+  onReply: (reply: Record<string, unknown>) => void;
+}) {
+  const send = async (file: File) => {
+    try {
+      const response = await fetch(`${LIVE_API}/${path}?name=${encodeURIComponent(file.name)}`, {
+        method: 'POST',
+        body: file,
+      });
+      onReply((await response.json()) as Record<string, unknown>);
+    } catch {
+      onReply({ error: 'The backend did not answer.' });
+    }
+  };
+
+  return (
+    <label
+      className={buttonClasses({
+        variant: 'outline',
+        size: 'sm',
+        className: disabled ? 'pointer-events-none opacity-50' : 'cursor-pointer',
+      })}
+    >
+      {label}
+      <input
+        type="file"
+        accept="audio/*"
+        className="sr-only"
+        disabled={disabled}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) void send(file);
+        }}
+      />
+    </label>
+  );
+}
+
 /** 'file' if the backend serves audio, 'mic' if it listens to a microphone. Null until known. */
-function useAudioMode(connected: boolean) {
+function useAudioMode(connected: boolean, uploads: number) {
   const [mode, setMode] = useState<'file' | 'mic' | null>(null);
 
   useEffect(() => {
@@ -21,7 +69,7 @@ function useAudioMode(connected: boolean) {
       })
       .catch(() => {});
     return () => abort.abort();
-  }, [connected]);
+  }, [connected, uploads]);
 
   return connected ? mode : null;
 }
@@ -30,7 +78,11 @@ export function LiveControls({ hidden }: { hidden: boolean }) {
   const connected = useDesk((s) => s.connected);
   const running = useDesk((s) => s.running);
   const engine = useDesk((s) => s.engine);
-  const mode = useAudioMode(connected);
+  /** Counts files sent, so the player loads the new one. */
+  const [uploads, setUploads] = useState(0);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [tone, setTone] = useState<string | null>(null);
+  const mode = useAudioMode(connected, uploads);
   const audio = useRef<HTMLAudioElement>(null);
 
   const start = () => {
@@ -66,6 +118,30 @@ export function LiveControls({ hidden }: { hidden: boolean }) {
           </span>
         )}
       </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <SendFile
+          label="Use an audio file"
+          path="audio"
+          disabled={!connected || running}
+          onReply={(reply) => {
+            setUploadError((reply.error as string | undefined) ?? null);
+            if (!reply.error) setUploads((n) => n + 1);
+          }}
+        />
+        <SendFile
+          label="Check a collector recording"
+          path="collector/tone"
+          disabled={!connected || running}
+          onReply={(reply) => {
+            setUploadError((reply.error as string | undefined) ?? null);
+            setTone((reply.tone as string | undefined) ?? null);
+          }}
+        />
+        {tone && (
+          <Tag tone={tone === 'pressuring' ? 'alert' : 'neutral'}>Collector sounds {tone}</Tag>
+        )}
+      </div>
+      {uploadError && <p className="mt-1 text-xs font-bold text-alert-ink">{uploadError}</p>}
       {!connected && (
         <p className="mt-2 text-xs text-muted">
           Start it with <code className="font-mono">python -m api</code> (see docs/README.md). The scripted
@@ -74,7 +150,7 @@ export function LiveControls({ hidden }: { hidden: boolean }) {
       )}
       {mode === 'file' && (
         <div className="mt-2.5">
-          <audio ref={audio} src={`${LIVE_API}/audio`} controls className="h-8 w-full" />
+          <audio ref={audio} src={`${LIVE_API}/audio?v=${uploads}`} controls className="h-8 w-full" />
           <p className="mt-1 text-2xs text-muted">{AUDIO_CREDIT || 'Audio source not credited yet.'}</p>
         </div>
       )}
