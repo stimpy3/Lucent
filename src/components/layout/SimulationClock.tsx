@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { LiveConnection } from './LiveConnection';
 import { TICK_MS } from '@/lib/simulation';
 import { useCallCenter } from '@/store/call-center-store';
 import { useDesk } from '@/store/desk-store';
@@ -23,5 +24,5 @@ export function SimulationClock() {
     return () => clearInterval(interval);
   }, [advanceDesk]);
 
-  return null;
+  return <LiveConnection />;
 }

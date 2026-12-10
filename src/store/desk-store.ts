@@ -1,15 +1,25 @@
 import { create } from 'zustand';
 import { CURRENT_AGENT } from '@/config';
 import { REPLAY_SCRIPTS } from '@/data/replay-calls';
-import { guide, handBack, join, resolve, say } from '@/lib/desk';
-import { advanceReplay, createReplayCall, isFinished, type ReplayCall } from '@/lib/sources/replay';
+import { guide, handBack, isReplay, join, resolve, say } from '@/lib/desk';
+import * as live from '@/lib/sources/live';
+import { advanceReplay, createReplayCall, isFinished } from '@/lib/sources/replay';
+import type { DeskCall } from '@/types/desk';
 import { useCallCenter } from './call-center-store';
 
 interface DeskState {
-  calls: ReplayCall[];
+  calls: DeskCall[];
   selectedId: string;
+  /** Whether the backend's event stream is open. */
+  connected: boolean;
+  /** A live run is in progress. */
+  running: boolean;
+  engine: live.Engine | null;
 
   advance: () => void;
+  connect: () => void;
+  receive: (message: live.ServerMessage) => void;
+  disconnect: () => void;
   select: (callId: string) => void;
   /** Join a call yourself, or hand it to a colleague. */
   take: (callId: string, agent?: string) => void;
@@ -21,15 +31,48 @@ interface DeskState {
   replayAgain: (callId: string) => void;
 }
 
+/** The newest live call is the one the backend is talking about. New ones go to the front. */
+const newestLive = (calls: DeskCall[]) => calls.find((c) => c.source === 'live')!;
+
+/** Puts the live line back into the list, adding it if a new call began. */
+function withLive(calls: DeskCall[], call: DeskCall) {
+  return calls.some((c) => c.id === call.id)
+    ? calls.map((c) => (c.id === call.id ? call : c))
+    : [call, ...calls];
+}
+
 export const useDesk = create<DeskState>()((set) => {
-  const update = (callId: string, change: (call: ReplayCall) => ReplayCall) =>
+  const update = (callId: string, change: (call: DeskCall) => DeskCall) =>
     set((state) => ({ calls: state.calls.map((c) => (c.id === callId ? change(c) : c)) }));
 
   return {
-    calls: REPLAY_SCRIPTS.map(createReplayCall),
+    calls: [...REPLAY_SCRIPTS.map(createReplayCall), live.createLiveCall(1)],
     selectedId: REPLAY_SCRIPTS[0].id,
+    connected: false,
+    running: false,
+    engine: null,
 
-    advance: () => set((state) => ({ calls: state.calls.map(advanceReplay) })),
+    advance: () => set((state) => ({ calls: state.calls.map((c) => (isReplay(c) ? advanceReplay(c) : c)) })),
+
+    connect: () => set({ connected: true }),
+
+    receive: (message) =>
+      set((state) => {
+        const line = live.receive({ call: newestLive(state.calls), running: state.running }, message);
+        return {
+          calls: withLive(state.calls, line.call),
+          running: line.running,
+          engine: message.type === 'start' ? message : state.engine,
+          selectedId: message.type === 'start' ? line.call.id : state.selectedId,
+        };
+      }),
+
+    disconnect: () =>
+      set((state) => {
+        const line = live.disconnect({ call: newestLive(state.calls), running: state.running });
+        return { connected: false, running: false, calls: withLive(state.calls, line.call) };
+      }),
+
     select: (selectedId) => set({ selectedId }),
 
     take: (callId, agent = CURRENT_AGENT.name) => {
@@ -48,7 +91,8 @@ export const useDesk = create<DeskState>()((set) => {
     guide: (callId, text) => update(callId, (c) => guide(c, text)),
     say: (callId, text) => update(callId, (c) => say(c, text)),
 
-    replayAgain: (callId) => update(callId, (c) => (isFinished(c) ? createReplayCall(c.script) : c)),
+    replayAgain: (callId) =>
+      update(callId, (c) => (isReplay(c) && isFinished(c) ? createReplayCall(c.script) : c)),
   };
 });
 

@@ -2,11 +2,12 @@
 
 import { Avatar } from '@/components/ui/Avatar/Avatar';
 import { CURRENT_AGENT } from '@/config';
+import { isOnTheLine } from '@/lib/desk';
 import { useDesk } from '@/store/desk-store';
 
 /** Live-call count and the signed-in specialist's availability. */
 export function ShiftStatus() {
-  const liveCount = useDesk((s) => s.calls.filter((c) => c.status !== 'ended').length);
+  const liveCount = useDesk((s) => s.calls.filter(isOnTheLine).length);
   const myCallId = useDesk(
     (s) => s.calls.find((c) => c.status === 'human' && c.agent === CURRENT_AGENT.name)?.id,
   );

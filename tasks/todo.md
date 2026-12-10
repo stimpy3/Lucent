@@ -62,12 +62,12 @@ Done before planning: old `frontend-vite` demo moved to the Recycle Bin.
 
 ## Phase 3: live console
 
-- [ ] **10. State card and charts** (M)
+- [x] **10. State card and charts** (M)
   - Accept: state and confidence; arousal/valence on −1 to +1 and state probabilities, with silence gaps
     and latch shading; message when arousal is null.
   - Verify: browser; updates each second. Depends: 7.
   - Files: `c/ui/LineChart/`, `c/Insights/StateCard.tsx`, `AffectCard.tsx`, `InsightsPanel.tsx`.
-- [ ] **11. Turns and speed** (S)
+- [x] **11. Turns and speed** (S)
   - Accept: one row per turn; last, median, p95 against 500 ms; "not measured" on replay.
   - Verify: unit test for the percentiles; browser. Depends: 10.
   - Files: `c/Insights/TurnsCard.tsx`, `LatencyCard.tsx`, `InsightsPanel.tsx`, `src/lib/latency.ts`.
@@ -77,7 +77,7 @@ Done before planning: old `frontend-vite` demo moved to the Recycle Bin.
   - Verify: browser; no hydration warning in the console. Depends: 10.
   - Files: `c/Insights/network-model.ts`, `EmotionNetwork.tsx`, `NetworkCard.tsx` (from `EmotionCard.tsx`);
     delete `EmotionBars.tsx`.
-- [ ] **13. Live data source** (M)
+- [x] **13. Live data source** (M)
   - Accept: events reach the page within 1 s; "Live line" appears; server off shows "Backend not running";
     a dropped connection shows hand off and no pressure actions.
   - Verify: tests for `applyRecord` including the drop; browser with and without the server. Depends: 11.
@@ -86,7 +86,9 @@ Done before planning: old `frontend-vite` demo moved to the Recycle Bin.
   - Accept: Start and Stop; audio player in file mode with a credit line; engine, device and `m` shown.
   - Verify: `lucent_demo.py --mic` and `--file`: readings within 2 s. Depends: 13.
   - Files: `c/Transcript/LiveControls.tsx`, `TurnTimeline.tsx`, `TranscriptPanel.tsx`, `README.md`.
-- [ ] **15. Matched pair** (S)
+  - Status: built and checked against a stand-in server only. Not yet run against `lucent_demo.py`
+    (no Python environment on this machine), and `AUDIO_CREDIT` is still empty.
+- [x] **15. Matched pair** (S)
   - Accept: two takes of the same words side by side; one continues, one latches; marked scripted.
   - Verify: browser. Depends: 10.
   - Files: `c/Insights/MatchedPair.tsx`, `c/Transcript/TranscriptPanel.tsx`.

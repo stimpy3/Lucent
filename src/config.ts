@@ -17,5 +17,8 @@ export const SETTINGS = {
   handoffThreshold: 0.75,
 };
 
+/** Who made the audio played in file mode. Name the dataset before a demo. */
+export const AUDIO_CREDIT = '';
+
 /** Where "/" redirects to. */
 export const START_PATH = '/console';

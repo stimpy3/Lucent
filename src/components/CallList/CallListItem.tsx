@@ -39,9 +39,11 @@ export function CallListItem({ call }: { call: DeskCall }) {
         <Tag tone={status.tone}>{status.label}</Tag>
         {call.state && <StateTag state={call.state} />}
         {call.latched && <Tag tone="ink">Locked</Tag>}
-        {call.source === 'replay' && (
-          <span className={cn('ml-auto text-2xs font-semibold', secondary)}>scripted</span>
-        )}
+        {
+          <span className={cn('ml-auto text-2xs font-semibold', secondary)}>
+            {call.source === 'replay' ? 'scripted' : 'live'}
+          </span>
+        }
       </div>
     </button>
   );

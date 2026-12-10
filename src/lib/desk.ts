@@ -3,12 +3,19 @@ import type { TagTone } from '@/components/ui/Tag/Tag';
 import { AI_AGENT_NAME } from '@/config';
 import { BORROWERS } from '@/data/borrowers';
 import { formatDuration } from '@/lib/format';
+import type { ReplayCall } from '@/lib/sources/replay';
 import type { Action, DeskCall, State, TranscriptEntry } from '@/types/desk';
 
 export const borrowerOf = (call: DeskCall) => (call.borrowerId ? BORROWERS[call.borrowerId] : undefined);
 export const callerName = (call: DeskCall) => borrowerOf(call)?.name ?? 'Live line';
 export const callerInitials = (call: DeskCall) => borrowerOf(call)?.initials ?? 'LL';
-export const elapsed = (call: DeskCall) => call.records.length;
+export const elapsed = (call: DeskCall) => call.records.at(-1)?.t ?? 0;
+
+export const isReplay = (call: DeskCall): call is ReplayCall => call.source === 'replay';
+/** The live line before anything has happened on it. */
+export const isIdleLive = (call: DeskCall) =>
+  call.source === 'live' && call.records.length === 0 && !call.latched;
+export const isOnTheLine = (call: DeskCall) => call.status !== 'ended' && !isIdleLive(call);
 
 export const needsPerson = (call: DeskCall) => call.status === 'pending';
 export const isBotHandled = (call: DeskCall) => call.status === 'ai' || call.status === 'pending';
@@ -30,6 +37,7 @@ export function deskStatus(call: DeskCall): { label: string; tone: TagTone } {
 export const byUrgency = (a: DeskCall, b: DeskCall) =>
   Number(needsPerson(b)) - Number(needsPerson(a)) ||
   Number(b.latched) - Number(a.latched) ||
+  Number(b.source === 'live' && !isIdleLive(b)) - Number(a.source === 'live' && !isIdleLive(a)) ||
   (a.latchedAt ?? 0) - (b.latchedAt ?? 0);
 
 /** The action in force now, or null before anyone has spoken. */

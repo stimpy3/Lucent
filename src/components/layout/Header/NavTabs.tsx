@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/Icon/Icon';
 import type { IconName } from '@/components/ui/Icon/paths';
 import { cn } from '@/lib/cn';
 import { useCallCenter } from '@/store/call-center-store';
+import { isOnTheLine } from '@/lib/desk';
 import { useDesk } from '@/store/desk-store';
 
 interface Tab {
@@ -19,7 +20,7 @@ interface Tab {
 
 export function NavTabs() {
   const pathname = usePathname();
-  const liveCount = useDesk((s) => s.calls.filter((c) => c.status !== 'ended').length);
+  const liveCount = useDesk((s) => s.calls.filter(isOnTheLine).length);
   const ticketCount = useCallCenter((s) => s.tickets.length);
   const customerId = useCallCenter((s) => s.lastViewedCustomerId);
 

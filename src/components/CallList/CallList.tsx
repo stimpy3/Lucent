@@ -5,9 +5,10 @@ import { Avatar } from '@/components/ui/Avatar/Avatar';
 import { EmptyState } from '@/components/ui/EmptyState/EmptyState';
 import { Icon } from '@/components/ui/Icon/Icon';
 import { SegmentedControl } from '@/components/ui/SegmentedControl/SegmentedControl';
-import { byUrgency, needsPerson } from '@/lib/desk';
+import { byUrgency, isOnTheLine, needsPerson } from '@/lib/desk';
 import { useDesk } from '@/store/desk-store';
 import type { DeskCall } from '@/types/desk';
+import { MatchedPairButton } from '@/components/Insights/MatchedPair';
 import { CallListItem } from './CallListItem';
 
 type Filter = 'all' | 'attention' | 'staff';
@@ -29,7 +30,7 @@ export function CallList() {
   const calls = useDesk((s) => s.calls);
 
   const visible = calls.filter(MATCHES[filter]).sort(byUrgency);
-  const liveCount = calls.filter((c) => c.status !== 'ended').length;
+  const liveCount = calls.filter(isOnTheLine).length;
   const waiting = calls.filter(needsPerson).length;
 
   return (
@@ -46,6 +47,7 @@ export function CallList() {
             </p>
           </div>
         </div>
+        <MatchedPairButton />
         <SegmentedControl options={FILTERS} value={filter} onChange={setFilter} stretch />
       </div>
 

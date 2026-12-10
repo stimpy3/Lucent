@@ -5,12 +5,15 @@ import { Banner } from '@/components/ui/Banner/Banner';
 import { CURRENT_AGENT } from '@/config';
 import { clock, isBotHandled } from '@/lib/desk';
 import { useSelectedDeskCall } from '@/store/desk-store';
+import { LiveControls } from './LiveControls';
 import { TranscriptHeader } from './TranscriptHeader';
 import { TranscriptMessages } from './TranscriptMessages';
+import { TurnTimeline } from './TurnTimeline';
 import { WhisperBar } from './WhisperBar';
 
 export function TranscriptPanel() {
   const call = useSelectedDeskCall();
+  const isLive = call.source === 'live';
   const mine = call.status === 'human' && call.agent === CURRENT_AGENT.name;
 
   return (
@@ -28,7 +31,7 @@ export function TranscriptPanel() {
       {mine && (
         <div className="mx-3.5 mt-2.5">
           <Banner tone="ink" icon="mic" note="Borrower hears you">
-            You&apos;re on the call. Ava is muted.
+            You&apos;re on the call.{!isLive && ' Ava is muted.'}
           </Banner>
         </div>
       )}
@@ -38,9 +41,11 @@ export function TranscriptPanel() {
         </div>
       )}
 
-      <TranscriptMessages call={call} />
+      {/* Always mounted, so its audio keeps playing while you look at another call. */}
+      <LiveControls hidden={!isLive} />
+      {isLive ? <TurnTimeline call={call} /> : <TranscriptMessages call={call} />}
 
-      {isBotHandled(call) && <WhisperBar key={call.id} callId={call.id} />}
+      {!isLive && isBotHandled(call) && <WhisperBar key={call.id} callId={call.id} />}
       {mine && <AssistPanel call={call} />}
     </section>
   );

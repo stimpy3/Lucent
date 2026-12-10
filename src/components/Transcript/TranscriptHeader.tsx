@@ -4,11 +4,22 @@ import { Avatar } from '@/components/ui/Avatar/Avatar';
 import { Button } from '@/components/ui/Button/Button';
 import { Icon } from '@/components/ui/Icon/Icon';
 import { Tag } from '@/components/ui/Tag/Tag';
-import { borrowerOf, callerInitials, callerName, clock, deskStatus, elapsed, isBotHandled } from '@/lib/desk';
-import { isFinished, type ReplayCall } from '@/lib/sources/replay';
+import {
+  borrowerOf,
+  callerInitials,
+  callerName,
+  clock,
+  deskStatus,
+  elapsed,
+  isBotHandled,
+  isIdleLive,
+  isReplay,
+} from '@/lib/desk';
+import { isFinished } from '@/lib/sources/replay';
 import { useDesk } from '@/store/desk-store';
+import type { DeskCall } from '@/types/desk';
 
-export function TranscriptHeader({ call }: { call: ReplayCall }) {
+export function TranscriptHeader({ call }: { call: DeskCall }) {
   const take = useDesk((s) => s.take);
   const replayAgain = useDesk((s) => s.replayAgain);
   const borrower = borrowerOf(call);
@@ -32,12 +43,12 @@ export function TranscriptHeader({ call }: { call: ReplayCall }) {
       <span className="rounded-md border border-line px-2.5 py-1.5 font-mono text-sm">
         {clock(elapsed(call))}
       </span>
-      {isFinished(call) && (
+      {isReplay(call) && isFinished(call) && (
         <Button variant="outline" onClick={() => replayAgain(call.id)}>
           Replay again
         </Button>
       )}
-      {isBotHandled(call) && (
+      {isBotHandled(call) && !isIdleLive(call) && (
         <Button onClick={() => take(call.id)}>
           <Icon name="phone" size={14} />
           Join call

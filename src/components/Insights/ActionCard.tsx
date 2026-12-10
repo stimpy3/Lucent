@@ -20,23 +20,25 @@ export function ActionCard({ call }: { call: DeskCall }) {
   return (
     <Card>
       <CardHeader icon="spark" title="Action" subtitle="Chosen by the safety latch" />
-      <CardBody className="gap-1.5">
-        {ALL_ACTIONS.map((action) => {
-          const allowed = call.allowed.includes(action);
-          return (
-            <div
-              key={action}
-              className={cn(
-                'flex items-center gap-2 rounded-lg border px-3 py-2 text-body font-semibold first-letter:uppercase',
-                action === current ? 'border-ink bg-ink text-surface' : 'border-line',
-                !allowed && 'bg-surface-sunken text-muted line-through',
-              )}
-            >
-              <span className="flex-1 first-letter:uppercase">{action}</span>
-              {ESCALATION.includes(action) && <Tag tone={allowed ? 'accent' : 'neutral'}>pressure</Tag>}
-            </div>
-          );
-        })}
+      <CardBody className="gap-2">
+        <div className="grid grid-cols-2 gap-1.5">
+          {ALL_ACTIONS.map((action) => {
+            const allowed = call.allowed.includes(action);
+            return (
+              <div
+                key={action}
+                className={cn(
+                  'flex flex-col items-start gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold',
+                  action === current ? 'border-ink bg-ink text-surface' : 'border-line',
+                  !allowed && 'bg-surface-sunken text-muted line-through',
+                )}
+              >
+                <span className="first-letter:uppercase">{action}</span>
+                {ESCALATION.includes(action) && <Tag tone={allowed ? 'accent' : 'neutral'}>pressure</Tag>}
+              </div>
+            );
+          })}
+        </div>
         {someBlocked && <p className="text-xs text-muted">{lockReason(call)}</p>}
       </CardBody>
     </Card>
