@@ -38,7 +38,7 @@ DATA = ROOT / "data"
 # Which features the model listens through (9 Dec): LUCENT_FEATS=wavlm (default, v1) or e2v_large
 # (emotion2vec+ large, scripts/extract_e2v.py). Same layout: (steps of 0.1 s, 3 layers, FEAT_DIM).
 FEAT_NAME = os.environ.get("LUCENT_FEATS", "wavlm")
-FEAT_DIMS = {"wavlm": 768, "e2v_large": 1024}
+FEAT_DIMS = {"wavlm": 768, "e2v_large": 1024, "e2v_large_live": 1024}   # _live: extract_e2v.py --live
 FEAT_DIM = FEAT_DIMS[FEAT_NAME]
 FEATS = DATA / "feats" / FEAT_NAME
 STATES = ["calm", "angry", "distressed"]

@@ -24,6 +24,7 @@ import types
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 import torch.nn.functional as F  # noqa: E402
@@ -99,17 +100,23 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--live", action="store_true",
+                    help="cut features the way a live call does (slower); folder e2v_large_live, train with LUCENT_FEATS=e2v_large_live")
     a = ap.parse_args()
     items = jobs(a.limit)
 
+    out = OUT.with_name("e2v_large_live") if a.live else OUT
+
     def dst(it):
-        return OUT / it[1] / Path(it[0]).with_suffix(".npy")
+        return out / it[1] / Path(it[0]).with_suffix(".npy")
 
     todo = [it for it in items if not dst(it).exists()]
     print(f"emotion2vec+: {len(todo)} of {len(items)} files to do", flush=True)
     if not todo:
         return
-    fx = E2VFeats("cuda")
+    fx = E2VFeats("cuda" if torch.cuda.is_available() else "cpu")
+    if a.live:
+        from lucent.pipeline import live_features
     dl = torch.utils.data.DataLoader(Clips(todo), batch_size=None, num_workers=a.workers, prefetch_factor=8)
     empty, t = [], time.time()
     for k, (i, x) in enumerate(dl):
@@ -119,7 +126,11 @@ def main():
             continue
         d = dst(todo[i])
         d.parent.mkdir(parents=True, exist_ok=True)
-        np.save(d, fx(x))
+        h = live_features(fx.frames, x) if a.live else fx(x)
+        if h is None:       # no second of it counts as speech
+            empty.append(f"{todo[i][1]}:{todo[i][0]}")
+            continue
+        np.save(d, h.astype(np.float16))
         if (k + 1) % 2000 == 0:
             el = time.time() - t
             print(f"  {k + 1}/{len(todo)}  {el / 60:.1f} min, ~{el / (k + 1) * (len(todo) - k - 1) / 60:.0f} min left",

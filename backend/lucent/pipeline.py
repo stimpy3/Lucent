@@ -231,7 +231,7 @@ class E2VGruDetector(Detector):
         self.dev = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.fx = E2VFeats(self.dev)
         self.gru = load_call_model(model_dir, self.dev).eval()
-        if getattr(self.gru, "feats", "wavlm") != "e2v_large":
+        if not getattr(self.gru, "feats", "wavlm").startswith("e2v_large"):
             raise ValueError(f"{model_dir} was not trained on emotion2vec+ features")
         self.m = float(m)
         self.name = f"emotion2vec+ features + our GRU ({Path(model_dir).name}{'' if memory else ', no memory'})"
@@ -245,6 +245,28 @@ class E2VGruDetector(Detector):
     @torch.no_grad()
     def features(self, window, n_new):
         return pool_newest(self.fx.frames(window), n_new)       # frames: (n, 3, 1024)
+
+
+class _Recorder(Detector):
+    """A detector that only keeps what the model would have been given."""
+
+    def __init__(self, frames):
+        self.frames, self.kept, self.m = frames, [], 1.0
+
+    def infer(self, window, n_new, hidden):
+        self.kept.append(pool_newest(self.frames(window), n_new))
+        return np.array([1.0, 0.0, 0.0]), None, None
+
+
+def live_features(frames, x):
+    """Training features cut exactly as a live call cuts them, because it is a live call: every second,
+    the telephone-line version of the last 3 s goes to `frames` (audio -> (n, layers, dim) at 50 per s)
+    and the newest second's 0.1 s steps are kept; silent seconds are skipped. Returns (steps, layers,
+    dim) as a numpy array, or None if nothing in the clip counts as speech."""
+    rec = _Recorder(frames)
+    x = np.concatenate([x, np.zeros((-len(x)) % SR, np.float32)])
+    Call(rec).feed(x)
+    return torch.cat(rec.kept).cpu().numpy() if rec.kept else None
 
 
 def _tags(tagger, sc):
