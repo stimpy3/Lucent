@@ -32,6 +32,8 @@ export function TalkPage() {
   /** The last second already checked for a finished turn. */
   const seen = useRef(0);
   const greeted = useRef(false);
+  /** The borrower has said something Ava has not answered. */
+  const waiting = useRef(false);
   const handed = useRef(false);
 
   useEffect(() => {
@@ -61,12 +63,16 @@ export function TalkPage() {
     speak(`ask_date_${lang}`);
   }, [engine, running, lang, speak]);
 
-  // After each finished turn, and when the call locks, ask the backend what she says.
+  // Once the borrower has been quiet for a whole second (a short pause is not the end of a sentence),
+  // and when the call locks, ask the backend what she says.
   useEffect(() => {
     const fresh = records.filter((r) => r.t > seen.current);
     if (!fresh.length) return;
     seen.current = fresh[fresh.length - 1].t;
-    if (handed.current || !fresh.some((r) => r.turn || r.latched)) return;
+    if (fresh.some((r) => r.speech)) waiting.current = true;
+    const finished = waiting.current && !fresh[fresh.length - 1].speech;
+    if (handed.current || !(finished || fresh.some((r) => r.latched))) return;
+    waiting.current = false;
     setThinking(true);
     send<{ line: string | null; text?: string; why?: string; refused?: boolean; handoff?: boolean }>(
       `reply?lang=${lang}`,
@@ -85,6 +91,7 @@ export function TalkPage() {
     seen.current = 0;
     greeted.current = false;
     handed.current = false;
+    waiting.current = false;
     setLog([]);
     setPressure(false);
     void start(false, false);
