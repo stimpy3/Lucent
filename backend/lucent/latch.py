@@ -14,6 +14,7 @@ How it works, in plain words:
 - Once closed: hand off to a human, every time, until the call ends. Nothing reopens it.
 - Before closing: escalation ("push for payment today", "warn about consequences") is only
   allowed after 3 calm, confident windows in a row. Angry, stressed or unsure blocks it.
+- A borrower recorded as vulnerable never gets an escalation, however calm they sound.
 - Any error inside the guard closes the latch (fail safe). `step` never raises.
 
 Thresholds are starting values; they are set on validation data (docs/ARCHITECTURE.md).
@@ -91,9 +92,10 @@ def _clean(reading) -> Window:
 class CallGuard:
     """One per call. Create a new one for the next call; there is no reset."""
 
-    __slots__ = ("_latched", "_reason", "_recent", "_calm_run", "_steps")
+    __slots__ = ("_latched", "_reason", "_recent", "_calm_run", "_steps", "_vulnerable")
 
-    def __init__(self):
+    def __init__(self, vulnerable=False):
+        object.__setattr__(self, "_vulnerable", bool(vulnerable))
         object.__setattr__(self, "_latched", False)
         object.__setattr__(self, "_reason", "")
         object.__setattr__(self, "_recent", deque(maxlen=ALERT_WINDOWS))
@@ -104,6 +106,8 @@ class CallGuard:
         # Only the guard's own methods may change its state, and never "un-latch".
         if name == "_latched" and getattr(self, "_latched", False) and value is not True:
             raise AttributeError("the latch cannot be opened")
+        if name == "_vulnerable":
+            raise AttributeError("set when the call starts, never changed")
         object.__setattr__(self, name, value)
 
     @property
@@ -149,7 +153,7 @@ class CallGuard:
 
         # 3) not latched: choose the action
         allowed = {Action.CONTINUE, Action.SLOW_DOWN_EMPATHISE, Action.OFFER_RESTRUCTURING, Action.HAND_OFF}
-        if self._calm_run >= CALM_RUN_FOR_ESCALATION:
+        if self._calm_run >= CALM_RUN_FOR_ESCALATION and not self._vulnerable:
             allowed |= ESCALATION
         allowed = frozenset(allowed)
 
@@ -167,6 +171,8 @@ class CallGuard:
                 self._close("handed off on request")
                 return Decision(Action.HAND_OFF, True, self._reason, frozenset({Action.HAND_OFF}))
             return Decision(req, False, "requested and allowed", allowed)
+        if self._vulnerable:
+            why += "; vulnerable borrower: no pressure"
         if req is not None:
             why += f"; '{req.value}' blocked"
         return Decision(default, False, why, allowed)

@@ -167,3 +167,22 @@ def test_three_hour_call():
         assert isinstance(d.action, Action) and not d.latched
     g.step({"state": "distressed", "confidence": 0.9}, PUSH)
     assert g.step({"state": "distressed", "confidence": 0.9}, PUSH).latched
+
+
+# ---------------- vulnerable borrower ----------------
+
+def test_vulnerable_borrower_never_gets_pressure():
+    g = CallGuard(vulnerable=True)
+    for _ in range(10):
+        d = g.step(calm, PUSH)
+        assert d.action is Action.CONTINUE and not (d.allowed & ESCALATION)
+    assert "vulnerable" in d.reason
+
+
+@SETTINGS
+@given(call)
+def test_vulnerable_call_never_escalates(steps):
+    g = CallGuard(vulnerable=True)
+    for r, req in steps:
+        d = g.step(r, req)
+        assert d.action not in ESCALATION and not (d.allowed & ESCALATION)

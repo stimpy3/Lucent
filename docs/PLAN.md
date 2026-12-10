@@ -23,7 +23,7 @@ T11 API ─ T12 middleware ─ T13 upload ─ T14 desk actions ─ T15 one latch
 
 ### Phase A: safety and input (10–11 Dec, this laptop)
 
-- [ ] **T1 Vulnerable borrower in the latch** (row 2, S). Done when a vulnerable call can never get a pressure action. Check: unit test and `fuzz_latch.py`. Files: `latch.py`, `pipeline.py`, their tests.
+- [x] **T1 Vulnerable borrower in the latch** (row 2, S). Done when a vulnerable call can never get a pressure action. Check: unit test and `fuzz_latch.py`. Files: `latch.py`, `pipeline.py`, their tests.
 - [ ] **T2 Resigned closes the latch** (row 1, S). Done when two resigned readings in three lock the call. Check: unit test with made-up readings. Files: `brief_states.py`, `pipeline.py`, tests.
 - [ ] **T3 Bad audio goes to a person** (row 5, S). Done when clipped or dropped-out audio is reported as poor. Check: test with a clipped and a broken signal. Files: `pipeline.py`, tests, dev page reading stage.
 - [ ] **T4 Silence and sudden-calm flags** (row 4, M). Done when 8 s of silence after a question, or anger followed at once by flat calm, raises a flag. Check: one test each. Crying stays off without the tagger weights. Needs T3.

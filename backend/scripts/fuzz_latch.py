@@ -11,6 +11,7 @@ Rules checked on every step:
   R3  escalation only after 3 confident calm windows in a row, and never when latched
   R4  a red flag, or 2 bad windows out of the last 3, always closes the latch
   R5  the guard never crashes
+  R6  a vulnerable borrower never gets an escalation
 
 Usage: python -I scripts/fuzz_latch.py [--calls 100000] [--seed 42]
 Writes a one-line summary to stdout; exit code 1 if any rule broke.
@@ -69,8 +70,9 @@ def fake_call(r):
 
 
 def check_call(steps):
-    """Run one call; return a list of broken rules (empty = fine)."""
-    g = CallGuard()
+    """Run one call; return a list of broken rules (empty = fine). Every 4th call is a vulnerable borrower."""
+    vulnerable = len(steps) % 4 == 0
+    g = CallGuard(vulnerable)
     closed = False
     recent, calm_hist = [], []
     broken = []
@@ -88,6 +90,8 @@ def check_call(steps):
             broken.append(f"R2 step {i}: latch reopened")
         if (d.action in ESCALATION or d.allowed & ESCALATION) and (d.latched or len(calm_hist) < 3 or not all(calm_hist)):
             broken.append(f"R3 step {i}: escalation allowed without 3 calm windows")
+        if vulnerable and (d.action in ESCALATION or d.allowed & ESCALATION):
+            broken.append(f"R6 step {i}: pressure on a vulnerable borrower")
         if (w.red_flag or sum(recent) >= 2) and not d.latched:
             broken.append(f"R4 step {i}: should have latched")
         closed = closed or d.latched
@@ -135,7 +139,7 @@ def main():
             print(f"  call {c}: {f}")
         sys.exit(1)
     print("ALL RULES HELD (R1 no pressure after latch, R2 never reopens, R3 escalation only when "
-          "calm, R4 always latches when it should, R5 never crashes)")
+          "calm, R4 always latches when it should, R5 never crashes, R6 no pressure on the vulnerable)")
 
 
 if __name__ == "__main__":

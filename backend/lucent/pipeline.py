@@ -252,12 +252,12 @@ class Call:
     A turn = a run of speaking seconds; when it ends (a silent second, or finish()), the record also
     carries turn = {start, end, state, confidence}: the state from the turn's averaged, scaled readings."""
 
-    def __init__(self, det: Detector, tagger=None, trace=False):
+    def __init__(self, det: Detector, tagger=None, trace=False, vulnerable=False):
         self.det = det
         self.trace = trace          # dev page: each record also carries every stage's inputs and outputs
         self.tagger = tagger        # lucent/tagger.py SoundTagger or None (9 Dec): crying red flag + sound tags
         self.cry_run = 0            # speaking seconds in a row with crying above CRY_CUT
-        self.guard = CallGuard()
+        self.guard = CallGuard(vulnerable)
         self.audio = np.zeros(0, np.float32)
         self.done = 0               # samples already turned into readings
         self.hidden = None
