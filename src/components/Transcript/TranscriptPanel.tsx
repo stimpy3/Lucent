@@ -1,7 +1,7 @@
 'use client';
 
 import { AssistPanel } from '@/components/AssistPanel/AssistPanel';
-import { Icon } from '@/components/ui/Icon/Icon';
+import { Banner } from '@/components/ui/Banner/Banner';
 import { isHandledByAi, isMine } from '@/lib/calls';
 import { useSelectedCall } from '@/store/use-selected-call';
 import { TranscriptHeader } from './TranscriptHeader';
@@ -17,19 +17,15 @@ export function TranscriptPanel() {
       <TranscriptHeader call={call} />
 
       {mine && (
-        <div className="mx-3.5 mt-2.5 flex items-center gap-3 rounded-lg bg-ink px-3.5 py-2.5 text-body text-surface">
-          <span className="grid size-6.5 place-items-center rounded-full bg-accent text-ink">
-            <Icon name="mic" size={14} />
-          </span>
-          <span className="flex-1 font-semibold">
+        <div className="mx-3.5 mt-2.5">
+          <Banner tone="ink" icon="mic" note="Customer hears you">
             You&apos;re on the call. Ava is muted and drafting suggestions.
-          </span>
-          <span className="text-xs text-muted-inverse">Customer hears you</span>
+          </Banner>
         </div>
       )}
       {call.status === 'human' && !mine && (
-        <div className="mx-3.5 mt-2.5 rounded-lg bg-accent-soft px-3.5 py-2.5 text-body font-semibold text-accent-ink-deep">
-          {call.agent} is on this call. You&apos;re listening in.
+        <div className="mx-3.5 mt-2.5">
+          <Banner tone="accent">{call.agent} is on this call. You&apos;re listening in.</Banner>
         </div>
       )}
 
