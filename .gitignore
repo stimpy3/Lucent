@@ -25,3 +25,6 @@ __pycache__/
 
 # Figures are rebuilt by scripts/make_report.py
 backend/results/figures/
+
+# Ava's lines as audio: rebuilt by backend/scripts/render_voice.py
+frontend/public/voice/

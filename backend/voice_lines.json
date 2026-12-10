@@ -1,0 +1,14 @@
+{
+  "note": "PLACEHOLDER lines written for testing. Replace the text with the sales team's lines, then run scripts/render_voice.py.",
+  "lines": [
+    { "id": "greet_hi", "lang": "hi", "action": "continue", "asks": false, "label": "Greet (Hindi)", "text": "नमस्ते, मैं एवा, जे पी मोहन से बोल रही हूँ।" },
+    { "id": "ask_date_hi", "lang": "hi", "action": "continue", "asks": true, "label": "Ask for a date (Hindi)", "text": "आपकी पाँच हज़ार की ई एम आई बाकी है। क्या शुक्रवार तक भुगतान हो जाएगा?" },
+    { "id": "empathise_hi", "lang": "hi", "action": "slow down and empathise", "asks": true, "label": "Empathise (Hindi)", "text": "मैं समझ सकती हूँ। आराम से बताइए, क्या हुआ है?" },
+    { "id": "restructure_hi", "lang": "hi", "action": "offer restructuring", "asks": true, "label": "Offer restructuring (Hindi)", "text": "क्या तारीख आगे बढ़ाने या छोटी किस्त से मदद मिलेगी?" },
+    { "id": "handoff_hi", "lang": "hi", "action": "hand off to a human", "asks": false, "label": "Hand over (Hindi)", "text": "मैं आपकी बात हमारे साथी से करवाती हूँ। अभी आपसे कोई भुगतान नहीं माँगा जाएगा।" },
+    { "id": "push_hi", "lang": "hi", "action": "push for payment today", "asks": true, "label": "Push for today (Hindi)", "text": "क्या आप आज ही भुगतान कर सकती हैं?" },
+    { "id": "ask_date_en", "lang": "en", "action": "continue", "asks": true, "label": "Ask for a date (English)", "text": "Your instalment of five thousand is pending. Will it be paid by Friday?" },
+    { "id": "empathise_en", "lang": "en", "action": "slow down and empathise", "asks": true, "label": "Empathise (English)", "text": "I understand. Take your time and tell me what has happened." },
+    { "id": "handoff_en", "lang": "en", "action": "hand off to a human", "asks": false, "label": "Hand over (English)", "text": "I will connect you to a colleague. Nobody will ask you for a payment now." }
+  ]
+}

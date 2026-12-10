@@ -31,11 +31,18 @@ export function useDevSession() {
   const [backlog, setBacklog] = useState(0);
   const wave = useRef(new Float32Array(SHOWN_SAMPLES));
   const close = useRef<(() => void) | null>(null);
+  /** The agent's line that is playing. Nothing is analysed meanwhile, so it is never read as the speaker. */
+  const [speaking, setSpeaking] = useState<string | null>(null);
+  const muted = useRef(false);
+  const player = useRef<HTMLAudioElement | null>(null);
   /** Changes on every start and stop, so late replies from an old run are dropped. */
   const run = useRef(0);
 
   const stop = useCallback(() => {
     run.current++;
+    player.current?.pause();
+    muted.current = false;
+    setSpeaking(null);
     close.current?.();
     close.current = null;
     setRunning(false);
@@ -44,7 +51,7 @@ export function useDevSession() {
   useEffect(() => stop, [stop]);
 
   const start = useCallback(
-    async (pushy: boolean) => {
+    async (pushy: boolean, vulnerable: boolean) => {
       stop();
       const id = run.current;
       setRunning(true);
@@ -85,7 +92,7 @@ export function useDevSession() {
           const buffer = wave.current;
           buffer.copyWithin(0, chunk.length);
           buffer.set(chunk, buffer.length - chunk.length);
-          if (!ready) return;
+          if (!ready || muted.current) return;
           pending.push(chunk);
           queued += chunk.length;
           void send();
@@ -101,7 +108,10 @@ export function useDevSession() {
 
       // The waveform runs even if the backend is down.
       try {
-        const info = await post<DevEngine>(pushy ? 'dev/start?pushy=1' : 'dev/start');
+        const flags = new URLSearchParams();
+        if (pushy) flags.set('pushy', '1');
+        if (vulnerable) flags.set('vulnerable', '1');
+        const info = await post<DevEngine>(`dev/start?${flags}`);
         if (id !== run.current) return;
         setEngine(info);
         ready = true;
@@ -112,5 +122,29 @@ export function useDevSession() {
     [stop],
   );
 
-  return { running, engine, records, error, backlog, wave, start, stop };
+  /** Plays one of the agent's lines. After a question, the backend is told silence now counts. */
+  const say = useCallback(async (url: string, id: string, asks: boolean) => {
+    player.current?.pause();
+    const audio = new Audio(url);
+    player.current = audio;
+    muted.current = true;
+    setSpeaking(id);
+    const done = () => {
+      if (player.current !== audio) return;
+      muted.current = false;
+      setSpeaking(null);
+    };
+    audio.onended = () => {
+      done();
+      if (asks) post('dev/asked').catch((e: Error) => setError(e.message));
+    };
+    try {
+      await audio.play();
+    } catch (e) {
+      done();
+      setError(`Could not play the line: ${(e as Error).message}`);
+    }
+  }, []);
+
+  return { running, engine, records, error, backlog, wave, speaking, start, stop, say };
 }

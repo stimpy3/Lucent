@@ -1,6 +1,6 @@
 // Passes the browser's requests on to the Lucent demo server (the backend sends no CORS headers).
 const BACKEND = 'http://127.0.0.1:8765';
-const ALLOWED = { GET: ['events', 'audio'], POST: ['start', 'stop', 'dev/start', 'dev/audio'] };
+const ALLOWED = { GET: ['events', 'audio'], POST: ['start', 'stop', 'dev/start', 'dev/audio', 'dev/asked'] };
 
 type Context = { params: Promise<{ path: string[] }> };
 

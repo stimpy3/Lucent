@@ -85,7 +85,9 @@ Scripted only, not detected by any model: red flags, the collector tone flag, tr
 
 `GET /events` (server-sent events), `GET /audio` (file mode), `POST /start`, `POST /stop`.
 
-Dev page: `POST /dev/start` (add `?pushy=1` for a bot that keeps asking for payment), then `POST /dev/audio` with raw 16 kHz float32 audio; the reply holds one record per new second, each with a `trace` of every stage.
+Ava's voice: the lines in `backend/voice_lines.json` are turned into audio once by `scripts/render_voice.py` (Kokoro-82M, synthetic). The dev page plays them, analyses nothing meanwhile, and calls `POST /dev/asked` after a question.
+
+Dev page: `POST /dev/start` (add `?pushy=1` for a bot that keeps asking for payment, `vulnerable=1` for a vulnerable borrower), then `POST /dev/audio` with raw 16 kHz float32 audio; the reply holds one record per new second, each with a `trace` of every stage.
 
 Messages: `start {m, device, engine}`, `second`, `turn`, `end {saved}`, `error {message}`.
 

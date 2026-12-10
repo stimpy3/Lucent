@@ -9,6 +9,7 @@ import type { DevEngine, DevRecord } from '@/lib/dev/types';
 import { useDevSession } from '@/lib/dev/use-dev-session';
 import { ALL_ACTIONS } from '@/lib/guard';
 import { LATENCY_BUDGET_MS, summarise } from '@/lib/latency';
+import { AgentVoice } from './AgentVoice';
 import { Bars, Heatmap, LoudnessBars, Spectrum, Waveform } from './plots';
 import { Stage } from './Stage';
 
@@ -277,8 +278,9 @@ function Stages({
 }
 
 export function DevPage() {
-  const { running, engine, records, error, backlog, wave, start, stop } = useDevSession();
+  const { running, engine, records, error, backlog, wave, speaking, start, stop, say } = useDevSession();
   const [pushy, setPushy] = useState(false);
+  const [vulnerable, setVulnerable] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
 
   const index = picked === null ? records.length - 1 : records.findIndex((r) => r.t === picked);
@@ -299,7 +301,7 @@ export function DevPage() {
             onClick={() => {
               setPicked(null);
               if (running) stop();
-              else void start(pushy);
+              else void start(pushy, vulnerable);
             }}
           >
             {running ? 'Stop' : 'Start microphone'}
@@ -312,6 +314,15 @@ export function DevPage() {
               onChange={(event) => setPushy(event.target.checked)}
             />
             Bot keeps asking to push for payment
+          </label>
+          <label className="flex items-center gap-1.5 text-xs">
+            <input
+              type="checkbox"
+              checked={vulnerable}
+              disabled={running}
+              onChange={(event) => setVulnerable(event.target.checked)}
+            />
+            Vulnerable borrower
           </label>
           <span className="ml-auto font-mono text-2xs text-muted">
             {engine ? `${engine.engine} · ${engine.device} · m = ${engine.m}` : 'no backend session'}
@@ -339,6 +350,13 @@ export function DevPage() {
             )}
           </div>
         )}
+
+        <AgentVoice
+          record={records.findLast((r) => r.speech || r.latched)}
+          running={running}
+          speaking={speaking}
+          onSay={say}
+        />
 
         <div className="grid grid-cols-2 items-start gap-3">
           <Stage id="mic" step={1} className="col-span-2" note={running ? 'live · last 5 s' : 'stopped'}>

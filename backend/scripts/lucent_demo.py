@@ -19,6 +19,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
@@ -135,12 +136,20 @@ class DevSession:
         self.call, self.requested = None, None
         self.lock = threading.Lock()
 
-    def start(self, pushy=False):
+    def start(self, pushy=False, vulnerable=False):
         with self.lock:
-            self.call = Call(self.det, self.tagger, trace=True)
+            self.call = Call(self.det, self.tagger, trace=True, vulnerable=vulnerable)
             self.requested = "push for payment today" if pushy else None
         return {"engine": self.det.name, "encoder": self.det.encoder, "device": self.det.dev, "m": self.det.m,
                 "gru": hasattr(self.det, "gru"), "tagger": self.tagger is not None}
+
+    def asked(self):
+        """The agent finished a question: silence from here counts."""
+        with self.lock:
+            if self.call is None:
+                raise ValueError("no dev session: call /dev/start first")
+            self.call.asked()
+        return {}
 
     def feed(self, body):
         x = np.frombuffer(body, "<f4")
@@ -205,9 +214,16 @@ def make_handler(runner, hub, audio_bytes, page, dev):
                 self._json(500, {"error": f"{type(e).__name__}: {e}"})
 
         def do_POST(self):
-            if self.path in ("/dev/start", "/dev/start?pushy=1"):
+            url = urlsplit(self.path)
+            if url.path == "/dev/start":
                 runner.end()      # the desk run and the dev page share one model
-                self._json(200, dev.start(pushy=self.path.endswith("pushy=1")))
+                flags = parse_qs(url.query)
+                self._json(200, dev.start(pushy="pushy" in flags, vulnerable="vulnerable" in flags))
+            elif url.path == "/dev/asked":
+                try:
+                    self._json(200, dev.asked())
+                except ValueError as e:
+                    self._json(400, {"error": str(e)})
             elif self.path == "/dev/audio":
                 self._dev_audio()
             elif self.path == "/start":
