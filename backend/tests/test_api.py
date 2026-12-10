@@ -40,7 +40,8 @@ def send(client, call, body):
 
 def test_health(client):
     assert client.get("/health").json() == {"ok": True, "engine": "stand-in", "device": "cpu", "m": 1.0,
-                                            "encoder": "stand-in", "gru": False, "tagger": False}
+                                            "encoder": "stand-in", "gru": False, "tagger": False,
+                                            "recognizer": None}
 
 
 def test_two_calls_do_not_share_a_latch(client):
@@ -110,3 +111,56 @@ def test_collector_tone(tmp_path):
     for p, tone in (((0.05, 0.9, 0.05), "pressuring"), ((0.9, 0.05, 0.05), "respectful")):
         with TestClient(create_app(detector(p), runs_dir=tmp_path)) as c:
             assert c.post("/collector/tone", content=wav(4)).json()["tone"] == tone
+
+
+class Hears:
+    """Stand-in speech recogniser."""
+
+    def __init__(self, text):
+        self.heard, self.said = [], text
+
+    def text(self, audio, lang):
+        self.heard.append((len(audio) / SR, lang))
+        return self.said
+
+
+def talk(tmp_path, recognizer, **params):
+    """Two seconds of speech, then quiet to end the turn; returns (client, call id, records)."""
+    c = TestClient(create_app(detector(), runs_dir=tmp_path, recognizer=recognizer))
+    call = start(c, **params)
+    records = send(c, call, audio(2) + np.zeros(SR, "<f4").tobytes()).json()["records"]
+    return c, call, records
+
+
+def test_ava_replies_to_a_finished_turn(tmp_path):
+    ears = Hears("I have no money this month")
+    c, call, _ = talk(tmp_path, ears)
+    reply = c.post(f"/calls/{call}/reply", params={"lang": "en"}).json()
+    assert reply["line"] == "restructure_en" and reply["text"] == ears.said and reply["intent"] == "cant_pay"
+    assert ears.heard == [(2.0, "en")]
+    assert c.post(f"/calls/{call}/reply").json()["line"] is None      # the same turn is answered once
+
+
+def test_words_never_reach_the_safety_path(tmp_path):
+    runs = []
+    for ears in (None, Hears("I am in terrible distress, help me")):
+        c, call, records = talk(tmp_path, ears)
+        c.post(f"/calls/{call}/reply")
+        records += send(c, call, audio(3)).json()["records"]
+        runs.append([{k: v for k, v in r.items() if k not in ("ms", "trace")} for r in records])
+    assert runs[0] == runs[1]
+
+
+def test_without_a_recognizer_the_reply_says_so(tmp_path):
+    c, call, _ = talk(tmp_path, None)
+    response = c.post(f"/calls/{call}/reply")
+    assert response.status_code == 503 and "recognition" in response.json()["error"]
+
+
+def test_silence_after_a_question_is_answered_with_a_handoff(tmp_path):
+    c, call, _ = talk(tmp_path, Hears("yes"))
+    c.post(f"/calls/{call}/reply")
+    c.post(f"/calls/{call}/asked")
+    send(c, call, np.zeros(10 * SR, "<f4").tobytes())
+    assert c.post(f"/calls/{call}/reply", params={"lang": "hi"}).json()["line"] == "handoff_hi"
+    assert c.post(f"/calls/{call}/reply").json()["line"] is None      # said once

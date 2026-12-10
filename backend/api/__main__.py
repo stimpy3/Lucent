@@ -13,6 +13,7 @@ import uvicorn
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from api.app import create_app, decode  # noqa: E402
 from api.sessions import PUSH  # noqa: E402
+from lucent.asr import make_recognizer  # noqa: E402
 from lucent.pipeline import make_detector, make_tagger  # noqa: E402
 
 
@@ -21,6 +22,7 @@ def main():
     ap.add_argument("--engine", choices=["v1", "e2v-base", "e2v-large", "e2v-gru", "e2v-clip"], default="e2v-base")
     ap.add_argument("--model", default="calls_e2v_s42", help="for --engine e2v-gru: folder in models/")
     ap.add_argument("--m", type=float, help="distressed scaling factor; each engine has a default")
+    ap.add_argument("--asr", choices=["small", "base", "none"], default="small", help="speech recognition for Ava")
     ap.add_argument("--cpu", action="store_true", help="run on the CPU (the brief's latency target)")
     src = ap.add_mutually_exclusive_group()
     src.add_argument("--file", help="audio file for the desk's live line")
@@ -40,7 +42,11 @@ def main():
         det.m = a.m
     tagger = make_tagger(dev)
     print("sound tagger on: crying locks the call" if tagger else "no tagger weights: the crying flag is off", flush=True)
-    app = create_app(det, tagger, wav=wav, mic=a.mic, requested=PUSH if a.pushy_bot else None, save_audio=a.save_audio)
+    recognizer = make_recognizer(a.asr, dev)
+    print(f"speech recognition: {recognizer.name}" if recognizer else "speech recognition off: Ava cannot hear words",
+          flush=True)
+    app = create_app(det, tagger, wav=wav, mic=a.mic, requested=PUSH if a.pushy_bot else None, save_audio=a.save_audio,
+                     recognizer=recognizer)
     print(f"API on http://{a.host}:{a.port} (engine: {det.name}, device: {det.dev}). Ctrl+C to stop.", flush=True)
     uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
 

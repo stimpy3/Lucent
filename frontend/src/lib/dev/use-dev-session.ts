@@ -12,8 +12,13 @@ const SHOWN_SAMPLES = SAMPLE_RATE * 5;
 /** Seconds of results kept for the timeline. */
 const KEPT_RECORDS = 300;
 
-async function post<T>(path: string, body?: Float32Array<ArrayBuffer>): Promise<T> {
-  const response = await fetch(`${LIVE_API}/${path}`, { method: 'POST', body });
+async function post<T>(path: string, body?: Float32Array<ArrayBuffer> | object): Promise<T> {
+  const json = body !== undefined && !ArrayBuffer.isView(body);
+  const response = await fetch(`${LIVE_API}/${path}`, {
+    method: 'POST',
+    headers: json ? { 'Content-Type': 'application/json' } : undefined,
+    body: json ? JSON.stringify(body) : (body as Float32Array<ArrayBuffer> | undefined),
+  });
   const text = await response.text();
   if (!response.ok) {
     if (response.status === 502) throw new Error('The backend is not running.');
@@ -152,5 +157,12 @@ export function useDevSession() {
     }
   }, []);
 
-  return { running, engine, records, error, backlog, wave, speaking, start, stop, say };
+  /** A request about this session's call, such as `reply` or `mode`. Null when there is none. */
+  const send = useCallback(
+    <T,>(path: string, body?: object) =>
+      callId.current ? post<T>(`calls/${callId.current}/${path}`, body) : Promise.resolve(null as T | null),
+    [],
+  );
+
+  return { running, engine, records, error, backlog, wave, speaking, start, stop, say, send };
 }

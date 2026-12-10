@@ -9,6 +9,8 @@ export interface DevEngine {
   /** The engine runs our own GRU, so its layers can be shown. */
   gru: boolean;
   tagger: boolean;
+  /** Name of the speech recogniser, or null when Ava cannot hear words. */
+  recognizer: string | null;
 }
 
 export interface DevTrace {

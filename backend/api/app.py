@@ -9,6 +9,7 @@ import io
 import json
 import logging
 import queue
+import threading
 import time
 from pathlib import Path
 
@@ -20,7 +21,8 @@ from pydantic import BaseModel, StrictBool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api.live import Hub, Runner
-from api.sessions import Sessions
+from api.sessions import PUSH, Sessions
+from lucent.asr import LANGUAGES
 from lucent.pipeline import SR, Call
 
 log = logging.getLogger("lucent")
@@ -62,13 +64,15 @@ def as_wav(x):
     return buffer.getvalue()
 
 
-def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio=False, runs_dir=ROOT / "data" / "runs"):
+def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio=False, runs_dir=ROOT / "data" / "runs",
+               recognizer=None):
     app = FastAPI(title="Lucent", version="1")
     sessions = Sessions(det, tagger)
     hub = Hub()
     runner = Runner(det, hub, Path(runs_dir), tagger=tagger, wav=wav, mic=mic, requested=requested,
                     save_audio=save_audio, model_lock=sessions.lock)
     app.state.sessions, app.state.runner = sessions, runner
+    asr_lock = threading.Lock()
     app.state.audio = None if wav is None else as_wav(wav)
 
     def error(status, message):
@@ -105,7 +109,8 @@ def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio
     @app.get("/health")
     def health():
         return {"ok": True, "engine": det.name, "encoder": det.encoder, "device": det.dev, "m": det.m,
-                "gru": hasattr(det, "gru"), "tagger": tagger is not None}
+                "gru": hasattr(det, "gru"), "tagger": tagger is not None,
+                "recognizer": getattr(recognizer, "name", None)}
 
     # ---- calls whose audio comes over the API ----
 
@@ -134,10 +139,31 @@ def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio
     @app.post("/calls/{call_id}/mode")
     def mode(call_id: str, body: Mode):
         """"Pressure more" or "calm down". Pressure is only ever a request: the latch decides each second."""
-        from api.sessions import PUSH
         with sessions.lock:
             sessions.get(call_id).requested = PUSH if body.pressure else None
         return {}
+
+    @app.post("/calls/{call_id}/reply")
+    def reply(call_id: str, lang: str = "hi"):
+        """What Ava says now: after a finished turn, or once when the call has locked."""
+        if lang not in LANGUAGES:
+            raise ValueError(f"lang must be one of {', '.join(LANGUAGES)}")
+        nothing = {"line": None}
+        with sessions.lock:
+            s = sessions.get(call_id)
+            if recognizer is None:
+                raise HTTPException(503, "speech recognition is not set up: run python -m lucent.asr small")
+            clip = s.unanswered()
+            if clip is None and (not s.call.guard.latched or s.dialog.handed):
+                return nothing
+        text = ""
+        if clip is not None:
+            with asr_lock:      # its own lock: recognition never delays the per-second updates
+                text = recognizer.text(clip, lang)
+        with sessions.lock:
+            answer = s.dialog.reply(text, lang, s.state, s.action, s.allowed, s.call.guard.latched,
+                                    s.requested == PUSH)
+        return {**answer, "text": text, "state": s.state}
 
     @app.post("/calls/{call_id}/stop")
     def stop_call(call_id: str):

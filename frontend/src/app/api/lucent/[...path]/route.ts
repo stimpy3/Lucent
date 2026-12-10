@@ -2,7 +2,7 @@
 const BACKEND = 'http://127.0.0.1:8765';
 const ALLOWED = {
   GET: /^(events|audio|health)$/,
-  POST: /^(start|stop|audio|collector\/tone|calls|calls\/C-\d+\/(audio|asked|mode|stop|turn))$/,
+  POST: /^(start|stop|audio|collector\/tone|calls|calls\/C-\d+\/(audio|asked|mode|stop|reply))$/,
 };
 
 type Context = { params: Promise<{ path: string[] }> };

@@ -16,6 +16,13 @@ export function Header() {
       >
         Dev
       </Link>
+      <Link
+        href="/talk"
+        title="Speak with Ava: she answers aloud"
+        className="rounded-control border border-dashed border-ink px-2.5 py-1.5 font-mono text-xs font-medium"
+      >
+        Talk
+      </Link>
       <div className="flex items-center gap-2.5 pr-2">
         <Avatar tone="brand" size="md">
           <Icon name="activity" size={17} strokeWidth={2} />
