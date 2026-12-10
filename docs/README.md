@@ -222,7 +222,7 @@ python scripts/evaluate.py --engine e2v-gru --m 0.4 --split val
 python scripts/evaluate.py --engine e2v-gru --m 0.4 --split test --final
 ```
 
-To retrain on features cut as the live system cuts them: `python -I scripts/extract_e2v.py --live`, then train with `LUCENT_FEATS=e2v_large_live` (see [MODEL.md](MODEL.md)).
+To retrain on features cut as the live system cuts them: `python -I scripts/extract_e2v.py --live`, then train with `LUCENT_FEATS=e2v_large_live` (see [MODEL.md](MODEL.md)). Not yet run on real data, and only the large encoder is handled.
 
 ## Rules
 
