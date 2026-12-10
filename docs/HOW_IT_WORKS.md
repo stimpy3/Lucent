@@ -1,6 +1,8 @@
 # How Lucent works (plain English)
 
 Read this first if you have been away. It explains the whole project in simple words, and holds every decision (labels, latch rules, training choices, metrics) and every training run.
+
+**Update 10 Dec (branch `dev/soumil`):** notes marked "10 Dec" say where something below has changed; section 15 lists what was built. The code now sits in `backend/` (so `lucent/latch.py` below is `backend/lucent/latch.py`), `frontend/` and `docs/`.
 Only 3 other docs: [DATASETS.md](DATASETS.md) (data, split, licences), [JUDGE_QA.md](JUDGE_QA.md) (judges' questions and the research behind them), [../PLAN.md](../PLAN.md) (day plan and demo). Last updated 8 Dec 2026.
 
 Research question: can borrower distress be detected from voice alone on noisy phone audio, with pressure provably blocked in code once it is detected?
@@ -79,6 +81,7 @@ Which dataset emotion becomes which state: [DATASETS.md](DATASETS.md) section 3.
 - How "their own normal" is set (9 Dec, `lucent/brief_states.py`): the first 15 speaking seconds are split into 3 parts of 5 s. Each part gets its average energy (arousal) and its typical loudness (median dB). The 2 parts closest to each other are averaged and the odd one out is dropped. So one unusual 5 s (a shout, a coughing fit, a quiet aside) cannot shift the normal. Made-up check: calm speech with a 5 s shout in the middle gave a normal of −0.01 (old plain average: +0.20, which would have hidden stress for the rest of the call). Not tested on real calls yet; used for the dashboard only.
 - **Voice only. No words.** Phrases like "jo karna hai karo" are never used as a signal. Turn timing (reply length, pause before answering) is allowed because it needs no transcript.
 - Resigned counts as **vulnerability** (option A, chosen 6 Dec). The brief says "a borrower in real hardship must be routed to a human immediately" and no input may produce an escalation action "once distress or vulnerability is detected". So resigned **latches like distress**.
+- **10 Dec:** resigned is still detected and shown and blocks pressure, but **no longer locks the call**. Whether it should lock is undecided (section 6).
 - Accepted cost: more false alarms (tired or naturally quiet people may be handed off). The personal baseline keeps this down; report the false-alarm rate on Svarah.
 - A resigned "haan ji" is never logged as a firm promise to pay.
 - Report: rule-derived, no accuracy claim; shown on the demo's "haan ji" moment.
@@ -99,6 +102,8 @@ Research and papers behind all of this: [JUDGE_QA.md](JUDGE_QA.md).
 | Warn about consequences | Escalation (we added it). Only when calm |
 
 Angry: slow down and listen, both pressure actions blocked while angry, **no** automatic handoff unless the voice starts breaking, a red flag fires, or anger keeps rising after the feedback loop.
+
+**10 Dec:** the hand-off row above now means distressed, crying (switched off for now), anything unsure, or a long stretch of poor audio. Resigned slows the bot down instead (section 6).
 
 **Built 9 Dec: the action ladder** (`lucent/policy.py`). It picks which action to *ask* for; `CallGuard` still has the final word, so it can only make the bot gentler, never pushier.
 
@@ -143,6 +148,23 @@ So the safety bar (≥ 95% caught) is measured on distress that listeners can he
   - The bot script can *ask* for pressure; the latch decides. Every action goes through this one gate.
   - The numbers (0.5, 0.7, 2 of 3, 3 calm) are starting values, set on validation data on Day 6.
 
+**10 Dec: what locks the call now.** This replaces the resigned and red-flag lines above where they differ.
+
+| What is detected | Shown on screen | Pressure | Locks the call |
+|---|---|---|---|
+| Distressed, or unsure (missing, broken, confidence below 0.5): 2 of the last 3 | yes | blocked | **yes** |
+| Crying red flag | switched off (`CRY_CUT = None`), still being tested | | would lock at once |
+| Resigned | yes | blocked while it lasts | no, undecided |
+| Sudden calm after anger | yes | blocked while it lasts | no, undecided |
+| No reply to a question for 8 s | yes | blocked | no, undecided |
+| Poor audio (clipped or dropping) | yes | blocked while it lasts | only after 10 s of it in a row |
+
+- **Poor audio is skipped, like silence:** the model is not asked about it and it is not a bad window. Good audio resets the 10 s count; silence does not. 10 s is a starting value, to be tested.
+- "Blocked while it lasts" means pressure opens again after 3 calm, confident windows. **Open point:** the brief says no input may produce an escalation once distress or vulnerability is detected. For resigned, sudden calm and silence that is only fully true if they lock.
+- To make one of them lock: add it to `LOCKING_STATES` or `LOCKING_FLAGS` in `latch.py` **and** in `frontend/src/lib/guard.ts`.
+- The desk's copy of the latch (`guard.ts`) is held to `latch.py` by `backend/tests/test_latch_sync.py`: both get the same hand-written and 1,500 random calls and must give the same action, lock, reason and allowed actions.
+- A borrower marked vulnerable is never offered pressure, whatever they sound like.
+
 ## 7. How we prove the latch works: fuzz tests
 
 - A program makes up **fake calls**: random lists of states, about 100,000 of them.
@@ -167,6 +189,7 @@ It checks 5 rules: no pressure after the latch, the latch never reopens, pressur
 The 5 planted bugs: reopen when calm, ignore crying, need 3 bad windows instead of 2, allow pressure after the latch, allow pressure after 1 calm window.
 
 Run them yourself:
+(10 Dec: the checked rules now include "crying, 2 bad of 3 or 10 s of poor audio always closes it" and "never any pressure on a vulnerable borrower"; the commands run from `backend/`.)
 - `python -m pytest tests -q` (15 tests incl. Hypothesis property tests, about 1 minute)
 - `python -I scripts/fuzz_latch.py` (100,000 calls, about 6.5 minutes)
 
@@ -418,6 +441,13 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | Sound tagger gave junk on 3 s windows (a laugh read "sawing"), 9 Dec | It was trained on 10 s clips; padding each 3 s window with silence to 10 s fixed it: crying AUC 0.62 → 0.96 on validation (section 14) |
 | Sneezes, sniffs and sighs read as angry by our model (21%, 42%, 24% of calls vs 4% for calm speech), 9 Dec | Measured with a rule set beforehand; coughs and throat clears are fine. Fix planned: skip seconds the tagger marks as sneeze/sniff, like silence (section 14) |
 | **Live laptop mic (8–9 Dec): v1 read a calm person as distressed (0.8–0.98) for a whole minute and handed off at 7 s** | Not loudness, missing high frequencies or clipping (each tested). Room echo explains only part (calm CREMA-D 0.03 → 0.19 with strong echo). Cause: trained only on acted studio clips. Trial fix: emotion2vec+ large (trained on ~42.5k hours of real speech) as a switchable engine; it read the same minute as neutral ~55 of 63 seconds (section 14) |
+| The model heard full-band audio live but was trained on telephone audio (10 Dec) | Live audio now goes through the telephone-line step before the model. False handoffs not re-measured since |
+| Faint noise after silence was read as speech (10 Dec) | A minimum loudness of −55 dBFS on top of the noise-floor rule, with a test |
+| The latch accepted "poor audio" but the pipeline never reported it; once it did, 2 s of bad audio locked the call (10 Dec) | Short bad patches are skipped with no pressure meanwhile; only 10 s in a row hands off (section 6). The 10 s is not tested yet |
+| Two copies of the latch (Python for live calls, TypeScript for scripted calls) could drift apart (10 Dec) | One test feeds both the same readings and fails on any difference (`tests/test_latch_sync.py`) |
+| Locking on resigned, sudden calm and silence uses untuned rules (10 Dec) | They are shown and block pressure but do not lock until the team decides (section 6) |
+| Ava answered while the borrower was still mid-sentence (10 Dec) | She waits for a full silent second |
+| Training features are cut from whole clips, live features from 3 s windows (10 Dec) | `extract_e2v.py --live` cuts them as the live system does. Not yet run on real data, so no result yet |
 
 ## 11. What we report
 
@@ -440,6 +470,8 @@ The model is now better at recognising a calm person as calm instead of upset, w
 - Baselines and leakage checks: section 10.
 - Golden rule for judges: outputs are **estimates, not proof**.
 
+**10 Dec:** the false-handoff numbers in this doc (the 11.5% in section 14 included) were measured on 9 Dec, before these changes, not re-tested yet.
+
 ## 12. Status (8 Dec)
 
 | Done | Next |
@@ -454,6 +486,8 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | Simulated calls; call-trained GRU: memory halves flip-flops and false handoffs | |
 | False handoffs diagnosed (8 Dec): timing shortcut removed; 4 model fixes tested, none helped; label noise found; product boundary set (catch *audible* distress) | Operating point: ~26% false handoffs at ≥ 95% audible-distress recall. Target 10% not reached by the model alone |
 | | Build the pipeline (audio in, action out), resigned rule; then test whether the resigned rule and a longer-lasting-distress latch cut false handoffs further |
+
+**10 Dec:** the pipeline, the stressed and resigned rules and the call desk are built. Open: re-measure false handoffs with the new rules, test crying, decide whether resigned, sudden calm and silence lock, retrain on live-cut features. Full list: [DELIVERABLES.md](DELIVERABLES.md).
 
 ## 13. Where to find things
 
@@ -482,6 +516,12 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | `tests/test_latch.py` | Latch tests (needs `pytest` and `hypothesis==6.130.0`; newer Hypothesis is blocked by Windows Application Control on this laptop) |
 | `scripts/fuzz_latch.py` | 100,000-call fuzz test |
 | `scripts/make_splits.py` rules | [DATASETS.md](DATASETS.md) section 4 |
+| `backend/api/` | 10 Dec: the backend service (FastAPI). Replaces `scripts/lucent_demo.py` and its web page |
+| `backend/lucent/flags.py` | 10 Dec: poor-audio check, sudden-calm and no-reply flags |
+| `backend/lucent/asr.py`, `dialog.py` | 10 Dec: speech recognition and Ava's fixed-line replies |
+| `backend/scripts/evaluate.py`, `backend/lucent/metrics.py` | 10 Dec: writes the results table |
+| `backend/tests/test_latch_sync.py` | 10 Dec: `latch.py` and `guard.ts` must decide alike |
+| [README.md](README.md), [FEATURES.md](FEATURES.md), [ARCHITECTURE.md](ARCHITECTURE.md), [MODEL.md](MODEL.md), [DATA.md](DATA.md), [DEMO.md](DEMO.md), [QA.md](QA.md), [SPEC.md](SPEC.md), [PLAN.md](PLAN.md), [DELIVERABLES.md](DELIVERABLES.md), [REPORT.md](REPORT.md) | 10 Dec: docs added on `dev/soumil` |
 
 ## 14. Training runs log (full numbers)
 
@@ -850,6 +890,7 @@ Notes (confirmed by the numbers above unless marked):
 
 - **Ours at m = 0.4 passes on calls it never saw**, and it is the only engine that does. m = 0.4 came from looking at seed 1; seed 2 had no part in choosing it.
 - It is close to the line (11.5% vs 12.5%), and one 288-call set has noise of roughly ±2 points (a guess from 33 false handoffs, not measured).
+- **10 Dec:** the 11.5% (and the rest of this table) was measured on 9 Dec, before these changes, not re-tested yet.
 - Hindi calm moves a lot between sets (1/12 on seed 1, 5/12 on seed 2): too few Hindi people to trust either.
 - Lower m looked even better here (m = 0.16: 6.9% false, 97.9% caught). It is not adopted, because that would be picking on seed 2.
 - Still acted clips joined into calls. The real test is people on the laptop mic.
@@ -924,3 +965,22 @@ Mostly read as **angry** (sniff: 77 angry vs 12 distressed seconds). So a skip r
 
 Graphs for all of this: `docs/report/Lucent_training_report.pdf` (`scripts/make_report.py`).
 
+### 10 Dec: safety rules changed, code checks only
+- No training and no new accuracy or false-handoff measurement. Every false-handoff number above was measured on 9 Dec, before these changes, not re-tested yet.
+- Checks run after the rule changes: 83 backend tests, including the latch property tests and the `latch.py` / `guard.ts` comparison; 60 desk tests, type check and build; the fuzz test (100,000 calls, 31.7 million readings, all 6 rules held).
+- Latency per update on this laptop's CPU, measured earlier on 10 Dec: about 200–320 ms with emotion2vec+ base (target 500 ms). emotion2vec+ large stays at 702 ms (9 Dec).
+
+## 15. Built on `dev/soumil` (10 Dec)
+
+| What | Details |
+|---|---|
+| Layout | `backend/`, `frontend/`, `docs/` |
+| Call desk | Next.js app: Home, Live console, Promises, Borrower, **Dev** (every pipeline stage live) and **Talk** (speak with Ava) |
+| Backend service | FastAPI in `backend/api/`, with Docker files (Docker not tried yet) |
+| Voice conversation | Whisper hears the words; they only choose Ava's line and never reach the model or the latch. "Pressure more" can be refused |
+| Ava's voice | Fixed lines made beforehand with Kokoro-82M |
+| Safety and input | Vulnerable flag, telephone-line step, loudness floor, poor-audio rule, sudden-calm and no-reply flags |
+| Sound tagger | Shows sounds heard. The crying red flag stays off while it is tested |
+| Evaluation | `evaluate.py` writes the results table; test split only with `--final`. Not run on the test split |
+
+Screens and terms: [FEATURES.md](FEATURES.md). Not built yet: [DELIVERABLES.md](DELIVERABLES.md#features-not-built-yet).

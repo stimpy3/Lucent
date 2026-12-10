@@ -2,6 +2,8 @@
 
 Status: **approved on 10 Dec**; the work is in [PLAN.md](PLAN.md). The dev page (row 20) and a minimum loudness for the voice check were built on 10 Dec, then rows 1, 2, 4, 5 and 7 (crying still off). The table's "Current system" column describes the system before that work.
 
+**Changed later on 10 Dec** (team decision): resigned, sudden calm and silence are shown and block pressure but do not lock; poor audio is skipped and hands off only after 10 s; crying stays off. This replaces success criterion 1 and rows 1, 4 and 5 where they say otherwise.
+
 ## Objective
 
 Make the backend deliver, truthfully and live, what the call desk shows and what Problem 1 asks for. The user is a collections specialist; the second audience is the judges. Finals are 15–18 Dec.

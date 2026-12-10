@@ -24,7 +24,7 @@ audio (file or mic, 16 kHz)
 | `scripts/evaluate.py` | The results table |
 | `scripts/render_voice.py` | Turns Ava's lines into audio, once |
 
-Before the encoder, live audio goes through a telephone line step (300–3400 Hz, 8 kHz, µ-law). A 0.1 s frame counts as voice when it is 6 dB above the call's noise floor and never below −55 dBFS. Silent seconds are skipped: no reading, and the latch is not stepped, except that 8 s of silence after a question is a red flag. Three angry seconds followed at once by three calm ones, each 8 dB quieter, is the other (`lucent/flags.py`, untuned). A pause of 0.5 s or more ends the borrower's turn, and each turn gets one state.
+Before the encoder, live audio goes through a telephone line step (300–3400 Hz, 8 kHz, µ-law). A 0.1 s frame counts as voice when it is 6 dB above the call's noise floor and never below −55 dBFS. Silent seconds are skipped: no reading, and the latch is not stepped, except that 8 s of silence after a question is a red flag. Seconds of clipped or dropping audio are skipped the same way, but the latch is told. Three angry seconds followed at once by three calm ones, each 8 dB quieter, is the other (`lucent/flags.py`, untuned). A pause of 0.5 s or more ends the borrower's turn, and each turn gets one state.
 
 ## States
 
@@ -38,7 +38,7 @@ The brief lists seven states and allows merging where public data is too thin. N
 | Stressed (includes evasive) | rule | energy above their own normal, mood neutral or negative |
 | Resigned | rule | quieter and lower in energy than their own normal |
 
-The two rules compare against the borrower's own first 15 speaking seconds (three 5 s parts, the odd one dropped) and only apply while the model says calm. Thresholds are starting values, not tuned, and no labels exist to score them. **Both go to the safety latch:** resigned locks the call like distress, stressed blocks pressure. Untuned thresholds mean resigned can add false handoffs.
+The two rules compare against the borrower's own first 15 speaking seconds (three 5 s parts, the odd one dropped) and only apply while the model says calm. Thresholds are starting values, not tuned, and no labels exist to score them. **Both go to the safety latch:** either one blocks pressure. Neither locks the call; whether resigned should is undecided.
 
 ## Actions
 
@@ -59,13 +59,15 @@ The ladder never asks for a handoff. Anger alone never hands off.
 
 The promise: no input produces a pressure action once distress is detected.
 
-- A reading is **bad** if it is distressed, resigned or unsure (missing, broken, confidence below 0.5, poor audio).
-- 2 bad of the last 3 readings closes the latch. A red flag closes it at once.
+- A reading is **bad** if it is distressed or unsure (missing, broken, confidence below 0.5).
+- 2 bad of the last 3 readings closes the latch. A crying red flag closes it at once.
+- Poor audio is skipped (not bad, no pressure meanwhile); 10 s of it in a row closes the latch.
+- Resigned, `sudden_calm` and `no_response` are shown and block pressure but do not close it (`LOCKING_STATES`, `LOCKING_FLAGS`). `frontend/src/lib/guard.ts` is the same latch; `tests/test_latch_sync.py` holds them together.
 - Once closed, only `hand off to a human` is possible until the call ends. Nothing reopens it.
 - Pressure needs 3 calm readings in a row, each at 0.7 or more.
 - A requested handoff, or any error inside the guard, closes it.
 
-Red flags are `crying`, `sudden_calm` and `no_response`. The live pipeline raises the last two; crying needs the tagger's weights and 2 speaking seconds in a row above `CRY_CUT` (picked on clean clips, not phone audio). `no_response` needs the caller to say a question was asked (`Call.asked()`), which the Dev and Talk pages do.
+Red flags are `crying`, `sudden_calm` and `no_response`. The live pipeline raises the last two; crying is switched off (`CRY_CUT = None`) while it is tested. `no_response` needs the caller to say a question was asked (`Call.asked()`), which the Dev and Talk pages do.
 
 A call started for a **vulnerable** borrower (`CallGuard(vulnerable=True)`) never allows a pressure action.
 

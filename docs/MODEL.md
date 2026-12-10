@@ -2,7 +2,7 @@
 
 All numbers are on **validation** data. The test split has not been opened.
 
-**Measured before the 10 Dec changes** (telephone-line step on live audio, minimum voice loudness, resigned locking the call, new red flags). Re-run `run_live_calls` before quoting them for the current code.
+**The false-handoff numbers below were measured on 9 Dec, before these changes, not re-tested yet** (telephone-line step on live audio, minimum voice loudness, the 10 Dec latch rules). Re-run `run_live_calls` before quoting them for the current code.
 
 ## Current model
 
@@ -21,7 +21,7 @@ Practice calls are a **false handoff** if handed off before any distress. **Caug
 
 | Engine | m | False handoffs | Caught |
 |---|---|---|---|
-| **Ours on emotion2vec+ features** | 0.4 | **11.5%** | **97.9%** |
+| **Ours on emotion2vec+ features** | 0.4 | **11.5%** (9 Dec, not re-tested) | **97.9%** |
 | emotion2vec+ as downloaded | 0.013 | 14.9% | 98.8% |
 | v1 (WavLM + GRU) | 0.28 | 33.0% | 100% |
 
@@ -64,7 +64,7 @@ The locked test run, arousal/valence CCC for the current model, the matched-text
 
 ## Sound tagger
 
-EfficientAT `mn10_as`. Crying now locks a call (2 speaking seconds at a score of 0.001 or more); the other sounds are display only. On validation clips, with at most 1% false alarms on calm speech, it catches 96% of crying, 84% of screaming and 82% of sighs. Cut-offs were picked and scored on the same clean clips, so this is optimistic. Not yet checked on phone audio, and the false handoffs above were measured without it. On Ava's synthetic speech, clean and through the phone line, crying scored at most 0.0008.
+EfficientAT `mn10_as`. All sounds are display only: the crying red flag is off (`CRY_CUT = None`) while it is tested. On validation clips, with at most 1% false alarms on calm speech, it catches 96% of crying, 84% of screaming and 82% of sighs. Cut-offs were picked and scored on the same clean clips, so this is optimistic. Not yet checked on phone audio, and the false handoffs above were measured without it. On Ava's synthetic speech, clean and through the phone line, crying scored at most 0.0008.
 
 ## Reproducing
 

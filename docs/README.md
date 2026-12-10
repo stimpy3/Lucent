@@ -30,9 +30,9 @@ Team ReBased, Perfios × Techfest IIT Bombay, Problem 1. Finals 15–18 Dec 2026
 **Safety and input** (10 Dec)
 
 - A borrower marked vulnerable can never get a pressure action.
-- Resigned now locks the live call; stressed blocks pressure.
-- Clipped or dropping audio counts as unsure, so it fails towards a person.
-- Two new red flags: no answer to a question, and sudden calm after anger.
+- Resigned, sudden calm after anger and no answer to a question are shown and block pressure, but do not lock the call. Stressed blocks pressure.
+- Clipped or dropping audio is skipped with no pressure meanwhile; 10 s of it hands off.
+- A test holds the desk's copy of the latch to the backend's.
 - The model now hears telephone-quality audio, as it was trained.
 - Faint noise after silence is no longer read as speech.
 
@@ -45,7 +45,7 @@ Team ReBased, Perfios × Techfest IIT Bombay, Problem 1. Finals 15–18 Dec 2026
 
 - Backend API (FastAPI, `backend/api/`) replaces the demo server and its web page. Docker files for it.
 - **Talk** screen: Ava hears you (Whisper), answers aloud in Hindi or English, and the safety latch limits her. "Pressure more" can be refused.
-- Crying red flag on.
+- Sound tags shown. The crying red flag is off while it is tested.
 - Desk: use an audio file, check a collector recording's tone, promises kept across restarts.
 - Code to cut training features as the live system does, and to write the results table.
 
@@ -58,7 +58,7 @@ Team ReBased, Perfios × Techfest IIT Bombay, Problem 1. Finals 15–18 Dec 2026
 | | |
 |---|---|
 | Works | Desk, scripted calls, safety latch, Dev page, Talk screen, backend API |
-| Needs re-measuring | The false-handoff numbers were measured **before** the 10 Dec safety and input changes, and with crying off |
+| Needs re-measuring | The false-handoff numbers were measured on 9 Dec, before these changes, not re-tested yet |
 | Not tried | Docker (not installed on the build laptop), our trained model, the desk's live line with a real file |
 | Over target | CPU latency with emotion2vec+ large: 702 ms (target 500 ms). emotion2vec+ base: about 200–320 ms |
 | Untuned | Stressed, resigned, bad-audio, silence, sudden-calm and crying thresholds |
@@ -71,6 +71,10 @@ Everything not built yet: [DELIVERABLES.md](DELIVERABLES.md#features-not-built-y
 
 | Doc | Contents |
 |---|---|
+| [HOW_IT_WORKS.md](HOW_IT_WORKS.md) | The whole project in plain English, every decision, challenges (10b), run log (14) |
+| [DATASETS.md](DATASETS.md) | Every dataset, the locked split, licences (wins on data) |
+| [JUDGE_QA.md](JUDGE_QA.md) | Judges' questions, research lessons, sources |
+| [../PLAN.md](../PLAN.md) | Day plan, demo rules, call scripts |
 | [FEATURES.md](FEATURES.md) | Every screen and widget, how it works, and a glossary |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Pipeline, states, actions, safety latch, server contract |
 | [MODEL.md](MODEL.md) | Training, results, limits, how to reproduce them |

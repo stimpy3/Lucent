@@ -47,6 +47,8 @@ The two tracks touch different files and can run at the same time with two peopl
 ## Phase A: safety and input (done)
 
 - [x] **T1** Vulnerable borrower in the latch
+**10 Dec, later:** T2, T4 and T22 were changed again: nothing locks on resigned, sudden calm or silence, bad audio hands off only after 10 s, and crying is off ([HOW_IT_WORKS.md](HOW_IT_WORKS.md) section 6).
+
 - [x] **T2** Resigned closes the latch
 - [x] **T3** Bad audio goes to a person
 - [x] **T4** Silence and sudden-calm flags

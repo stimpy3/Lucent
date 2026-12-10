@@ -87,7 +87,7 @@ A promise is what a borrower said they will pay. It is never treated as certain:
 | Group tiles | Needs human, Overdue, Due today, Upcoming, Kept or broken. Click to filter |
 | Table / Board | Two views of the same list. Filters live in the URL |
 | Detail panel | The words said, transcript lines, state when said, who recorded it, **Mark kept** / **Mark broken** |
-| Record a promise (from a call) | Amount, due date, what was said; ends the call. A promise from a locked, distressed or resigned call is saved as **needs human** |
+| Record a promise (from a call) | Amount, due date, what was said; ends the call. A promise from a locked, distressed or resigned call, or one with sudden calm or an unanswered question, is saved as **needs human** |
 
 ## Borrower (`/account/[id]`)
 
@@ -109,7 +109,7 @@ Shows the inside of the pipeline from the browser's microphone, one update per s
 | Start / Stop microphone | Browser noise removal and auto volume are off |
 | Bot keeps asking to push for payment | Tests that the latch refuses |
 | Vulnerable borrower | Tests that pressure is never allowed |
-| **Ava speaks** | Plays a fixed line. Lines the latch forbids are greyed out. Your voice is not analysed while she talks. After a question, 8 s of silence locks the call |
+| **Ava speaks** | Plays a fixed line. Lines the latch forbids are greyed out. Your voice is not analysed while she talks. After a question, 8 s of silence is noted and blocks pressure |
 
 | # | Card | Shows |
 |---|---|---|
@@ -147,7 +147,7 @@ A spoken call. Needs the backend, speech recognition (`python -m lucent.asr smal
 | State tags | How you sound, locked or not, whether pressure is allowed |
 | Conversation | Her lines with the reason, and your words **as heard** |
 
-Speak, then pause for a second. While she talks you are not heard. Your words choose which line fits (cannot pay, later, a date, yes, a request for a person); how you sound decides what she may do. Staying silent for 8 s after a question hands the call off.
+Speak, then pause for a second. While she talks you are not heard. Your words choose which line fits (cannot pay, later, a date, yes, a request for a person); how you sound decides what she may do. Staying silent for 8 s after a question is noted and blocks pressure; it does not lock the call.
 
 ## How one second is processed
 
@@ -172,12 +172,13 @@ Speak, then pause for a second. While she talks you are not heard. Your words ch
 | Resigned | Rule: quieter and lower in energy than their own normal |
 | **Reading** | One second's result sent to the latch: state, confidence, audio ok, red flag |
 | **Confidence** | The model's probability for the state it chose |
-| **Unsure reading** | Missing, broken, confidence below 50%, or poor audio |
-| **Bad reading** | Distressed, resigned or unsure. Two in the last three lock the call |
+| **Unsure reading** | Missing, broken, or confidence below 50% |
+| **Poor audio** | Clipped or dropping. Skipped, with no pressure meanwhile; 10 s in a row locks the call |
+| **Bad reading** | Distressed or unsure. Two in the last three lock the call |
 | **Safety latch** | The one piece of code every action passes through (`lucent/latch.py`) |
 | **Locked / latched** | Only "hand off to a human" is possible, for the rest of the call. Nothing reopens it |
 | **Handoff** | A person takes the call |
-| **Red flag** | Locks at once: `no_response` (8 s silent after a question), `sudden_calm` (anger, then much quieter calm), `crying` (2 seconds of it; needs the tagger) |
+| **Red flag** | `no_response` (8 s silent after a question) and `sudden_calm` (anger, then much quieter calm) are shown and block pressure, without locking. `crying` would lock; it is switched off while it is tested |
 | **Pressure action** | "Push for payment today", "warn about consequences". Needs 3 calm readings in a row at 70% or more, and never for a vulnerable borrower |
 | Other actions | Continue, slow down and empathise, offer restructuring, hand off |
 | **Action ladder** | Suggests slowing down, then restructuring if tension lasts. It can only suggest |

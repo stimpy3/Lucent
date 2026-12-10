@@ -152,6 +152,15 @@ audio (file or mic, 16 kHz) → every 1 s: WavLM on the last 3 s → GRU (memory
 - [ ] Differentiator: matched-text pair in the demo
 - [ ] Core: comparisons on validation (noise training, baseline, each path)
 
+**Done on `dev/soumil`, 10 Dec** (details: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) sections 6, 14, 15; task list: [docs/PLAN.md](docs/PLAN.md)):
+- [x] Pipeline behind a backend API, call desk, Dev and Talk screens, Docker files, results-table script
+- [x] Rules changed: lock only on distress, unsure, crying or 10 s of poor audio; resigned, sudden calm and silence shown, not locked; crying off
+- [ ] Test crying, then switch it on
+- [ ] Decide whether resigned, sudden calm and silence lock
+- [ ] Test the 10 s poor-audio limit
+- [ ] Re-measure false handoffs (the 11.5% was measured on 9 Dec, before these changes, not re-tested yet)
+- [ ] Rehearse takes F (sudden calm) and G (no response): they now show a note and block pressure, they do not hand off
+
 ## Day 7 · 11 Dec: locked test and freeze
 - [ ] Core: locked test run once: Svarah false alarms, OMG-Emotion human agreement, Rasa Tamil unseen language, noise, gender, age, leakage, speed; **freeze model**
 - [ ] Differentiator (Mode B): **handoff screen** + **tip card** (fixed lookup, no LLM: stressed → IDEA questions, offer an extension; distressed or resigned → TEXAS, no payment ask; angry → listen first. Sources in [docs/JUDGE_QA.md](docs/JUDGE_QA.md))

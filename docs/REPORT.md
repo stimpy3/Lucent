@@ -16,9 +16,9 @@ Public datasets only: CREMA-D, RAVDESS, BhavVani, Hindi SER, Basis, MaSERC, SUBE
 
 ## 3. Approach
 
-Every second, the last 3 s are cut to telephone quality and passed to a pretrained speech-emotion encoder (emotion2vec+), then to our small GRU, which remembers the call and gives probabilities for calm, angry and distressed plus arousal and valence. The distressed probability is scaled by a factor `m`. Checks add poor audio and red flags (crying, no answer to a question, sudden calm after anger). An action ladder proposes; the latch decides.
+Every second, the last 3 s are cut to telephone quality and passed to a pretrained speech-emotion encoder (emotion2vec+), then to our small GRU, which remembers the call and gives probabilities for calm, angry and distressed plus arousal and valence. The distressed probability is scaled by a factor `m`. Checks skip poor audio and note red flags (no answer to a question, sudden calm after anger; crying is off). An action ladder proposes; the latch decides.
 
-The latch closes after 2 bad readings of 3, or one red flag. Closed, only a handoff is possible, and nothing reopens it. Pressure needs 3 calm, confident readings and is never allowed for a vulnerable borrower. Any error closes it.
+The latch closes after 2 bad readings of 3 (distressed or unsure), a crying flag (off for now) or 10 s of poor audio. Resigned, sudden calm and silence after a question block pressure without closing it. Closed, only a handoff is possible, and nothing reopens it. Pressure needs 3 calm, confident readings and is never allowed for a vulnerable borrower. Any error closes it.
 
 For spoken calls, Whisper transcribes each finished turn so the agent can answer with a fitting fixed line. The words choose the line only; they never reach the model or the latch, and a test checks this.
 
@@ -28,7 +28,7 @@ Validation, **before** the 10 Dec input and safety changes. 288 practice calls w
 
 | Metric | Value | Set | Baseline |
 |---|---|---|---|
-| False handoffs / distress caught | 11.5% / 97.9% | validation calls | emotion2vec+ as downloaded: 14.9% / 98.8% |
+| False handoffs / distress caught | 11.5% / 97.9% (measured on 9 Dec, before these changes, not re-tested yet) | validation calls | emotion2vec+ as downloaded: 14.9% / 98.8% |
 | UAR, single clips, phone audio | 0.805 | validation | eGeMAPS + logistic regression: 0.552 |
 | UAR, per second on calls | 0.886 | validation | not attempted |
 | False handoffs after long anger | 23% | validation calls | without memory: 45% |

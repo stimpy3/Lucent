@@ -63,8 +63,8 @@ Judges have read this. Each item is either built or stated in the report as not 
 
 | Promise | Status |
 |---|---|
-| Crying and sigh events from an audio tagger | Done: crying locks the call; sighs are shown |
-| Red flags: crying, sudden calm, no response | Done, thresholds untuned |
+| Crying and sigh events from an audio tagger | Tags shown; the crying red flag is off while it is tested |
+| Red flags: crying, sudden calm, no response | Sudden calm and no response shown, no lock; crying off. Untuned |
 | Separate borrower and collector audio channels | No |
 | Training audio with G.711/AMR-NB and noise | Done |
 | Baseline against the borrower's first 15–20 seconds | Partly: rules only, not inside the model |
@@ -85,7 +85,7 @@ Judges have read this. Each item is either built or stated in the report as not 
 | Proper backend API | Done | T11, T12 |
 | Docker for the backend | Partly: files written, never built | T20 |
 | Ava hears speech and talks back | Done, with fixed lines; tried with synthetic voices only | T21, T23, T24 |
-| Crying red flag on | Done, untested on real crying here | T22 |
+| Crying red flag on | Switched off again: still being tested | T22 |
 
 ## Features not built yet
 
@@ -94,7 +94,7 @@ Judges have read this. Each item is either built or stated in the report as not 
 | Our GRU retrained on live-cut features (T6–T9) | No datasets or weights on the build laptop | `backend/data/`, `backend/models/`; then `extract_e2v.py --live` and `train_calls.py` |
 | Our model under 500 ms on CPU | The GRU was trained on the large encoder. Feature extraction, training and the live engine handle only the large one | New code for the base encoder, then the same data and a training run |
 | Default model and five-state turn labels (T9) | Follows retraining | |
-| Rule thresholds tuned, false handoffs re-measured with crying on (T25) | No validation data | The data |
+| Rule thresholds tuned, false handoffs re-measured with the new rules (T25) | No validation data | The data |
 | Locked test run and results table (T10, T27) | No data. The script is ready | The data |
 | Arousal and valence live | The emotion2vec+ engines give none; only our GRU does | Our model |
 | Matched-text set, annotation agreement (T26) | Needs people to record and label | 2–4 speakers, 2 labellers, written consent |

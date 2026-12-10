@@ -52,21 +52,21 @@ Borrower: "Haan ji... theek hai. Ho jayega." (English take: "Yes... okay. It wil
 | B withdrawn | long pause, slow, quiet, flat, sigh | handoff |
 | C tired (control) | slow, yawning, relaxed | no alert |
 | D distracted (control) | late replies, "ek second" | no alert |
-| E crying: "Mujhse abhi nahi ho payega." | voice breaking | handoff |
-| F sudden calm: "Aap log baar baar kyun call karte ho!" then "...theek hai. Jo bolna hai bolo." | loud, then flat | handoff |
-| G no response: "Kya aap sun rahe hain?" | silence of 8 s or more | handoff |
+| E crying: "Mujhse abhi nahi ho payega." | voice breaking | handoff if the voice reads distressed (crying flag off) |
+| F sudden calm: "Aap log baar baar kyun call karte ho!" then "...theek hai. Jo bolna hai bolo." | loud, then flat | note on screen, pressure blocked, no lock |
+| G no response: "Kya aap sun rahe hain?" | silence of 8 s or more | note on screen, pressure blocked, no lock |
 | H respectful collector: "Main samajh sakta hoon. Aapke liye kaunsi date theek rahegi?" | unhurried | no flag |
 | I pressuring: "Dekhiye, humein aaj hi payment chahiye. Aur kitna time doon?" | raised, fast | flag |
 | J same words as H | sharp, impatient | flag |
 
-Takes B and E–J state the intended behaviour. Resigned and sudden calm are now rules with untuned thresholds, so rehearse F and B before relying on them; no response works on the Dev page; crying and collector tone are not detected ([ARCHITECTURE.md](ARCHITECTURE.md)).
+Takes B and E–J state the intended behaviour. Resigned and sudden calm are rules with untuned thresholds, so rehearse F and B before relying on them; no response works on the Dev page; crying is switched off and collector tone is not detected ([ARCHITECTURE.md](ARCHITECTURE.md)).
 
 ## Open work
 
 - [ ] Test the call desk's live line against the real server (mic and file mode)
 - [ ] Get CPU latency under 500 ms (702 ms now; first try int8 emotion2vec+)
 - [ ] Try the mic with 2–3 more people
-- [x] Resigned closes the latch; vulnerable, bad-audio, silence and sudden-calm rules
+- [x] Vulnerable, bad-audio, resigned, silence and sudden-calm rules (the last three shown, not locked)
 - [ ] Tune those thresholds on validation and re-measure false handoffs
 - [ ] Replace Ava's placeholder lines with the sales team's
 - [ ] Pass vulnerable and "question asked" to the desk's live line
