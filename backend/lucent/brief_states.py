@@ -7,8 +7,8 @@ Brief's 7 states -> our 5 (decided 6 Dec, docs/ARCHITECTURE.md):
 
 STATUS: first version, for the dashboard. The thresholds below are starting values from the
 section 4 definitions, NOT tuned on validation data yet, and no human labels exist to score them.
-Resigned is shown but does not close the latch yet (planned: it latches like distress, once its
-thresholds are set on validation calls), so it cannot change any measured false-handoff number.
+Both go to the latch (10 Dec): resigned latches like distress, stressed blocks pressure. The
+thresholds are untuned, so resigned can add false handoffs: re-measure before quoting them.
 """
 from collections import deque
 

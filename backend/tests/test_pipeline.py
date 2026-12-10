@@ -36,3 +36,41 @@ def test_trace_shows_every_second_without_changing_the_decision():
     last = records[-1]["trace"]
     assert len(last["frames_db"]) == 10 and last["latch"]["recent_bad"] == [False, False]
     assert last["p_scaled"] == [0.9, 0.05, 0.05]
+
+
+def tone(amplitude, seconds=1):
+    """Voiced for 0.7 s of every second, then a 0.3 s gap."""
+    one = np.concatenate([np.full(int(0.7 * SR), amplitude, np.float32), np.zeros(SR - int(0.7 * SR), np.float32)])
+    return np.tile(one, seconds)
+
+
+def voiced_call(readings, **kwargs):
+    """A call whose model returns what `readings` holds at that moment: [p, (arousal, valence)]."""
+    det = Detector.__new__(Detector)
+    det.m = 1.0
+    det.infer = lambda window, n_new, hidden: (np.array(readings[0]), readings[1], None)
+    return Call(det, **kwargs)
+
+
+CALM, ANGRY = [0.9, 0.05, 0.05], [0.05, 0.9, 0.05]
+
+
+def test_resigned_closes_the_latch():
+    readings = [CALM, (0.3, 0.2)]
+    call = voiced_call(readings)
+    call.feed(tone(0.2, 15))                       # their normal
+    readings[1] = (-0.3, -0.2)                     # now flatter and much quieter
+    records = call.feed(tone(0.02, 8))
+    resigned = [r for r in records if r["brief"]["state"] == "resigned"]
+    assert resigned and resigned[0]["reading"]["state"] == "resigned"
+    assert records[-1]["latched"] and records[-1]["action"] == "hand off to a human"
+
+
+def test_a_stressed_borrower_cannot_be_pushed():
+    readings = [CALM, (0.0, 0.2)]
+    call = voiced_call(readings)
+    call.feed(tone(0.2, 15))
+    readings[1] = (0.5, -0.2)
+    records = call.feed(tone(0.2, 5), requested="push for payment today")
+    assert records[-1]["reading"]["state"] == "stressed"
+    assert records[-1]["action"] != "push for payment today" and not records[-1]["latched"]

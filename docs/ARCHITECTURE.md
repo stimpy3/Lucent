@@ -32,7 +32,7 @@ The brief lists seven states and allows merging where public data is too thin. N
 | Stressed (includes evasive) | rule | energy above their own normal, mood neutral or negative |
 | Resigned | rule | quieter and lower in energy than their own normal |
 
-The two rules compare against the borrower's own first 15 speaking seconds (three 5 s parts, the odd one dropped) and only apply while the model says calm. Thresholds are starting values, not tuned, and no labels exist to score them. **They are shown on screen but do not drive the latch yet.**
+The two rules compare against the borrower's own first 15 speaking seconds (three 5 s parts, the odd one dropped) and only apply while the model says calm. Thresholds are starting values, not tuned, and no labels exist to score them. **Both go to the safety latch:** resigned locks the call like distress, stressed blocks pressure. Untuned thresholds mean resigned can add false handoffs.
 
 ## Actions
 

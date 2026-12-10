@@ -24,7 +24,7 @@ export function StateCard({ call }: { call: DeskCall }) {
                 {rule ?? `${Math.round(heard.reading.confidence * 100)}% confidence`}
               </span>
             </div>
-            {rule && <p className="text-2xs text-muted">Shown only: a rule state does not lock the call.</p>}
+            {rule && <p className="text-2xs text-muted">From a rule on their own normal, not from the model.</p>}
           </>
         ) : (
           <p className="text-xs text-muted">Nobody has spoken yet.</p>

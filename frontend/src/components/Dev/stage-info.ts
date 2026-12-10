@@ -50,7 +50,7 @@ export const STAGES = {
   },
   brief: {
     title: 'Rules for stressed and resigned',
-    info: 'Compares energy, mood and loudness with this speaker’s own first 15 speaking seconds. It is shown, and steers the action ladder, but does not close the latch yet.',
+    info: 'Compares energy, mood and loudness with this speaker’s own first 15 speaking seconds. Resigned locks the call like distress; stressed blocks pressure. The thresholds are not tuned yet.',
   },
   ladder: {
     title: 'Action ladder',

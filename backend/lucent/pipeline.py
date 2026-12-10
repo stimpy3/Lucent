@@ -18,7 +18,7 @@ Decisions in this file (plain words in docs/ARCHITECTURE.md):
 - m (distressed scaling factor) = 0.28 for v1, the operating point picked 8 Dec on validation calls
   (docs/MODEL.md). Not final until frozen.
 - Only calm / angry / distressed come from the model. Stressed and resigned are rules on top
-  (lucent/brief_states.py, shown on the demo page; they do not close the latch yet).
+  (lucent/brief_states.py). Their state goes to the latch: resigned locks the call, stressed blocks pressure.
 """
 from __future__ import annotations
 
@@ -328,6 +328,8 @@ class Call:
                         r = dict(r, red_flag="crying")
                 ar, va = (None, None) if av is None else (round(float(av[0]), 3), round(float(av[1]), 3))
                 brief = self.brief.step(r["state"], ar, va, float(fdb[v].mean()))
+                if brief["state"] != r["state"]:     # a rule state: the latch must hear it too
+                    r = dict(r, state=brief["state"])
                 proposal, why = self.ladder.step(brief["state"], requested)
                 d = self.guard.step(r, proposal)
                 self.turn.append((self.t, p))
