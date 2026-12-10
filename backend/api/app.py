@@ -1,0 +1,209 @@
+"""The Lucent backend API. Routes only check the input and call `lucent/`; every action a route can
+return has already been through the safety latch there.
+
+Errors always look like {"error": "..."}. Requests are logged with their time. No audio is saved
+unless the server was started with --save-audio.
+"""
+import asyncio
+import io
+import json
+import logging
+import queue
+import time
+from pathlib import Path
+
+import numpy as np
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response, StreamingResponse
+from pydantic import BaseModel, StrictBool
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from api.live import Hub, Runner
+from api.sessions import Sessions
+from lucent.pipeline import SR, Call
+
+log = logging.getLogger("lucent")
+NEVER_PLAY = ("bhavvani", "omg", "nonspeech7k", "emota")    # docs/DEMO.md
+MAX_FILE_BYTES = 50 * 1024 * 1024
+ANGRY_SECONDS = 2       # a collector clip with this many angry speaking seconds is flagged
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class Mode(BaseModel):
+    pressure: StrictBool
+
+
+def restricted(name):
+    """A file or folder in the name starts with a restricted dataset's name."""
+    return any(part.startswith(NEVER_PLAY) for part in Path(name.lower()).parts)
+
+
+def decode(data, name=""):
+    """File bytes -> 16 kHz mono float32, or ValueError."""
+    import soundfile as sf
+    from phone_sim import resample
+    if restricted(name):
+        raise ValueError(f"refused: {name} is from a dataset that must never be played (docs/DEMO.md)")
+    if len(data) > MAX_FILE_BYTES:
+        raise ValueError("file is over 50 MB")
+    try:
+        x, sr = sf.read(io.BytesIO(data), dtype="float32", always_2d=True)
+    except Exception as e:  # noqa: BLE001
+        raise ValueError("not an audio file this server can read (WAV, FLAC, OGG, MP3)") from e
+    x = x.mean(axis=1)
+    return x if sr == SR else resample(x, sr, SR)
+
+
+def as_wav(x):
+    import soundfile as sf
+    buffer = io.BytesIO()
+    sf.write(buffer, x, SR, format="WAV")
+    return buffer.getvalue()
+
+
+def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio=False, runs_dir=ROOT / "data" / "runs"):
+    app = FastAPI(title="Lucent", version="1")
+    sessions = Sessions(det, tagger)
+    hub = Hub()
+    runner = Runner(det, hub, Path(runs_dir), tagger=tagger, wav=wav, mic=mic, requested=requested,
+                    save_audio=save_audio, model_lock=sessions.lock)
+    app.state.sessions, app.state.runner = sessions, runner
+    app.state.audio = None if wav is None else as_wav(wav)
+
+    def error(status, message):
+        return JSONResponse({"error": message}, status_code=status)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request, e):
+        return error(e.status_code, str(e.detail))
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request, e):
+        return error(422, "; ".join(f"{'.'.join(map(str, d['loc'][1:]))}: {d['msg']}" for d in e.errors()))
+
+    @app.exception_handler(ValueError)
+    async def bad_value(request, e):
+        return error(400, str(e))
+
+    @app.exception_handler(KeyError)
+    async def unknown_call(request, e):
+        return error(404, f"no such call: {e.args[0]}")
+
+    @app.middleware("http")
+    async def timed(request: Request, call_next):
+        t0 = time.perf_counter()
+        try:
+            response = await call_next(request)
+        except Exception as e:  # noqa: BLE001 - the same shape, never a stack trace to the browser
+            log.exception("%s %s failed", request.method, request.url.path)
+            return error(500, f"{type(e).__name__}: {e}")
+        log.info("%s %s %s %.0f ms", request.method, request.url.path, response.status_code,
+                 1000 * (time.perf_counter() - t0))
+        return response
+
+    @app.get("/health")
+    def health():
+        return {"ok": True, "engine": det.name, "encoder": det.encoder, "device": det.dev, "m": det.m,
+                "gru": hasattr(det, "gru"), "tagger": tagger is not None}
+
+    # ---- calls whose audio comes over the API ----
+
+    @app.post("/calls")
+    def start_call(vulnerable: bool = False, pushy: bool = False):
+        runner.end()        # the desk run and these calls share one model
+        return {"id": sessions.start(vulnerable, pushy), **health()}
+
+    @app.post("/calls/{call_id}/audio")
+    async def call_audio(call_id: str, request: Request):
+        body = await request.body()
+
+        def work():
+            with sessions.lock:
+                return {"records": sessions.get(call_id).feed(body)}
+
+        return await asyncio.to_thread(work)
+
+    @app.post("/calls/{call_id}/asked")
+    def asked(call_id: str):
+        """The agent finished a question: silence from here counts."""
+        with sessions.lock:
+            sessions.get(call_id).call.asked()
+        return {}
+
+    @app.post("/calls/{call_id}/mode")
+    def mode(call_id: str, body: Mode):
+        """"Pressure more" or "calm down". Pressure is only ever a request: the latch decides each second."""
+        from api.sessions import PUSH
+        with sessions.lock:
+            sessions.get(call_id).requested = PUSH if body.pressure else None
+        return {}
+
+    @app.post("/calls/{call_id}/stop")
+    def stop_call(call_id: str):
+        with sessions.lock:
+            return {"turn": sessions.stop(call_id)}
+
+    # ---- the desk's live line ----
+
+    @app.post("/start")
+    def start_live():
+        runner.start()
+        return {}
+
+    @app.post("/stop")
+    def stop_live():
+        runner.end()
+        return {}
+
+    @app.get("/audio")
+    def live_audio():
+        if app.state.audio is None:
+            raise HTTPException(404, "the live line is not playing a file")
+        return Response(app.state.audio, media_type="audio/wav")
+
+    @app.post("/audio")
+    async def upload(request: Request, name: str = ""):
+        x = decode(await request.body(), name)
+        await asyncio.to_thread(runner.end)
+        runner.wav, app.state.audio = x, as_wav(x)
+        return {"seconds": round(len(x) / SR, 1)}
+
+    @app.get("/events")
+    async def events(request: Request):
+        q = hub.add()
+
+        async def stream():
+            try:
+                idle = 0.0
+                while not await request.is_disconnected():
+                    try:
+                        yield f"data: {json.dumps(q.get_nowait())}\n\n"
+                        idle = 0.0
+                    except queue.Empty:
+                        await asyncio.sleep(0.1)
+                        idle += 0.1
+                        if idle >= 10:
+                            idle = 0.0
+                            yield ": keep-alive\n\n"
+            finally:
+                hub.drop(q)
+
+        return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+    # ---- collector conduct (advisory: it never touches a latch) ----
+
+    @app.post("/collector/tone")
+    async def collector_tone(request: Request, name: str = ""):
+        x = decode(await request.body(), name)
+
+        def work():
+            with sessions.lock:
+                records = Call(det).feed(x)
+            angry = sum(r["speech"] and r["reading"]["state"] == "angry" for r in records)
+            return {"tone": "pressuring" if angry >= ANGRY_SECONDS else "respectful", "angry_seconds": int(angry),
+                    "spoken_seconds": int(np.sum([r["speech"] for r in records]))}
+
+        return await asyncio.to_thread(work)
+
+    return app

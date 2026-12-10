@@ -1,0 +1,49 @@
+"""Run the backend, from backend/:
+
+    python -m api --engine e2v-base --cpu          # dev page, talk screen and desk (upload a file there)
+    python -m api --engine e2v-gru --m 0.4 --mic   # the desk's live line from this machine's microphone
+"""
+import argparse
+import logging
+import sys
+from pathlib import Path
+
+import uvicorn
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+from api.app import create_app, decode  # noqa: E402
+from api.sessions import PUSH  # noqa: E402
+from lucent.pipeline import make_detector, make_tagger  # noqa: E402
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="python -m api")
+    ap.add_argument("--engine", choices=["v1", "e2v-base", "e2v-large", "e2v-gru", "e2v-clip"], default="e2v-base")
+    ap.add_argument("--model", default="calls_e2v_s42", help="for --engine e2v-gru: folder in models/")
+    ap.add_argument("--m", type=float, help="distressed scaling factor; each engine has a default")
+    ap.add_argument("--cpu", action="store_true", help="run on the CPU (the brief's latency target)")
+    src = ap.add_mutually_exclusive_group()
+    src.add_argument("--file", help="audio file for the desk's live line")
+    src.add_argument("--mic", action="store_true", help="live line from this machine's microphone")
+    ap.add_argument("--pushy-bot", action="store_true", help="live line: a bot script that keeps asking for payment")
+    ap.add_argument("--save-audio", action="store_true", help="keep microphone audio in data/runs/ (off by default)")
+    ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 only inside a container")
+    ap.add_argument("--port", type=int, default=8765)
+    a = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+
+    wav = decode(Path(a.file).read_bytes(), str(Path(a.file).resolve())) if a.file else None
+    dev = "cpu" if a.cpu else None
+    print("loading the model ...", flush=True)
+    det = make_detector(a.engine, a.model, dev)
+    if a.m is not None:
+        det.m = a.m
+    tagger = make_tagger(dev)
+    print("sound tagger on: crying locks the call" if tagger else "no tagger weights: the crying flag is off", flush=True)
+    app = create_app(det, tagger, wav=wav, mic=a.mic, requested=PUSH if a.pushy_bot else None, save_audio=a.save_audio)
+    print(f"API on http://{a.host}:{a.port} (engine: {det.name}, device: {det.dev}). Ctrl+C to stop.", flush=True)
+    uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()

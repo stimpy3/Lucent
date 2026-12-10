@@ -16,7 +16,8 @@ async function post<T>(path: string, body?: Float32Array<ArrayBuffer>): Promise<
   const response = await fetch(`${LIVE_API}/${path}`, { method: 'POST', body });
   const text = await response.text();
   if (!response.ok) {
-    throw new Error(response.status === 502 ? 'The backend is not running.' : `${response.status}: ${text}`);
+    if (response.status === 502) throw new Error('The backend is not running.');
+    throw new Error(`${response.status}: ${text}`);
   }
   return JSON.parse(text) as T;
 }
@@ -35,6 +36,8 @@ export function useDevSession() {
   const [speaking, setSpeaking] = useState<string | null>(null);
   const muted = useRef(false);
   const player = useRef<HTMLAudioElement | null>(null);
+  /** The backend's id for this session's call. */
+  const callId = useRef<string | null>(null);
   /** Changes on every start and stop, so late replies from an old run are dropped. */
   const run = useRef(0);
 
@@ -45,6 +48,8 @@ export function useDevSession() {
     setSpeaking(null);
     close.current?.();
     close.current = null;
+    if (callId.current) post(`calls/${callId.current}/stop`).catch(() => {});
+    callId.current = null;
     setRunning(false);
   }, []);
 
@@ -74,7 +79,7 @@ export function useDevSession() {
         pending = rest.length ? [rest] : [];
         queued = rest.length;
         try {
-          const reply = await post<{ records: DevRecord[] }>('dev/audio', all.slice(0, MAX_SEND_SAMPLES));
+          const reply = await post<{ records: DevRecord[] }>(`calls/${callId.current}/audio`, all.slice(0, MAX_SEND_SAMPLES));
           if (id !== run.current) return;
           if (reply.records.length) setRecords((old) => [...old, ...reply.records].slice(-KEPT_RECORDS));
           setBacklog(queued / SAMPLE_RATE);
@@ -111,8 +116,9 @@ export function useDevSession() {
         const flags = new URLSearchParams();
         if (pushy) flags.set('pushy', '1');
         if (vulnerable) flags.set('vulnerable', '1');
-        const info = await post<DevEngine>(`dev/start?${flags}`);
+        const info = await post<DevEngine & { id: string }>(`calls?${flags}`);
         if (id !== run.current) return;
+        callId.current = info.id;
         setEngine(info);
         ready = true;
       } catch (e) {
@@ -136,7 +142,7 @@ export function useDevSession() {
     };
     audio.onended = () => {
       done();
-      if (asks) post('dev/asked').catch((e: Error) => setError(e.message));
+      if (asks && callId.current) post(`calls/${callId.current}/asked`).catch((e: Error) => setError(e.message));
     };
     try {
       await audio.play();

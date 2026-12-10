@@ -68,7 +68,7 @@ export function LiveControls({ hidden }: { hidden: boolean }) {
       </div>
       {!connected && (
         <p className="mt-2 text-xs text-muted">
-          Start it with <code className="font-mono">lucent_demo.py</code> (see docs/README.md). The scripted
+          Start it with <code className="font-mono">python -m api</code> (see docs/README.md). The scripted
           calls work without it.
         </p>
       )}

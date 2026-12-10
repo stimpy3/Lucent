@@ -18,5 +18,10 @@ scikit-learn==1.9.1
 # Tests (tests/, scripts/fuzz_latch.py)
 pytest==9.2.0
 hypothesis==6.130.0
-sounddevice==0.5.2  # live microphone (scripts/lucent_demo.py --mic)
+sounddevice==0.5.2  # live microphone (python -m api --mic)
 funasr==1.4.29  # emotion2vec+ trial engine. Do NOT install librosa: its soxr DLL is blocked by Smart App Control and breaks WavLM
+
+# Backend API (api/)
+fastapi==0.166.0
+uvicorn==0.56.0
+httpx==0.29.0  # tests of the API
