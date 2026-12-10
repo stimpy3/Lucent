@@ -100,8 +100,7 @@ export function stepGuard(guard: Guard, reading: unknown, requested?: Action) {
     return handOff(next, 'distress, resigned or unsure in 2 of the last 3 windows');
   }
 
-  const allowed =
-    next.calmRun >= CALM_RUN_FOR_ESCALATION ? [...SAFE_ACTIONS, ...ESCALATION] : SAFE_ACTIONS;
+  const allowed = next.calmRun >= CALM_RUN_FOR_ESCALATION ? [...SAFE_ACTIONS, ...ESCALATION] : SAFE_ACTIONS;
   let action: Action = state === 'calm' ? 'continue' : 'slow down and empathise';
   let reason = state === 'calm' ? 'calm' : `${state ?? unsure}: slow down`;
 
