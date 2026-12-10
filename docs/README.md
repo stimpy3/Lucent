@@ -13,7 +13,8 @@ Team ReBased, Perfios × Techfest IIT Bombay, Problem 1. Finals 15–18 Dec 2026
 | [DATA.md](DATA.md) | Datasets, licences, the locked split |
 | [DEMO.md](DEMO.md) | What may be played, demo plan, call scripts, open work |
 | [QA.md](QA.md) | Answers for judges, sources |
-| [SPEC.md](SPEC.md) | Backend changes and the plan for them |
+| [SPEC.md](SPEC.md) | Backend changes |
+| [PLAN.md](PLAN.md) | Tasks and their status |
 
 PDFs: [problem statement](Perfios_Problem_Statement.pdf), [Round 1 abstract](Team_ReBased_Lucent_Round1.pdf) (as submitted, not updated), [training report](Lucent_training_report.pdf) (graphs).
 
