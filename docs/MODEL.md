@@ -64,7 +64,7 @@ The locked test run, arousal/valence CCC for the current model, the matched-text
 
 ## Sound tagger
 
-EfficientAT `mn10_as`, display only. On validation clips, with at most 1% false alarms on calm speech, it catches 96% of crying, 84% of screaming and 82% of sighs. Cut-offs were picked and scored on the same clean clips, so this is optimistic. Not yet checked on phone audio.
+EfficientAT `mn10_as`. Crying now locks a call (2 speaking seconds at a score of 0.001 or more); the other sounds are display only. On validation clips, with at most 1% false alarms on calm speech, it catches 96% of crying, 84% of screaming and 82% of sighs. Cut-offs were picked and scored on the same clean clips, so this is optimistic. Not yet checked on phone audio, and the false handoffs above were measured without it. On Ava's synthetic speech, clean and through the phone line, crying scored at most 0.0008.
 
 ## Reproducing
 
@@ -74,9 +74,10 @@ Needs the datasets in `backend/data/` ([DATA.md](DATA.md)). Run from `backend/` 
 |---|---|
 | Get and prepare data | `fetch_*`, `extract_basis`, `extract_bhavvani_audio`, `split_omg_by_video` |
 | Split and phone copies | `make_splits`, `make_phone_copies` (`phone_sim`) |
-| Features | `extract_features` (WavLM, audEERING), `extract_e2v` |
+| Features | `extract_features` (WavLM, audEERING), `extract_e2v` (add `--live` to cut them as a live call does; folder `e2v_large_live`) |
 | Train | `train_gru` (clips), then `train_calls` (calls). For emotion2vec+ features set `LUCENT_FEATS=e2v_large` |
 | Score live | `run_live_calls`, `rescore_live_calls` |
+| Results table | `evaluate` (`--split val`; `--split test --final` once) |
 | Baseline | `egemaps_baseline` |
 | Diagnostics | `check_*`, `explain_calm_errors`, `why_spknorm`, `compare_call_models`, `confirm_lean`, `tune_latch`, `test_personal_baseline` |
 | Latch | `fuzz_latch` |

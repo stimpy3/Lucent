@@ -41,6 +41,14 @@ Team ReBased, Perfios × Techfest IIT Bombay, Problem 1. Finals 15–18 Dec 2026
 - **Dev** page: every pipeline stage live from the browser's microphone.
 - Ava's fixed lines spoken by a local synthetic voice (Kokoro-82M).
 
+**Service, voice conversation and evaluation** (10 Dec, later)
+
+- Backend API (FastAPI, `backend/api/`) replaces the demo server and its web page. Docker files for it.
+- **Talk** screen: Ava hears you (Whisper), answers aloud in Hindi or English, and the safety latch limits her. "Pressure more" can be refused.
+- Crying red flag on.
+- Desk: use an audio file, check a collector recording's tone, promises kept across restarts.
+- Code to cut training features as the live system does, and to write the results table.
+
 **Clean-up** (10 Dec)
 
 - Per-second processing in `pipeline.py` is split into named steps, and one function builds the detector for both the server and the evaluation run.
@@ -49,17 +57,15 @@ Team ReBased, Perfios × Techfest IIT Bombay, Problem 1. Finals 15–18 Dec 2026
 
 | | |
 |---|---|
-| Works | Desk, scripted calls, safety latch, Dev page, Ava's voice |
-| Needs re-measuring | The false-handoff numbers were measured **before** the 10 Dec safety and input changes |
-| Not tried end to end since 10 Dec | The desk's live line, and our trained model (it was not on the machine used that day) |
-| Over target | CPU latency with emotion2vec+ large: 702 ms (target 500 ms) |
-| Untuned | Stressed, resigned, bad-audio, silence and sudden-calm thresholds |
-| Off | Crying red flag, and skipping sneezes and sniffs |
-| Scripted, not detected | Collector tone flag, transcripts, matched-pair view |
-| Not done | Locked test run, retraining on live-style features, FastAPI backend, report and video |
+| Works | Desk, scripted calls, safety latch, Dev page, Talk screen, backend API |
+| Needs re-measuring | The false-handoff numbers were measured **before** the 10 Dec safety and input changes, and with crying off |
+| Not tried | Docker (not installed on the build laptop), our trained model, the desk's live line with a real file |
+| Over target | CPU latency with emotion2vec+ large: 702 ms (target 500 ms). emotion2vec+ base: about 200–320 ms |
+| Untuned | Stressed, resigned, bad-audio, silence, sudden-calm and crying thresholds |
+| Waiting for data | Retraining, results table, locked test run |
 | Placeholder | Ava's lines in `backend/voice_lines.json`, until the sales team's text arrives |
 
-Task by task: [PLAN.md](PLAN.md).
+Everything not built yet: [DELIVERABLES.md](DELIVERABLES.md#features-not-built-yet). Task by task: [PLAN.md](PLAN.md).
 
 ## Docs
 
@@ -73,7 +79,8 @@ Task by task: [PLAN.md](PLAN.md).
 | [QA.md](QA.md) | Answers for judges, sources |
 | [SPEC.md](SPEC.md) | What is being changed in the backend, and why |
 | [PLAN.md](PLAN.md) | Tasks and their status |
-| [DELIVERABLES.md](DELIVERABLES.md) | What we owe the finals, and its status |
+| [DELIVERABLES.md](DELIVERABLES.md) | What we owe the finals, its status, and what is not built |
+| [REPORT.md](REPORT.md) | Draft of the technical report |
 
 PDFs: [problem statement](Perfios_Problem_Statement.pdf), [Round 1 abstract](Team_ReBased_Lucent_Round1.pdf) (as submitted, not updated), [training report](Lucent_training_report.pdf) (graphs, before the 10 Dec changes).
 
@@ -114,32 +121,46 @@ python -I -c "from huggingface_hub import snapshot_download; snapshot_download('
 
 Without it, use `--engine e2v-base` below. It needs no model of ours, but gives no arousal or valence, so the stressed and resigned rules stay off.
 
-### 3. Run the demo server
+### 3. Run the backend
 
-From `backend/`. Pass `--mic` or `--file call.wav`.
+From `backend/`:
 
 ```powershell
-python -I scripts/lucent_demo.py --mic --engine e2v-gru --m 0.4
+python -m api --engine e2v-gru --m 0.4
 ```
 
 Without our model:
 
 ```powershell
-python -I scripts/lucent_demo.py --mic --engine e2v-base --cpu
+python -m api --engine e2v-base --cpu
 ```
 
 | Flag | Meaning |
 |---|---|
-| `--engine e2v-gru --m 0.4` | Our GRU on emotion2vec+ large. Use this one |
-| `--engine e2v-base`, `e2v-large --m 0.013` | emotion2vec+ as downloaded |
-| `--engine v1` (default) | WavLM + our GRU. Reads live laptop-mic voices as distressed |
+| `--engine e2v-gru --m 0.4` | Our GRU on emotion2vec+ large. Best accuracy, slow on CPU |
+| `--engine e2v-base` (default), `e2v-large --m 0.013` | emotion2vec+ as downloaded |
+| `--engine v1` | WavLM + our GRU. Reads live laptop-mic voices as distressed |
 | `--cpu` | Force the CPU |
-| `--pushy-bot` | Simulate a bot script that keeps asking for payment |
-| `--tags` | Sound tagger (needs the extra download below) |
+| `--asr small` (default), `base`, `none` | Speech recognition for the Talk screen |
+| `--mic`, `--file call.wav` | Source of the desk's live line. A file can also be sent from the desk |
+| `--pushy-bot` | Live line: a bot script that keeps asking for payment |
+| `--save-audio` | Keep microphone audio in `backend/data/runs/` (off by default) |
 
-The server's own page is at http://localhost:8765. Each desk run is saved to `backend/data/runs/` (microphone runs also save the audio).
+Speech recognition is downloaded once (about 1 GB), from `backend/`:
 
-Optional sound tagger: put `mn10_as_mAP_471.pt` from the [EfficientAT releases](https://github.com/fschmid56/EfficientAT/releases/tag/v0.0.1) in `backend/models/efficientat_mn10/`, and clone that repo (commit a425fdc, MIT) into `backend/models/efficientat_mn10/code`.
+```powershell
+python -m lucent.asr small
+```
+
+The crying red flag and sound tagger turn on when their files are present: put `mn10_as_mAP_471.pt` from the [EfficientAT releases](https://github.com/fschmid56/EfficientAT/releases/tag/v0.0.1) in `backend/models/efficientat_mn10/`, and clone that repo (commit a425fdc, MIT) into `backend/models/efficientat_mn10/code`.
+
+**In Docker** (CPU, from the repository root; not yet tried):
+
+```powershell
+docker compose up --build
+```
+
+`backend/models/` and `backend/data/` are mounted, not built into the image. A container has no microphone, so use the browser pages or send a file.
 
 ### 4. Ava's voice (once)
 
@@ -171,7 +192,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. The scripted calls work without the backend. The live line and the **Dev** page need the demo server running.
+Open http://localhost:3000. The scripted calls work without the backend. The live line, **Dev** and **Talk** need it running.
 
 ## Tests
 
@@ -188,6 +209,20 @@ python -I scripts/fuzz_latch.py
 From `frontend/`: `npm test`, `npm run typecheck`, `npm run build`, `npm run format`.
 
 The fuzz test throws 100,000 random calls at the latch (a few minutes).
+
+## Results table
+
+From `backend/`, with the datasets in place. Validation as often as needed; the test set once.
+
+```powershell
+python scripts/evaluate.py --engine e2v-gru --m 0.4 --split val
+```
+
+```powershell
+python scripts/evaluate.py --engine e2v-gru --m 0.4 --split test --final
+```
+
+To retrain on features cut as the live system cuts them: `python -I scripts/extract_e2v.py --live`, then train with `LUCENT_FEATS=e2v_large_live` (see [MODEL.md](MODEL.md)).
 
 ## Rules
 

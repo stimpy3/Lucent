@@ -166,6 +166,10 @@ pytest for rules, latch (property and fuzz), pipeline with a stand-in model, and
 - **Ask first:** new dependencies; changing latch numbers; retraining; deleting scripts or saved results.
 - **Never:** tune or select on the test split; commit data or weights; play restricted audio; invent a number.
 
+## Added on 10 Dec
+
+Asked for after approval: speech recognition and a talk-back engine for Ava (words choose her line and never reach the safety path), "calm down" and "pressure more" controls, Docker for the backend, and the crying red flag on. Tasks T20–T24 in [PLAN.md](PLAN.md).
+
 ## Out of scope
 
 Commitment-credibility score, feedback loop, post-call summary, authentication, database, deployment, mobile layout, more training data.

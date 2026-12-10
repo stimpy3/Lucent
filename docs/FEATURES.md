@@ -2,14 +2,14 @@
 
 Every screen and widget of the call desk, how each one works, and what the words mean. Setup is in [README.md](README.md).
 
-The desk is for a collections specialist at the (fictional) lender JP Mohan. **Ava** is the AI agent on calls; **Jordan Pike** is the signed-in specialist. Borrowers, loans and amounts are made up. There is no login and no database: reloading the page resets everything.
+The desk is for a collections specialist at the (fictional) lender JP Mohan. **Ava** is the AI agent on calls; **Jordan Pike** is the signed-in specialist. Borrowers, loans and amounts are made up. There is no login and no database: reloading the page resets everything except promises, which the backend keeps when it is running.
 
 ## Two kinds of call
 
 | Kind | What drives it | Has words? |
 |---|---|---|
 | **Scripted** (`R-101` …) | A script in `src/data/replay-calls.ts` gives each second a state. It runs through `src/lib/guard.ts`, a copy of the safety latch. No model is involved | Yes, a written transcript |
-| **Live line** (`L-1`) | The demo server runs the real model on a microphone or audio file | No. Only turns and states |
+| **Live line** (`L-1`) | The backend runs the real model on a microphone or audio file | No. Only turns and states |
 
 | Scripted call | Shows |
 |---|---|
@@ -25,6 +25,7 @@ The desk is for a collections specialist at the (fictional) lender JP Mohan. **A
 | Widget | How it works |
 |---|---|
 | **Dev** (top left) | Opens the pipeline testing page |
+| **Talk** | Opens the spoken call with Ava |
 | Home, Live console, Promises, Borrower | Tabs. The numbers are live calls and outstanding promises; Borrower opens the last one viewed |
 | **Ethics & fairness** | Note on how distress leads to handoff, what a state is, consent and limits |
 | Live count and your status | Calls in progress; "Available" or the call you are on |
@@ -47,7 +48,7 @@ The desk is for a collections specialist at the (fictional) lender JP Mohan. **A
 |---|---|
 | Header | Borrower, consent note, handler, call time, **Join call**, **Replay again** |
 | Banners | Locked (with time and reason), pressuring collector tone, you or a colleague on the call |
-| Live controls (live line) | **Start** / **Stop** the backend run, engine, device and `m`. In file mode, an audio player |
+| Live controls (live line) | **Start** / **Stop** the backend run, engine, device and `m`. In file mode, an audio player. **Use an audio file** sends a file to be the live line. **Check a collector recording** says whether the clip sounds pressuring; it never touches a latch |
 | Transcript (scripted) | Borrower lines carry the state heard. A pressure line the latch stopped shows as **Blocked** and struck through |
 | Turn list (live) | One row per thing said: time span, state, confidence |
 | Whisper bar | Private guidance to Ava. It is only recorded; it never changes what Ava is allowed to do |
@@ -101,7 +102,7 @@ A promise is what a borrower said they will pay. It is never treated as certain:
 
 ## Dev page (`/dev`)
 
-Shows the inside of the pipeline from the browser's microphone, one update per second. Needs the demo server. Nothing is saved. Every card has an **i** tooltip.
+Shows the inside of the pipeline from the browser's microphone, one update per second. Needs the backend. Nothing is saved. Every card has an **i** tooltip.
 
 | Control | How it works |
 |---|---|
@@ -116,7 +117,7 @@ Shows the inside of the pipeline from the browser's microphone, one update per s
 | 2 | Telephone-line processing | Loudness from low to high pitch: recorded, and what the model hears |
 | 3 | One-second updates | The 3 s window; only the newest second is scored |
 | 4 | Is anyone speaking? | Loudness per 0.1 s against the voice threshold; pause detection |
-| 5 | Sound tagger | Crying, sigh, cough and so on (only with `--tags`) |
+| 5 | Sound tagger | Crying, sigh, cough and so on (only when the tagger's files are installed) |
 | 6 | Speech encoder features | The numbers emotion2vec+ turns the sound into |
 | 7 | Layer mix | How much our model uses each of three encoder layers |
 | 8 | Projection to 128 numbers | What goes into the memory network |
@@ -132,6 +133,21 @@ Shows the inside of the pipeline from the browser's microphone, one update per s
 | 18 | Time per update | Total, encoder and network time |
 
 Some cards are empty with `e2v-base` or `e2v-large`: they have no GRU of ours, arousal or valence.
+
+## Talk to Ava (`/talk`)
+
+A spoken call. Needs the backend, speech recognition (`python -m lucent.asr small`) and Ava's audio files. Nothing is saved.
+
+| Widget | How it works |
+|---|---|
+| Hindi / English | The language Ava speaks and listens for |
+| Start / End call | Ava opens by asking when the payment will be made |
+| **Pressure more** | Asks Ava to press for payment. Allowed only after 3 calm, confident seconds, never on a locked call or for a stressed voice; a refusal is shown |
+| **Calm down** | Withdraws that request. Always accepted |
+| State tags | How you sound, locked or not, whether pressure is allowed |
+| Conversation | Her lines with the reason, and your words **as heard** |
+
+Speak, then pause for a second. While she talks you are not heard. Your words choose which line fits (cannot pay, later, a date, yes, a request for a person); how you sound decides what she may do. Staying silent for 8 s after a question hands the call off.
 
 ## How one second is processed
 
@@ -161,7 +177,7 @@ Some cards are empty with `e2v-base` or `e2v-large`: they have no GRU of ours, a
 | **Safety latch** | The one piece of code every action passes through (`lucent/latch.py`) |
 | **Locked / latched** | Only "hand off to a human" is possible, for the rest of the call. Nothing reopens it |
 | **Handoff** | A person takes the call |
-| **Red flag** | Locks at once: `no_response` (8 s silent after a question), `sudden_calm` (anger, then much quieter calm), `crying` (switched off) |
+| **Red flag** | Locks at once: `no_response` (8 s silent after a question), `sudden_calm` (anger, then much quieter calm), `crying` (2 seconds of it; needs the tagger) |
 | **Pressure action** | "Push for payment today", "warn about consequences". Needs 3 calm readings in a row at 70% or more, and never for a vulnerable borrower |
 | Other actions | Continue, slow down and empathise, offer restructuring, hand off |
 | **Action ladder** | Suggests slowing down, then restructuring if tension lasts. It can only suggest |
@@ -169,10 +185,12 @@ Some cards are empty with `e2v-base` or `e2v-large`: they have no GRU of ours, a
 | **Arousal** | Energy of the voice, −1 to 1 |
 | **Valence** | Mood, −1 (negative) to 1 (positive) |
 | **Vulnerable** | A borrower who must not be pressured |
-| **Collector tone flag** | Marks the collector speaking aggressively. Advisory and scripted |
+| **Collector tone flag** | Marks the collector speaking aggressively. Advisory. Scripted on scripted calls; the recording check uses the emotion model |
 | **Escalation (bar)** | The distressed probability |
 | **m** | Factor on the distressed probability. Lower means fewer handoffs |
 | **Engine** | Which encoder and model the server runs |
+| **Speech recognition** | Whisper turning speech into text, only for Ava's reply |
+| **Intent** | What the words ask for: a person, more time, "cannot pay" and so on |
 | **emotion2vec+** | Pretrained speech-emotion network used as the encoder |
 | **WavLM** | The encoder of the older v1 model |
 | **GRU** | Small neural network with memory of the call |

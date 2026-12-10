@@ -6,7 +6,7 @@ audio (file or mic, 16 kHz)
   → GRU with memory of the call → P(calm, angry, distressed), arousal, valence
   → distressed probability × m, renormalised → reading
   → action ladder proposes → CallGuard decides → action
-  → demo server events → call desk
+  → backend API → call desk, Dev and Talk pages
 ```
 
 | File (in `backend/`) | Job |
@@ -17,7 +17,11 @@ audio (file or mic, 16 kHz)
 | `lucent/brief_states.py` | Stressed and resigned rules |
 | `lucent/flags.py` | Bad-audio check, no-response and sudden-calm flags |
 | `lucent/tagger.py` | Sound tagger (crying, sigh, cough, ...) |
-| `scripts/lucent_demo.py` | Local server on 127.0.0.1:8765 |
+| `lucent/asr.py` | Whisper: what was said, for Ava's reply only |
+| `lucent/dialog.py` | Which fixed line Ava says next |
+| `lucent/metrics.py` | CCC, UAR, recall at a false-alarm rate |
+| `api/` | FastAPI server on 127.0.0.1:8765 (`python -m api`) |
+| `scripts/evaluate.py` | The results table |
 | `scripts/render_voice.py` | Turns Ava's lines into audio, once |
 
 Before the encoder, live audio goes through a telephone line step (300–3400 Hz, 8 kHz, µ-law). A 0.1 s frame counts as voice when it is 6 dB above the call's noise floor and never below −55 dBFS. Silent seconds are skipped: no reading, and the latch is not stepped, except that 8 s of silence after a question is a red flag. Three angry seconds followed at once by three calm ones, each 8 dB quieter, is the other (`lucent/flags.py`, untuned). A pause of 0.5 s or more ends the borrower's turn, and each turn gets one state.
@@ -61,7 +65,7 @@ The promise: no input produces a pressure action once distress is detected.
 - Pressure needs 3 calm readings in a row, each at 0.7 or more.
 - A requested handoff, or any error inside the guard, closes it.
 
-Red flags are `crying`, `sudden_calm` and `no_response`. The live pipeline raises the last two; crying detection is built but switched off (`CRY_CUT = None`). `no_response` needs the caller to say a question was asked (`Call.asked()`), which only the Dev page does so far.
+Red flags are `crying`, `sudden_calm` and `no_response`. The live pipeline raises the last two; crying needs the tagger's weights and 2 speaking seconds in a row above `CRY_CUT` (picked on clean clips, not phone audio). `no_response` needs the caller to say a question was asked (`Call.asked()`), which the Dev and Talk pages do.
 
 A call started for a **vulnerable** borrower (`CallGuard(vulnerable=True)`) never allows a pressure action.
 
@@ -81,22 +85,41 @@ Next.js (App Router), TypeScript, Tailwind, Zustand. Desktop only (1220 px or wi
 Two data sources share one record shape and the same components:
 
 - **Replay:** scripted calls (fictional borrowers), run through `src/lib/guard.ts`, a copy of the latch. Started with **Start scripted calls**.
-- **Live line:** one real call from the demo server, which the browser reaches through `/api/lucent`. If the connection drops mid-call, the call is handed to a person. It has no transcript.
+- **Live line:** one real call from the backend, which the browser reaches through `/api/lucent`. If the connection drops mid-call, the call is handed to a person. It has no transcript.
 
 Scripted only, not detected by any model: the collector tone flag, transcripts and the matched pair. Commitment credibility shows "not attempted". State is in memory, so a reload resets it. Every widget is described in [FEATURES.md](FEATURES.md). Before a file-mode demo, name the dataset in `AUDIO_CREDIT` (`src/config.ts`).
 
+## Talking with Ava
+
+The browser streams the microphone to a call on the API. After the borrower has been quiet for a second, it asks for a reply:
+
+```
+audio → Call (model, rules, latch)  →  state, allowed actions, locked
+      → Whisper → words → intent    →  dialog.py  →  one fixed line
+```
+
+**Words never reach the safety path.** The text goes only to `dialog.py`; `tests/test_api.py` checks that the records are the same with recognition on and off. `dialog.py` can only pick a pressure line if the latch's `allowed` list holds it. A request for a person, or to stop calling, hands off for the rest of the call. No language model is used. A phone line could feed the same endpoints later.
+
 ## Server contract
 
-`GET /events` (server-sent events), `GET /audio` (file mode), `POST /start`, `POST /stop`.
+Errors are `{"error": "..."}`. Requests are logged with their time. The browser goes through `/api/lucent`.
 
-Ava's voice: the lines in `backend/voice_lines.json` are turned into audio once by `scripts/render_voice.py` (Kokoro-82M, synthetic). The dev page plays them, analyses nothing meanwhile, and calls `POST /dev/asked` after a question.
+| Endpoint | Does |
+|---|---|
+| `GET /health` | Engine, device, tagger, recognizer |
+| `POST /calls?vulnerable=&pushy=` | New call with its own latch; returns `id` |
+| `POST /calls/{id}/audio` | Raw 16 kHz float32 → one record per new second, each with a `trace` |
+| `POST /calls/{id}/asked` | A question was asked: silence counts from here |
+| `POST /calls/{id}/mode` `{"pressure": bool}` | "Pressure more" or "calm down". The latch still decides |
+| `POST /calls/{id}/reply?lang=hi\|en` | Ava's next line, or `line: null` |
+| `POST /calls/{id}/stop` | End the call |
+| `GET /events`, `POST /start`, `POST /stop` | The desk's live line (server-sent events) |
+| `GET`, `POST /audio` | The live line's file; POST sends a new one. Restricted datasets are refused by name |
+| `POST /collector/tone` | A collector clip → "pressuring" if 2 or more seconds sound angry. Advisory |
+| `GET`, `POST /promises` | Promises to pay, kept in `data/promises.json` |
 
-Dev page: `POST /dev/start` (add `?pushy=1` for a bot that keeps asking for payment, `vulnerable=1` for a vulnerable borrower), then `POST /dev/audio` with raw 16 kHz float32 audio; the reply holds one record per new second, each with a `trace` of every stage.
+Event messages: `start {m, device, engine}`, `second`, `turn`, `end {saved}`, `error {message}`.
 
-Messages: `start {m, device, engine}`, `second`, `turn`, `end {saved}`, `error {message}`.
+A `second` record has `t`, `speech`, `latched`, and when speaking `p` (raw calm, angry, distressed), `arousal` and `valence` (−1 to +1, null with the emotion2vec+ engines), `reading`, `brief` (state with the rules applied), `action`, `allowed`, `reason` and `ms`. The types are in `frontend/src/types/desk.ts`.
 
-A `second` record has `t`, `speech`, `latched`, and when speaking `p` (raw calm, angry, distressed), `arousal` and `valence` (−1 to +1, null with `e2v-large`), `reading`, `brief` (state with the rules applied), `action`, `allowed`, `reason` and `ms`. The types are in `frontend/src/types/desk.ts`.
-
-## Not built
-
-Crying red flag (off), skipping sneezes and sniffs (off), vulnerable and no-response on the desk's live line, feedback loop, collector tone model, "haan ji" detection, commitment-credibility score, post-call summary.
+What is not built: [DELIVERABLES.md](DELIVERABLES.md#features-not-built-yet).
