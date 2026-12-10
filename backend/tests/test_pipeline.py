@@ -74,3 +74,9 @@ def test_a_stressed_borrower_cannot_be_pushed():
     records = call.feed(tone(0.2, 5), requested="push for payment today")
     assert records[-1]["reading"]["state"] == "stressed"
     assert records[-1]["action"] != "push for payment today" and not records[-1]["latched"]
+
+
+def test_clipped_speech_goes_to_a_person():
+    call = voiced_call([CALM, (0.0, 0.2)])
+    records = call.feed(tone(1.0, 3))
+    assert records[0]["reading"]["audio_ok"] is False and records[1]["latched"]

@@ -198,7 +198,9 @@ function Stages({
         {record?.reading ? (
           <p className="flex flex-wrap items-center gap-2 text-xs">
             <StateTag state={record.reading.state} confidence={record.reading.confidence} />
-            <Tag>audio {record.reading.audio_ok ? 'ok' : 'poor'}</Tag>
+            <Tag tone={record.reading.audio_ok ? 'neutral' : 'alert'}>
+              audio {record.reading.audio_ok ? 'ok' : `poor: ${record.reading.audio_problem}`}
+            </Tag>
             <Tag tone={record.reading.red_flag ? 'alert' : 'neutral'}>
               red flag: {record.reading.red_flag ?? 'none'}
             </Tag>

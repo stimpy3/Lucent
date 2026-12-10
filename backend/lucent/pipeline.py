@@ -34,6 +34,7 @@ import torch
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 from lucent.brief_states import BriefStates  # noqa: E402
+from lucent.flags import poor_audio  # noqa: E402
 from lucent.latch import CallGuard  # noqa: E402
 from lucent.policy import ActionLadder  # noqa: E402
 
@@ -322,6 +323,9 @@ class Call:
                 finally:
                     self.det.probe = None
                 r = self.det.reading(p)
+                poor = poor_audio(new)
+                if poor:      # the latch treats it as unsure, whatever the model said
+                    r = dict(r, audio_ok=False, audio_problem=poor)
                 if tags is not None:
                     self.cry_run = self.cry_run + 1 if crying else 0
                     if self.cry_run >= CRY_RUN_S:

@@ -45,7 +45,7 @@ export interface DevRecord {
   tags?: (Record<string, number> & { heard?: string[] }) | null;
   arousal?: number | null;
   valence?: number | null;
-  reading?: { state: State; confidence: number; audio_ok: boolean; red_flag?: string };
+  reading?: { state: State; confidence: number; audio_ok: boolean; audio_problem?: string; red_flag?: string };
   brief?: { state: State; why: string; baseline_s: number | null };
   ladder?: { level: number; proposed: string | null; why: string };
   action: string | null;

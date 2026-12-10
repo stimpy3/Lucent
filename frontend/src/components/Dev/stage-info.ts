@@ -46,7 +46,7 @@ export const STAGES = {
   },
   reading: {
     title: 'Reading sent to the safety latch',
-    info: 'The top state, its confidence, whether the audio was usable and any red flag. Bad-audio detection and the red flags are not built yet.',
+    info: 'The top state, its confidence, whether the audio was usable and any red flag. Clipping or a dropping line marks the audio poor, which the latch counts as unsure.',
   },
   brief: {
     title: 'Rules for stressed and resigned',
