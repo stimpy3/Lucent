@@ -56,11 +56,12 @@ export function TalkPage() {
   const heard = records.findLast((r) => r.speech && r.reading);
   const locked = latest?.latched ?? false;
 
-  // Ava opens the call once the backend has it.
+  // Ava opens the call once the backend has it: greeting, the consent notice ("say stop" hands off),
+  // then the question about the payment. One line, so nothing cuts the notice off.
   useEffect(() => {
     if (!engine || !running || greeted.current) return;
     greeted.current = true;
-    speak(`ask_date_${lang}`);
+    speak(`open_${lang}`);
   }, [engine, running, lang, speak]);
 
   // Once the borrower has been quiet for a whole second (a short pause is not the end of a sentence),

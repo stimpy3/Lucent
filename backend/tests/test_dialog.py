@@ -13,6 +13,8 @@ PUSHABLE = OPEN + ["push for payment today", "warn about consequences"]
     ("I want to talk to a person.", "human"),
     ("मुझे किसी से बात करनी है", "human"),
     ("Please stop calling me", "stop"),
+    ("Stop.", "stop"),               # the consent notice: "say stop if you do not want that"
+    ("स्टॉप", "stop"),
     ("I lost my job, I can't pay", "cant_pay"),
     ("मेरे पास पैसे नहीं हैं।", "cant_pay"),
     ("मैं बाद में करूँगी", "later"),

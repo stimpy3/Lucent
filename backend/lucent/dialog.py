@@ -19,7 +19,7 @@ PUSH = "push for payment today"
 KEYWORDS = {
     "human": ["human", "a person", "someone", "manager", "officer", "your colleague", "insaan", "इंसान",
               "किसी से बात", "व्यक्ति से", "अधिकारी", "मैनेजर"],
-    "stop": ["stop calling", "don't call", "do not call", "stop harassing", "harassment", "call mat karo",
+    "stop": ["stop", "स्टॉप", "stop calling", "don't call", "do not call", "stop harassing", "harassment", "call mat karo",
              "कॉल मत", "फोन मत", "फ़ोन मत", "परेशान मत"],
     "cant_pay": ["can't pay", "cannot pay", "can not pay", "won't be able", "not able to pay", "will not pay",
                  "no money", "lost my job", "don't have", "hospital", "paise nahi", "paisa nahi",
