@@ -7,7 +7,7 @@ import time
 
 import numpy as np
 
-from lucent.pipeline import SR, Call
+from lucent.pipeline import SR, Call, make_cry_addon
 
 CHUNK_S = 0.25
 
@@ -39,6 +39,7 @@ class Runner:
     def __init__(self, det, hub, runs_dir, tagger=None, wav=None, mic=False, requested=None, save_audio=False,
                  model_lock=None):
         self.det, self.hub, self.runs_dir, self.tagger = det, hub, runs_dir, tagger
+        self.cry = make_cry_addon(det, tagger)
         self.wav, self.mic = wav, mic
         self.requested = requested      # what the (simulated) bot script asks for every second
         self.save_audio = save_audio    # off unless asked: recordings are personal data
@@ -88,7 +89,7 @@ class Runner:
             self._feed(call, wav[i:i + n], timeline)
 
     def _run(self):
-        call, timeline, heard = Call(self.det, self.tagger), [], []
+        call, timeline, heard = Call(self.det, self.tagger, cry=self.cry), [], []
         self.hub.send({"type": "start", "m": self.det.m, "device": self.det.dev, "engine": self.det.name})
         try:
             if self.wav is not None:

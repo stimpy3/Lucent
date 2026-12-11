@@ -5,7 +5,7 @@ import threading
 import numpy as np
 
 from lucent.dialog import Dialog
-from lucent.pipeline import SR, Call
+from lucent.pipeline import SR, Call, make_cry_addon
 
 MAX_CHUNK_BYTES = SR * 4 * 30     # at most 30 s of float32 audio in one request
 MAX_CALLS = 8                     # old ones are dropped; this is a demo server
@@ -59,6 +59,7 @@ def samples(body):
 class Sessions:
     def __init__(self, det, tagger=None):
         self.det, self.tagger = det, tagger
+        self.cry = make_cry_addon(det, tagger)
         self.open = {}
         self.ids = itertools.count(1)
         self.lock = threading.Lock()        # one model, so one request uses it at a time
@@ -66,7 +67,7 @@ class Sessions:
     def start(self, vulnerable=False, pushy=False):
         with self.lock:
             sid = f"C-{next(self.ids)}"
-            self.open[sid] = Session(Call(self.det, self.tagger, trace=True, vulnerable=vulnerable), pushy)
+            self.open[sid] = Session(Call(self.det, self.tagger, trace=True, vulnerable=vulnerable, cry=self.cry), pushy)
             while len(self.open) > MAX_CALLS:
                 del self.open[next(iter(self.open))]
         return sid

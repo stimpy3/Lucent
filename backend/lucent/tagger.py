@@ -143,6 +143,7 @@ class SoundTagger:
     def scores(self, wav16k):
         """{sound: probability} for the sounds in SOUNDS (max over a sound's AudioSet classes)."""
         s = self.all_scores(wav16k)
+        self.last_all = s           # all 527, for the crying add-on (lucent/cry_addon.py) on the same window
         return {k: float(s[idx].max()) for k, idx in SOUNDS.items()}
 
     def heard(self, scores):

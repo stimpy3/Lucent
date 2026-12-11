@@ -283,12 +283,15 @@ class Call:
     A turn = a run of speaking seconds; when it ends (a silent second, or finish()), the record also
     carries turn = {start, end, state, confidence}: the state from the turn's averaged, scaled readings."""
 
-    def __init__(self, det: Detector, tagger=None, trace=False, vulnerable=False, phone=True):
+    def __init__(self, det: Detector, tagger=None, trace=False, vulnerable=False, phone=True, cry=None):
         self.det = det
         self.phone = phone          # the model hears a telephone line, as in training
         self.trace = trace          # dev page: each record also carries every stage's inputs and outputs
         self.tagger = tagger        # lucent/tagger.py SoundTagger or None (9 Dec): crying red flag + sound tags
-        self.cry_run = 0            # speaking seconds in a row with crying above CRY_CUT
+        self.cry = cry              # lucent/cry_addon.py CryAddon or None (11 Dec): adult crying -> red flag
+        if cry is not None and (tagger is None or not hasattr(det, "fx")):
+            raise ValueError("the crying add-on needs the sound tagger and an emotion2vec+ engine")
+        self.cry_run = 0            # speaking seconds in a row with crying (CRY_CUT or the add-on)
         self.guard = CallGuard(vulnerable)
         self.audio = np.zeros(0, np.float32)
         self.done = 0               # samples already turned into readings
@@ -391,6 +394,10 @@ class Call:
         sc = self.tagger.scores(self._window())
         tags = _tags(self.tagger, sc)
         crying = CRY_CUT is not None and sc["crying"] >= CRY_CUT       # crying is never skipped
+        if self.cry is not None:   # same unfiltered 3 s window as the tagger, as in its training and test
+            e = self.det.fx.frames(self._window()).mean(0).reshape(-1).float().cpu().numpy()
+            tags["cry_adult"] = round(self.cry.p_adult(self.tagger.last_all, e), 4)
+            crying = crying or tags["cry_adult"] > self.cry.cut
         hit = [] if crying else [k for k, c in SKIP_SOUNDS.items() if c is not None and sc[k] >= c]
         if hit:    # not speech: handled exactly like a silent second (no reading)
             rec.update(speech=False, skipped=hit[0], tags=tags, ms=round(1000 * (time.perf_counter() - t0)))
@@ -462,6 +469,13 @@ class Call:
             rec["allowed"] = sorted(a.value for a in decision.allowed)
         if self.guard.latched:
             rec["reason"] = self.guard.reason
+
+
+def make_cry_addon(det, tagger):
+    """The crying add-on (lucent/cry_addon.py) when its model is in models/cry_addon/ and the engine has
+    emotion2vec+ features and a tagger, else None (crying is then shown only)."""
+    from lucent.cry_addon import load_default
+    return load_default() if tagger is not None and hasattr(det, "fx") else None
 
 
 def make_tagger(device=None):
