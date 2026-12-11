@@ -24,7 +24,8 @@ Decisions behind these answers live in [HOW_IT_WORKS.md](HOW_IT_WORKS.md) and [D
 | Why compare to the person's own normal? | People's normal voices differ. A SIGDIAL 2010 study found stressed-speech accuracy drops 11–18% without per-speaker normalisation. |
 | How accurate is stressed? | No claim: there are no human labels to score it against, and stress has no single agreed definition across studies (Sci. Reports 2022). We state our definition instead. |
 | What if stressed is wrong? | Low cost by design: it only makes the bot slow down and empathise, and blocks escalation while it lasts. It never latches or hands off. Serious states (distressed, resigned) are separate. (10 Dec: only distressed locks. Resigned is shown and blocks pressure.) |
-| How do you tell angry from distressed? | Both have negative mood. Angry pushes out: loud, firm, the voice stays strong. Distressed falls apart: shaky, breaking, crying. Voice-breakdown cues and the crying detector separate them. |
+| How do you tell angry from distressed? | Both have negative mood. Angry pushes out: loud, firm, the voice stays strong. Distressed falls apart: shaky, breaking, crying. Voice-breakdown cues separate them. Crying itself is the model's weak spot (see the next question). |
+| What does Lucent get wrong? | Measured, not hidden. **Crying:** the emotion model alone hands off only 29% of calls where the borrower cries; we added a small crying add-on (hand-labelled data, adult vs child crying, a strict cut). On 350 fresh simulated calls it hands off 94% of calls where the borrower cries with no extra false alarms on calm or baby calls. Adult crying in the background (a bonus, not the target) is caught only 30%, below the bar we set before testing (HOW_IT_WORKS.md section 14, 10 Dec night). **Hindi:** calm Hindi speech is often read as distressed (27–29% of seconds). **Quiet, flat sadness** is not caught: we catch audible distress. **Long anger** gives ~23% false handoffs. **Untested:** crying from a TV or radio in the background. |
 | What does an angry borrower get? | **Decided (6 Dec):** angry is its own state, not distress. The bot slows down, listens, and blocks both pressure actions while the borrower is angry. It hands off if the voice starts breaking (distress), if a red flag fires, or if the anger keeps rising after the feedback loop. Anger alone does not latch, because angry people can still be in control and willing to talk. |
 
 ## Voice only
@@ -62,6 +63,7 @@ Decisions behind these answers live in [HOW_IT_WORKS.md](HOW_IT_WORKS.md) and [D
 | Isn't emotion AI on employees banned? (collector tone monitor) | In the EU, reading employees' emotions at work is banned; reading customers' is high-risk but allowed. India has no such ban, but our tone monitor is framed as an **RBI conduct check** (aggression, threats; RBI recovery-agent circular 2022), not as judging the collector's emotions, and it only advises. See lesson 11 below. |
 | How did you set the handoff thresholds? | Like wake-word systems ("Hey Siri"): smooth the score over a few seconds, then pick the threshold on validation calls only. We report misses and false handoffs per hour of calm talk. |
 | What about a borrower who is suffering but sounds calm? | Lucent detects distress that can be **heard**, not what someone feels inside. In CREMA-D, listeners heard 56% of the clips acted as sad/fear as neutral (the dataset's own voice-only votes). If people can't hear it, a voice-only system can't reliably either, and forcing it to try makes it flag calm borrowers. Two catches remain: a borrower who goes quieter and flatter than their own start triggers the resigned rule (handoff), and anything unsure hands off. Truly hidden distress is a stated limit. |
+| What if someone else is talking, or a TV or baby is crying in the background? | Not handled yet; a stated limit. Research (10 Dec, sources in Part 3 "Background speech"): background speech badly hurts emotion recognition (Mi et al. 2024: 71.6% → 46.0% UA; extracting the main speaker first brings it back to 68.3%), but cleaning the audio also damages the main voice (ICASSP 2022 DNS: no team improved the main talker's quality, word accuracy 2% worse than unfiltered), and voice matching breaks on emotional speech (Švec et al. 2022: speaker check error 2.4% → 11.1% calm vs angry). So our planned direction is to never change the audio, only decide which seconds count (the "personal VAD" idea: Ding et al. 2020), and never let that block a handoff. Crying (11 Dec): a baby or child crying in the background is ignored by our crying add-on (no extra hand-offs on 100 simulated baby calls); an adult crying, even in the background, counts as distress. Other talkers and TV/radio audio are still untested. |
 | Complaints per 1,000 calls? | A rate a lender measures in a pilot, not something we can measure. |
 
 # Part 2: what others found, and what Lucent takes from it
@@ -102,6 +104,7 @@ Research done 7 Dec 2026 (web search of papers, benchmarks, GitHub, vendors, law
 - **Forum discussions** (Reddit etc.): the searches returned no useful threads, only papers and vendor blogs. Practitioner view in the papers: the hard part is real, noisy audio, not the model.
 - **A study of emotion detection on Indian debt-collection calls**: none found. Closest: Hindi SER (BhavVani paper, ~8% gain on unseen speakers with their model), cross-corpus Indian languages (Hindi 58.8%, Telugu 69.8%, Kannada 45.5%).
 - **eGeMAPS vs WavLM on phone codecs specifically**: none found; our own comparison will be new.
+- **Background speech vs a borrower crying on a phone call, in an Indian language**: none found (searched 10 Dec). Papers test clean English, simulated mixes. Single-microphone distance ("is the voice close?") only works in simulated rooms (MAE 1.29 m vs 2.49 m for guessing, arXiv 2605.07694).
 
 # Part 3: sources
 
@@ -173,3 +176,15 @@ Hindi / Indian
 Law
 - EU AI Act, workplace emotion recognition ban: https://fpf.org/blog/red-lines-under-eu- , https://cms.law/en/gbr/legal-updates/eu-commission-issues-guidelines-on-prohibited-ai-practices-part-ii
 - Customer emotion AI is high-risk (dates disputed between sources; check the official text): https://www.cxtoday.com/contact-center/contact-center-emotion-ai-eu-rules/
+
+Background speech and the main speaker (searched 10 Dec)
+- Personal VAD, Ding et al. 2020 (frame-level "target speaker / other speaker / no speech", 130 KB; target-speech AP 0.93–0.97 vs 0.78–0.89 for voice-ID + VAD; simulated LibriSpeech): https://arxiv.org/abs/1908.04284
+- Personal VAD 2.0, Ding et al. 2022 (1 MB, streaming, real voice queries; judged by WER 12.4% vs 17.9%): https://arxiv.org/abs/2204.03793
+- Švec et al. 2022, emotions vs target speech extraction (voice match breaks on emotional speech: x-vector EER 2.4% → 11.1% calm vs angry; extraction loses ~3 dB on fearful speech): https://arxiv.org/abs/2208.07091
+- Mi et al. 2024, SER with target speaker extraction (IEMOCAP UA: clean 71.6%, with background speaker 46.0%, extraction first 68.3%; weak when the background speaker is the same gender): https://arxiv.org/abs/2409.19585
+- VoiceFilter-Lite, Wang et al. 2020 (2.2 MB, live; WER with background speaker 77.9% → 23.5–30.6%; plain training hurt clean speech, so a cautious loss was used): https://arxiv.org/abs/2009.04323
+- ICASSP 2022 DNS Challenge, personalized track (real recordings, 70% smartphones; no team improved the main talker's quality, word accuracy 2% worse than unfiltered): https://arxiv.org/abs/2202.13288
+- Personalized speech enhancement without a separate speaker model, 2024 (1.0–2.7% of main-speaker frames wrongly cut; background turned down ~33 dB): https://arxiv.org/abs/2406.09928
+- Single-channel speaker distance, 2026 (simulated rooms only; MAE 1.29 m vs 2.49 m random): https://arxiv.org/abs/2605.07694
+- Device-directed utterance detection, Mallidi et al. 2018 (real far-field, 250 h; background vs directed speech EER: sound only 10.9%, with ASR features 5.2%): https://arxiv.org/abs/1808.02504
+- Overview: Neural Target Speech Extraction, Zmolikova et al. 2023: https://arxiv.org/abs/2301.13341

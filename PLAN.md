@@ -151,6 +151,7 @@ audio (file or mic, 16 kHz) → every 1 s: WavLM on the last 3 s → GRU (memory
 - [ ] Demo audio: Sohan records the "haan ji" matched pair on a phone (demo only, never training or accuracy claims): "Haan ji... theek hai. Ho jayega." / "Yes... okay. It will be done." / "हो... ठीक आहे. होईल." each said normal, given up (long pause, slow, quiet, flat) and angry. Files in `Downloads\Lucent_my_voice`, named like `hindi_1_normal`
 - [ ] Differentiator: matched-text pair in the demo
 - [ ] Core: comparisons on validation (noise training, baseline, each path)
+- [ ] Overnight (branch `e2v-pca-simple`): final model comparison, GRU vs LSTM vs PCA vs logistic regression on practice calls. Start: `powershell -ExecutionPolicy Bypass -File scripts\final_compare.ps1` (~2.5 h, estimate; nothing else on the GPU). Morning: `python -I scripts/final_table.py` gives the table for the PPT. Plan and pass rule: HOW_IT_WORKS.md section 14, 10 Dec.
 
 **Done on `dev/soumil`, 10 Dec** (details: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) sections 6, 14, 15; task list: [docs/PLAN.md](docs/PLAN.md)):
 - [x] Pipeline behind a backend API, call desk, Dev and Talk screens, Docker files, results-table script
@@ -163,6 +164,42 @@ audio (file or mic, 16 kHz) → every 1 s: WavLM on the last 3 s → GRU (memory
 
 ## Day 7 · 11 Dec: locked test and freeze
 - [ ] Core: locked test run once: Svarah false alarms, OMG-Emotion human agreement, Rasa Tamil unseen language, noise, gender, age, leakage, speed; **freeze model**
+
+### Test-day rules (drafted 9 Dec; finish and sign off before any test file is opened)
+Why: the 11.5% on practice calls (seed 2) is optimistic, because m = 0.4 was picked on seed 1, and 82% of seed 2's clips are also in seed 1 (same 24 validation people). The locked test is the first clean number. These rules make sure a bad result there is still usable.
+
+**Before 11 Dec (no test files touched):**
+- [ ] 3–5 new people (in no dataset) on the laptop mic: one calm call and one distressed call each, `--engine e2v-gru --m 0.4`. Fixes allowed, since this is not the test set.
+- [ ] Each test area run on **validation** first: noise, gender, age, Hindi, speed. Problems found here can still be fixed.
+- [ ] Known limits written down now, so they are not surprises: CPU 702 ms (target 500), Hindi calm unstable between call sets, long anger 23% false handoffs.
+- [x] Crying (decided 10 Dec: the one weak spot fixed now; the rest stay as limits). 11 Dec: crying add-on (small neural net, strict cut) hands off (branch `tagger-crying`; HOW_IT_WORKS.md section 14, "10 Dec, night"). Write it in "Frozen" below.
+- [ ] Report must say plainly (so judges don't find it first): Hindi calm speech is often read as distressed (27–29% of seconds); quiet, flat sadness is not caught (we catch audible distress); untested on TV/radio crying in the background.
+
+**Frozen (write the exact values in before running):**
+- Model file: `models/calls_e2v_s42` (record its hash: ____)
+- Engine and m: `--engine e2v-gru --m 0.4`
+- Commit: ____ ; exact commands: ____
+
+**Pass bars (fixed before running; numbers marked ____ to be agreed by the team):**
+| Check | Bar |
+|---|---|
+| Practice calls built from test people: false handoffs | ≤ 12.5% |
+| Same: audible distress caught | ≥ 95%, both halves of the call |
+| Svarah (calm Indian English): calls handed off | ____ |
+| Rasa Tamil / EmoTa (unseen language) | ____ (report only, or a bar) |
+| Speed, laptop CPU, median | < 500 ms (expected to fail: known) |
+| Gender / age gap in false handoffs | ____ |
+
+**Test halves A and B (main acted test people only):**
+- Before opening anything, split the test people of CREMA-D, RAVDESS, SUBESCO, MaSERC, Hindi Kaggle and BhavVani at random into halves A and B, by person, even gender mix where known, fixed seed. Save as `data/test_halves.csv` (git-ignored) and record its hash here: ____. Hindi Kaggle and BhavVani have 2 people each, so 1 per half: the Hindi results will be weak either way.
+- 11 Dec: run **half A only**.
+- If A passes: run B once and report A + B together.
+- If A shows a big problem: work out the cause on A, fix it, then run B **once** to check the fix. B's number is the honest one for the fixed version.
+- Svarah, Rasa Tamil, EmoTa, Indian English and OMG-Emotion test stay whole: run once, at the end, on the final version.
+
+**After seeing results, allowed:** report them, explain causes (with tests), add demo safeguards, write down limits.
+**Not allowed:** change the model or m and then call the test number the result. Re-running half B. Picking which halves to report.
+**If something fails:** the frozen result stays the headline. Any fix is reported separately as "fixed after seeing test half A, checked on half B".
 - [ ] Differentiator (Mode B): **handoff screen** + **tip card** (fixed lookup, no LLM: stressed → IDEA questions, offer an extension; distressed or resigned → TEXAS, no payment ask; angry → listen first. Sources in [docs/JUDGE_QA.md](docs/JUDGE_QA.md))
 - [ ] Differentiator (Mode B, if time): stairway step indicator; RBI checks (calls outside 8 a.m.–7 p.m., aggressive collector tone)
 - [ ] Differentiator (agentic, if time): post-call summary (small local open-source model, never changes the latch or actions)
@@ -188,9 +225,28 @@ What the brief requires vs extras (6 Dec): the brief's minimum is a detector plu
 Never cut the Hindi + Indian English matched-text recordings: the brief makes them a core requirement, not a stretch goal.
 
 ## Open items
+- [ ] **Bot demo (later, not built yet):** a voice bot that talks to the borrower, so Mode A can be shown live. When building it: keep the bot's voice and the borrower's voice on **separate channels**, and feed Lucent only the borrower's. Today the demo averages a stereo file into one channel (`scripts/phone_sim.py`, `_load`), which would mix the bot into the borrower; add a channel choice then (added 10 Dec).
 - Architecture diagram doesn't yet show: crying/sigh audio tagger, low-confidence → human handoff. (Adversarial head was cut; remove it if drawn.)
 - Finals rules still unknown: demo format, time limit details, internet access.
 - Ask in the Techfest Doubt section if unsure about research-only dataset licences.
+
+### From Soumil's PR review (10 Dec, PR #1 `dev/soumil` → `main`, not merged)
+Undecided (decide on the next team call):
+- [ ] **Resigned:** lock the call, or only show it on screen? Decided 6 Dec that it latches like distress (HOW_IT_WORKS.md section 4), but only after its thresholds are set on validation calls. The PR locks on it with untuned values (0.15 arousal drop, 4 dB quieter, over 5 s); asked to switch the lock off until we decide.
+- [ ] **Sudden calm after anger** (PR's rule: 3 angry seconds, then 3 calm seconds each ≥ 8 dB quieter): lock or only show? Leaning: show only, since calming down is often the call going well and it overlaps with resigned.
+- [ ] **Bad audio** (PR detects clipping and dropouts; the latch counts it as unsure, so 2 bad seconds out of 3 hand off). Leaning: skip short bad patches like silence, block pressure while audio is bad, hand off only after a long bad stretch (~10 s, untested).
+- [ ] **Silence after a question** (PR's rule: 8 s of no reply after the agent asks something locks the call, whatever the mood before): lock or only show? Cannot be scored yet: practice calls have no bot questions, so no number exists for it. Asked to switch the lock off until we decide.
+
+Being tested (Sohan):
+- [ ] **Crying red flag:** stays off (`CRY_CUT = None`) until the crying tests finish. The PR turned it on (0.001, set on clean audio, no phone check); asked to switch it back off.
+- [ ] **Phone filter on live audio** (PR passes mic/file audio through `phone_line` before the model): does it help or hurt? Hypothesis, not measured: it may hurt the downloaded emotion2vec+ engine, which was not trained on phone audio.
+
+To do:
+- [ ] PR docs: Soumil restores the 4 docs, CLAUDE.md, Lucent_Abstract.md and the report figures, and adds his changes into them (his branch has no challenges table or run log).
+- [ ] Test that `frontend/src/lib/guard.ts` (TypeScript rewrite of the latch for scripted desk calls) and `latch.py` decide the same on the same readings, including random sequences.
+- [ ] Mark 11.5% false handoffs everywhere as "9 Dec, before the 10 Dec rule changes, not re-tested". Re-measure once the rules above are settled, on validation only.
+- [ ] Push unpushed local work: `e2v-pca-simple` (PCA baseline, overnight comparison) and the crying work on `tagger-crying`.
+- [ ] JUDGE_QA wording, after Soumil's 10 Dec fixes ("How do you prove no pressure after distress?"; we fix it ourselves): (1) the first sentence still says "once distressed or resigned, only handoff is allowed": drop "or resigned", since only distressed locks now; (2) the 10 Dec note says "it can reopen after 3 calm readings": reword to "pressure is allowed again after 3 calm readings", because the lock itself never reopens.
 
 ## Research habits
 - Tune on validation data only; use the test set late.

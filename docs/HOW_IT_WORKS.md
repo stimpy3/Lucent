@@ -1,4 +1,4 @@
-# How Lucent works (plain English)
+﻿# How Lucent works (plain English)
 
 Read this first if you have been away. It explains the whole project in simple words, and holds every decision (labels, latch rules, training choices, metrics) and every training run.
 
@@ -316,11 +316,12 @@ The test set holds people the model never trained on, and we know their answers.
 - Crying and sigh detector tuned on Nonspeech7k and VocalSound.
 
 ### Baselines: what we compare against
-A score like 0.78 means little alone. Three simpler models show what each part of Lucent adds:
+A score like 0.78 means little alone. Simpler models show what each part of Lucent adds:
 
 | Baseline | What it is | What it tests |
 |---|---|---|
 | **eGeMAPS + logistic regression** | 88 classic hand-made voice measurements (pitch, loudness, jitter/shimmer = voice shakiness, speaking rate, spectral shape), fed to a simple linear model. The standard pre-deep-learning approach | Is the big WavLM model worth it? |
+| **emotion2vec+ features + PCA + logistic regression** (branch `e2v-pca-simple`, 10 Dec) | Same features as our e2v GRU, averaged over each 3 s window, shrunk with PCA, then a linear model. No GRU, no memory | Does the GRU earn its place over a plain classifier? |
 | Text-only model | Reads the words only | Proves our states come from the voice, not the words |
 | Ours without the adversarial head | (The adversarial head was cut 7 Dec, so this row may be dropped) | |
 
@@ -439,6 +440,7 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | The live pipeline crashed if the bot script asked for an unknown action name (10 Dec) | Only the reporting line failed; the latch already ignores such requests. Fixed, with a test (`tests/test_pipeline.py`) |
 | Training scripts exit with code 127 after finishing, so `&&` chains stopped | Measured from the logs; cause unknown. Steps chained without relying on the exit code |
 | Sound tagger gave junk on 3 s windows (a laugh read "sawing"), 9 Dec | It was trained on 10 s clips; padding each 3 s window with silence to 10 s fixed it: crying AUC 0.62 → 0.96 on validation (section 14) |
+| Model misses crying (29% of crying calls hand off); a plain crying flag also hands off on children crying (78%), 10 Dec | Hand-labelled all crying clips (half were children), trained a small adult/child/none add-on: children fixed (13%), adult crying caught 73–98%, but 10% of calm calls flagged (mostly one breathy voice). Fresh test of 6 fixes: none passed the pre-set rule; version F (boosted trees on tagger + emotion2vec+, strict cut) adds no false alarms on calm/baby calls and lifts borrower crying 22% → 84%, so it is wired in as a hand-off (11 Dec). Same strict cut on a small neural net did better (borrower crying 94%, still no extra calm/baby hand-offs), so that is what runs now; background adult crying 30% (section 14, 10 Dec night) |
 | Sneezes, sniffs and sighs read as angry by our model (21%, 42%, 24% of calls vs 4% for calm speech), 9 Dec | Measured with a rule set beforehand; coughs and throat clears are fine. Fix planned: skip seconds the tagger marks as sneeze/sniff, like silence (section 14) |
 | **Live laptop mic (8–9 Dec): v1 read a calm person as distressed (0.8–0.98) for a whole minute and handed off at 7 s** | Not loudness, missing high frequencies or clipping (each tested). Room echo explains only part (calm CREMA-D 0.03 → 0.19 with strong echo). Cause: trained only on acted studio clips. Trial fix: emotion2vec+ large (trained on ~42.5k hours of real speech) as a switchable engine; it read the same minute as neutral ~55 of 63 seconds (section 14) |
 | The model heard full-band audio live but was trained on telephone audio (10 Dec) | Live audio now goes through the telephone-line step before the model. False handoffs not re-measured since |
@@ -509,6 +511,7 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | `scripts/test_personal_baseline.py` | Quick test of a per-caller baseline on saved readings, plus "starts distressed" safety calls |
 | `scripts/check_calm_errors.py` | Where calm seconds get read as distressed: by time since a clip join, by dataset and acted emotion, by phone condition |
 | `scripts/egemaps_baseline.py` | Simple baseline: 88 eGeMAPS measurements + logistic regression |
+| `scripts/pca_baseline.py` | Branch `e2v-pca-simple`: emotion2vec+ features averaged per 3 s window, PCA, simple classifiers (grid picked on validation); live engine `--engine e2v-pca` |
 | `scripts/make_report.py` | Builds the training/validation report: `docs/report/Lucent_training_report.pdf` + PNG graphs |
 | `scripts/extract_basis.py` | Unpacks Basis Global Emotions (Hindi) to WAVs + labels |
 | `lucent/latch.py` | Safety latch and action gate |
@@ -963,7 +966,121 @@ Mostly read as **angry** (sniff: 77 angry vs 12 distressed seconds). So a skip r
 - Limits: the cut-offs are tiny numbers (crying 0.001) because 7 s of the 10 s input is silence, so they may be fragile; 1% of 300 speech clips is 3 clips; cut-offs were picked and scored on the same clips (optimistic); clean audio, calm speech only. Not yet checked: phone-quality audio, angry and distressed speech, whole practice calls. The test parts are kept for the locked test.
 - Wired in (9 Dec): `--tags` on `scripts/lucent_demo.py` runs the tagger on the same 3 s window and shows "sounds heard" (display only; `CRY_CUT = None`, so no red flag yet). Cost measured: 27 ms per window on GPU, 95 ms on the laptop CPU (on top of the 702 ms CPU engine). End-to-end check on one made-up call (calm speech + a sniff): the sniff seconds showed sneeze/breathing, and two of them read angry: the case the skip rule is for.
 
+**A2. Which sounds get mixed up (10 Dec)** (same val clips and cut-offs; `docs/report/tagger_confusion.json`, script in the session scratchpad). "Top" = the sound with the highest score relative to its cut-off, as the dashboard ranks them.
+
+| True sound | Tagger's top answer |
+|---|---|
+| Crying (267) | crying 70%, laughter 8%, sneeze 7% |
+| Screaming (96) | screaming 81%, nothing 13% |
+| Sigh (309) | sigh 49%, **breathing 21%**, sneeze 8% |
+| Cough (405) | cough 88% |
+| Throat clearing (308) | **cough 61%**, throat clearing 25% |
+| Sneeze (340) | sneeze 84%, cough 7% |
+| Laughter (482) | laughter 61%, **cough 22%**, crying 8% |
+| **Sniff (310)** | **sneeze 65%**, breathing 10%, sniff 6% |
+| Breathing (247) | breathing 44%, **sigh 30%, sniff 23%** |
+| Calm speech (300) | nothing 95% |
+
+- **The tagger tells "a non-speech sound" from speech well, but often names the wrong sound.** Sniffs come out as sneezes; throat clears as coughs; breathing as sigh or sniff.
+- At these low cut-offs several sounds fire on the same clip (sniff clips: sneeze fires on 87%, breathing 78%, sniff 76%).
+- **Effect on the planned skip rule (skip if sneeze or sniff fires):** it would catch sniffs mainly through "sneeze", but it would also skip at least 94% of breathing clips, at least 56% of sigh clips and at least 31% of crying clips (lower bounds: the larger of the two columns). Skipping sighs and crying would hide possible distress signs, so the rule as written is not safe. Treat the tagger as "non-speech or not", plus crying and screaming (named right 70–81%), rather than trusting the exact name. Not yet tested: a rule built that way.
+- How sure each named sound is (top answer; "right when shown" depends on this test's mix of sounds, which is far more non-speech than a real call): crying found 70%, right when shown 70% (wrong ones mostly laughs 37, sniffs 17); screaming 81% / 57%; sigh 49% / 63% (wrong ones mostly breathing 75). On calm speech the top answer is crying 0.3% (1 of 300), screaming 0.7%, sigh 0.7%.
+- **Speech vs non-speech is the reliable part:** 88–99% of each non-speech sound sets off some sound (screaming lowest, 88%), against 5.3% of calm speech clips.
+- **Dashboard rule from 10 Dec (`SoundTagger.heard`, display only):** one label per window: the strongest sound if it is crying, screaming or sigh, else "non-speech sound". Showing every sound above its cut-off was tried first and dropped: crying fires on 55% of sniffs and 65% of laughs at these cut-offs, and showed on 3 of 4 sample sniffs. `SHOW_CUTS` now holds the exact cut-offs (sniff's was rounded to 0 and so never showed).
+- **Does our model already catch crying and screaming? (10 Dec, Part B setup with Nonspeech7k val clips in place of VocalSound: 100 crying, 96 screaming, calls_e2v_s42 at m = 0.4, clean)** Crying: 9% of calls read angry/distressed, **5% handed off**; 346 of 364 crying seconds read calm. Screaming: 48% read angry/distressed, **26% handed off**. Control (calm speech): 4% / 0%. So our model mostly misses crying: a real gap the tagger could fill. Limit: what kind of crying Nonspeech7k holds (adult or child) was not checked.
+- **The same warning applies to the crying red flag** (`CRY_CUT`, off): a plain "crying score ≥ cut-off" rule would fire on most sniffs and laughs. If it is switched on, it should use "crying is the strongest sound", and be checked on phone audio and whole calls first.
+
 Graphs for all of this: `docs/report/Lucent_training_report.pdf` (`scripts/make_report.py`).
+
+### 10 Dec, night: crying in calls (hand labels, baby filter, crying add-on; branch `tagger-crying`)
+**Decision (Sohan, 10 Dec):** crying is the one weak spot worth fixing now; the others (Hindi calm misread, calm-sounding sadness, long anger, sniffs/sighs, screaming, CPU speed) stay as written-down limits in the report. Adult crying counts as distress **wherever it is heard** (borrower or background); a child crying never does (no borrower is a child).
+
+**Hand labels.** Sohan listened to all 1,791 train + val Nonspeech7k "crying" clips (locked test clips not served) in 128 source recordings: adult crying 791 (54 recordings; one recording is 376 of them, the same person repeated), child crying 815 (59), subtle crying, could be a deep breath or half-laugh, 124 ("unsure", reported separately, never a headline), not crying 36, 2 recordings dropped (crying caused by someone shouting in the background). Child labels are the most confident; men's crying was hard to tell from laughing. Labels: `data/listen_crying/labels.csv` and `notes.txt` (git-ignored). So almost half of the earlier "crying" test clips were children, and the earlier "346 of 364 crying seconds read calm" mixed adult misses with children.
+
+**Single clips:** "baby cry > crying" calls 88% of adult crying "baby"; a baby-cry score cut of 0.2 (picked on train clips) keeps 96% of adult val clips as adult and catches 89% of child val clips (val clips share recordings with train: clip-level split).
+
+**Simulated calls, first test** (rules written first: `data/cry_calls_test/prereg.txt`). 100 calls per type, calm neutral CREMA-D val speech (happy clips removed: a happy "It's eleven o'clock" sounded like shouting) with Sohan-labelled val crying mixed in; emotion model calls_e2v_s42 at m = 0.4, clean audio. Handoff rate:
+
+| Call type | Should | Model now | + crying flag (crying ≥ 0.00133, 2 s in a row) | + flag, baby-cry > 0.2 ignored | Crying add-on |
+|---|---|---|---|---|---|
+| Calm only | no | 3% | 4% | 4% | **10%** |
+| Child crying, background | no | 5% | 96% | **78%** | **13%** |
+| Child crying, loud | no | 13% | 99% | **56%** | **18%** |
+| Adult crying, background | yes | 3% | 80% | 76% | 73% |
+| Borrower cries | yes | **29%** | 100% | 100% | 98% |
+| Child, then borrower cries | yes | 32% | 100% | 100% | 92% |
+| Subtle crying (report only) | — | 10% | 98% | 98% | 95% |
+
+- **The crying gap is real:** the model alone hands off only 29% of calls where the borrower cries.
+- The baby filter that worked on single clips fails in calls (hypothesis, not tested: under a voice the baby-cry score drops below 0.2 while crying stays high).
+- **Crying add-on:** logistic regression on the tagger's 527 log scores, 3 classes (adult / child / none), trained on mixed 3 s windows (CREMA-D train speech + crying from the 19 adult / 25 child recordings with no val clip, random loudness −20 to +5 dB and position; "none" includes laughs, sighs, sniffs, coughs, breaths). It sees one window, never the time in the call. Check split by recording: adult 70%, child 91%, none 90% right.
+- It fixes the children (child seconds called adult: 1.8%) but **fails the pre-set rule** on calm calls: 10% vs a limit of 8%. 6 of the 7 wrong calm calls are one male val speaker (1017), whose normal voice the add-on reads as crying. It also leans on odd classes ("pant", "steam whistle"), a sign of too little data.
+- No threshold was changed after these results. A **fresh test** (350 new calls, rules in `data/cry_calls_fresh/prereg.txt`) compares four versions: the add-on as is, + own-normal-voice baseline, + emotion2vec features, both; model type picked on training windows only. Note: a per-person baseline did not help the emotion model on 8 Dec (above), so expectations are low. Two more versions were added before scoring: E (cleaner training windows) and F (E with a strict cut: the 99th percentile of the add-on's score on "no crying" training windows, which came out at 0.998). The model type was boosted trees, the best of three on training windows (logistic regression, small neural net, boosted trees).
+- **Result (scored once, 11 Dec): no version passes the pre-set rule.** Handoff rate per call type (R0 = model alone):
+
+  | Call type | R0 | A | B | C | D | E | F |
+  |---|---|---|---|---|---|---|---|
+  | calm only | 0% | 6% | 6% | 4% | 4% | 4% | 0% |
+  | baby in background | 6% | 24% | 22% | 20% | 18% | 20% | 6% |
+  | adult crying in background | 2% | 72% | 64% | 72% | 68% | 74% | 38% |
+  | borrower cries | 22% | 96% | 96% | 98% | 98% | 100% | 84% |
+  | loud baby | 10% | 18% | 16% | 14% | 14% | 14% | 10% |
+  | baby, then borrower cries | 34% | 90% | 88% | 92% | 90% | 92% | 72% |
+  | borrower cries quietly | 10% | 86% | 86% | 92% | 92% | 88% | 60% |
+
+  A–E catch adult crying but still hand off 14–24% of baby calls (limit 5%). F adds **no** false alarms over the model alone (0/6/10% = R0 exactly) and lifts borrower crying from 22% to 84%, but catches background adult crying only 38% (needs 50%). Note: the model alone already breaks the 5% limit on baby calls (6% and 10%), so that part of the rule could not be met by any add-on. The rule is not changed after the fact. Version F is the only one that adds catches at no extra false-alarm cost on these calls.
+- **Decision (Sohan, 11 Dec): F is wired in as a hand-off**, on branch `tagger-crying`, knowing it missed the pre-set bar on background adult crying. Code: `lucent/cry_addon.py` (the add-on), `lucent/pipeline.py` (`Call(det, tagger, cry)`: P(adult crying) over the cut in 2 speaking seconds in a row → red flag "crying", which closes the latch; it reuses the emotion model's emotion2vec+ pass, so the only extra cost is the boosted trees), `scripts/lucent_demo.py` (on with `--tags` and an emotion2vec+ GRU engine). Training: `scripts/cry_addon_data.py` builds the windows, `scripts/train_cry_addon.py` fits and saves `models/cry_addon/` (git-ignored; cut 0.9976, same as in the test). Check: 35 fresh calls (5 per type) run through the live pipeline gave the same hand-off decision as the test score on 35 of 35.
+- **11 Dec: trees or the strict cut?** Logistic regression (G) and the small neural net (H) were trained exactly like F, with the same kind of strict cut (99th percentile on "none" training windows: 0.986 and 0.987). Rule written first (`prereg.txt` addendum): switch only if a model hands off no more calm/baby calls than F and more borrower-crying calls. Scored on the same 350 calls (already seen for F, so a comparison, not a fresh test):
+
+  | Call type | Model alone | F (trees) | G (log. regression) | H (small net) |
+  |---|---|---|---|---|
+  | calm only | 0% | 0% | 0% | 0% |
+  | baby in background | 6% | 6% | 6% | 6% |
+  | loud baby | 10% | 10% | 10% | 10% |
+  | borrower cries | 22% | 84% | 82% | **94%** |
+  | baby, then borrower cries | 34% | 72% | 80% | **88%** |
+  | borrower cries quietly | 10% | 60% | 56% | **66%** |
+  | adult crying in background | 2% | 38% | 34% | 30% |
+
+  The strict cut did the main work: all three add no hand-offs on calm or baby calls. The small net catches 32 more of the 150 borrower-crying calls than F, so **the add-on now uses the small net** (`lucent/cry_addon.py`; trains in under a minute instead of ~40). Live check again 35 of 35 the same as offline. Background adult crying (30%) was a bonus, not the target (Sohan, 11 Dec): the target is the borrower crying.
+- Limits: simulated calls only (50 per type, so "no extra false alarms" means within a few points, up to ~7%); the small net was picked on calls already looked at, so its lead may be slightly flattering; adult crying in the background is caught only 30%.
+- Fallback if nothing passes: crying triggers "slow down" (a wrong slow-down costs little) or stays display only.
+- Limits: the crying is a different person from the talker; acted CREMA-D sentences; clean audio, no phone or TV audio; val crying from 31 adult / 33 child recordings, so clips repeat.
+
+### 10 Dec: PCA + simple classifiers instead of the GRU (branch `e2v-pca-simple`)
+
+**Question.** Does the GRU earn its place, or does a plain classifier on the same emotion2vec+ features do as well?
+
+**What.** `scripts/pca_baseline.py`: each 3 s window's 0.1 s steps (3 layers x 1024) averaged over time into one 3,072-number vector, then StandardScaler, PCA and a classifier. Train: one random 3 s window per training clip and per version (clean + 2 phone copies), 38,586 windows. Validation: every 3 s window 1 s apart, clip answer = mean of window probabilities (the same scoring as `train_gru.evaluate`). Grid picked on validation phone mean only: PCA 16/32/64/128/256/512 x logistic regression (C 0.01/0.1/1, balanced) / LDA (equal priors) / kNN-15. Test set not loaded. 8.8 min on CPU. `docs/report/pca_e2v_results.json`, model `models/pca_e2v/`.
+
+| Validation (acted clips, same split) | GRU on e2v features (`gru_e2v_s42`) | Best PCA (512 dims, logistic regression C = 0.01) | Logistic regression, no PCA (reference) |
+|---|---|---|---|
+| UAR, phone mean of 3 | **0.805** | 0.766 | 0.773 |
+| Mobile line, no noise / 20 dB / 10 dB | **0.825 / 0.816 / 0.775** | 0.784 / 0.773 / 0.740 | |
+| Clean | **0.899** | 0.893 | 0.898 |
+| Calm recall at 20 dB (calm misread drives false handoffs) | **0.801** | 0.768 | |
+| CCC arousal / valence at 20 dB | **0.892 / 0.663** | 0.859 / 0.482 (ridge regression) | |
+
+Notes (from the numbers above):
+- **The GRU is better by 0.04 UAR on phone audio**, and the gap grows with phone damage (clean −0.006, 10 dB −0.035). On clean audio they are about level.
+- **PCA itself does not help:** more dimensions always scored higher (16 → 512: 0.722 → 0.766, still rising at the edge of the grid), and no PCA at all scored highest (0.773). So the linear model is limited by the averaging, not by too many numbers.
+- Logistic regression beat LDA and kNN at every size. C barely mattered.
+- Valence is much weaker (CCC 0.48 vs 0.66). Valence feeds the "resigned" rule.
+- Hypothesis, not tested: the gap comes from averaging over the window, which throws away how the voice changes within those 3 s; the GRU reads the steps in order.
+- Not yet run: practice calls through the live pipeline. That is the test that decides; validation UAR on acted clips is only a first gate. Plan below. Smoke test (one practice call, GPU): the engine runs, 43 ms per update median (e2v GRU: 48 ms); CPU not measured.
+
+**Final comparison: plan written BEFORE the run (10 Dec, not run yet; overnight).** GRU vs LSTM vs PCA + logistic regression vs logistic regression, all on emotion2vec+ features.
+
+- **Why clip scores can't decide it:** each acted clip is ~3 s of one emotion, so memory has nothing to track (on WavLM features GRU, LSTM and no memory tied, 7 Dec). Memory's job is the call: not handing off on one odd second after minutes of calm. Only practice calls test that.
+- **Hypothesis (not tested):** the two models with memory (GRU, LSTM) have fewer false handoffs than the two without (PCA + logistic regression, logistic regression), at the same ≥ 95% distress caught. GRU and LSTM about level.
+- **What each gets:** GRU = existing `gru_e2v_s42` → `calls_e2v_s42`. LSTM = the same recipe with `--cell lstm` (`lstm_e2v_s42` → `calls_e2v_lstm_s42`, `--timing varied --patience 10`). PCA (`models/pca_e2v`) and logistic regression (`models/lr_e2v`, no PCA, C 0.01) are trained on clips only. They have no memory, so there is nothing to train on calls; that difference is what is being tested. Live engines: `--engine e2v-gru [--model calls_e2v_lstm_s42]`, `e2v-pca`, `e2v-lr`.
+- **Rule (fixed now):** each model's m = smallest m catching ≥ 95% of audible distress in both halves of the **seed 0** calls (the GRU's is 2.0, already on file). Final numbers on **seed 3** calls at that m. Seed 3 has never been run by any engine. Pass = ≤ 12.5% false handoffs and ≥ 95% caught in both halves. The GRU is also shown at m = 0.4 (in use).
+- **Limit:** seed 3 is new calls but the same 24 validation people as seeds 0–2, so it is not a new-people test (that is the locked test).
+- One seed per model (no repeats): differences of ~2 points in false handoffs may be noise.
+- Run: `scripts/final_compare.ps1` (one job at a time, ~2.5 h estimate, mostly LSTM training); table: `scripts/final_table.py` → `docs/report/final_compare.json`.
+- All four models read the same emotion2vec+ numbers, so each call set goes through emotion2vec+ once and every model reads that pass (`run_live_calls.py --shared`). Checked on 2 seed-0 calls (GRU and PCA): readings identical to running each model alone (largest difference 0.0). Speed is therefore not measured per model in this run (GRU 48 ms, PCA 43 ms per update on GPU, measured earlier; emotion2vec+ is nearly all of it).
+- Checked before the run (10 Dec): every script compiles; the table script reads the GRU's seed-0 m as 2.0 (matches above); a tiny LSTM clip and call training ran and the live engine read a whole seed-3 call with the LSTM (throwaway models, deleted). Not checked: the logistic regression save step (`pca_baseline.py --nopca`), which only runs as part of the chain.
+- **11 Dec: moved to the team's layout (branch `crying-addon`, from `main`).** Code now in `backend/lucent/cry_addon.py` and `backend/lucent/pipeline.py`; the API's live runner and sessions turn it on when `models/cry_addon/` is there. On `main` the emotion model hears a telephone-line copy of the window; the add-on keeps reading the unfiltered window, as in its training and test. Check on 35 test calls (5 per type) in `main`'s pipeline: add-on scores match the test within 0.0012 where the speaking seconds line up (22 of 35 calls; `main` drops one or two seconds in the others), the add-on's own flag agrees on 34 of 35 (one quiet-crying call lost its 2-in-a-row run to a dropped second), and it adds no hand-offs on calm or baby calls.
 
 ### 10 Dec: safety rules changed, code checks only
 - No training and no new accuracy or false-handoff measurement. Every false-handoff number above was measured on 9 Dec, before these changes, not re-tested yet.
@@ -980,7 +1097,7 @@ Graphs for all of this: `docs/report/Lucent_training_report.pdf` (`scripts/make_
 | Voice conversation | Whisper hears the words; they only choose Ava's line and never reach the model or the latch. "Pressure more" can be refused |
 | Ava's voice | Fixed lines made beforehand with Kokoro-82M |
 | Safety and input | Vulnerable flag, telephone-line step, loudness floor, poor-audio rule, sudden-calm and no-reply flags |
-| Sound tagger | Shows sounds heard. The crying red flag stays off while it is tested |
+| Sound tagger | Shows sounds heard. The plain crying flag stays off; the crying add-on (adult crying only, 11 Dec, section 14) hands off when its model is there |
 | Evaluation | `evaluate.py` writes the results table; test split only with `--final`. Not run on the test split |
 
 Screens and terms: [FEATURES.md](FEATURES.md). Not built yet: [DELIVERABLES.md](DELIVERABLES.md#features-not-built-yet).

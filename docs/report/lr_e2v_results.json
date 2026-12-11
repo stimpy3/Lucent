@@ -1,0 +1,52 @@
+{
+  "model": "emotion2vec+ large features, mean over each 3 s window -> StandardScaler -> logistic regression (C 0.01, balanced), no PCA",
+  "val": {
+    "amrnb_clean": {
+      "uar": 0.7936698158034492,
+      "recall": {
+        "calm": 0.7471804511278195,
+        "angry": 0.8252788104089219,
+        "distressed": 0.8085501858736059
+      },
+      "clips": 2678,
+      "ccc_arousal": 0.864497514593627,
+      "ccc_valence": 0.5149674069152776
+    },
+    "amrnb_20": {
+      "uar": 0.7794544446618404,
+      "recall": {
+        "calm": 0.756578947368421,
+        "angry": 0.8011152416356877,
+        "distressed": 0.7806691449814126
+      },
+      "clips": 2678,
+      "ccc_arousal": 0.8642053093899196,
+      "ccc_valence": 0.5042093207335132
+    },
+    "amrnb_10": {
+      "uar": 0.746536415387912,
+      "recall": {
+        "calm": 0.7349624060150376,
+        "angry": 0.7490706319702602,
+        "distressed": 0.7555762081784386
+      },
+      "clips": 2678,
+      "ccc_arousal": 0.8544779726780832,
+      "ccc_valence": 0.4875291806278054
+    },
+    "clean": {
+      "uar": 0.8982901025798697,
+      "recall": {
+        "calm": 0.8900375939849624,
+        "angry": 0.8996282527881041,
+        "distressed": 0.9052044609665427
+      },
+      "clips": 2678,
+      "ccc_arousal": 0.8712740254381902,
+      "ccc_valence": 0.4990131980555373
+    },
+    "select_uar": 0.7732202252844006
+  },
+  "train_windows": 38586,
+  "minutes": 4.8
+}

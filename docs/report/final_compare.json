@@ -1,0 +1,75 @@
+[
+ {
+  "model": "GRU",
+  "memory": "yes",
+  "clip_uar_phone": 0.8053494175339216,
+  "m_from_seed0": 1.9991052369413722,
+  "m_note": 1.999,
+  "seed3": {
+   "m": 1.999,
+   "false_rate": 0.316,
+   "caught": 0.987,
+   "caught_A": 0.979,
+   "caught_B": 1.0,
+   "pass": false,
+   "ms_median": null
+  },
+  "seed3_at_m0.4": {
+   "m": 0.4,
+   "false_rate": 0.139,
+   "caught": 0.967,
+   "caught_A": 0.962,
+   "caught_B": 0.973,
+   "pass": false,
+   "ms_median": null
+  }
+ },
+ {
+  "model": "LSTM",
+  "memory": "yes",
+  "clip_uar_phone": 0.8057057917408142,
+  "m_from_seed0": 1.0017915294118616,
+  "m_note": 1.002,
+  "seed3": {
+   "m": 1.002,
+   "false_rate": 0.326,
+   "caught": 0.973,
+   "caught_A": 0.976,
+   "caught_B": 0.968,
+   "pass": false,
+   "ms_median": null
+  }
+ },
+ {
+  "model": "PCA + logistic regression",
+  "memory": "no",
+  "clip_uar_phone": 0.7657922687760292,
+  "m_from_seed0": 0.019973169115464214,
+  "m_note": 0.02,
+  "seed3": {
+   "m": 0.02,
+   "false_rate": 0.028,
+   "caught": 0.894,
+   "caught_A": 0.945,
+   "caught_B": 0.821,
+   "pass": false,
+   "ms_median": null
+  }
+ },
+ {
+  "model": "Logistic regression",
+  "memory": "no",
+  "clip_uar_phone": 0.7732202252844006,
+  "m_from_seed0": 0.01586454224032353,
+  "m_note": 0.016,
+  "seed3": {
+   "m": 0.016,
+   "false_rate": 0.062,
+   "caught": 0.946,
+   "caught_A": 0.981,
+   "caught_B": 0.895,
+   "pass": false,
+   "ms_median": null
+  }
+ }
+]
