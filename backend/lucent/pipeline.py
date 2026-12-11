@@ -16,7 +16,8 @@ Decisions in this file (plain words in docs/ARCHITECTURE.md):
   out of 3 would hand off every call. A long silence after a direct question is the separate
   "no_response" red flag (not built yet).
 - m (distressed scaling factor) = 0.28 for v1, the operating point picked 8 Dec on validation calls
-  (docs/MODEL.md). Not final until frozen.
+  (docs/MODEL.md); 0.4 for the e2v-gru engine (calls_e2v_s42, decided 9 Dec, HOW_IT_WORKS section 14),
+  its default since 11 Dec so the right m is used without typing --m.
 - Only calm / angry / distressed come from the model. Stressed and resigned are rules on top
   (lucent/brief_states.py). Their state goes to the latch: resigned locks the call, stressed blocks pressure.
 """
@@ -57,6 +58,7 @@ TURN_PAUSE_S = 0.5      # a quiet run this long ends the borrower's turn
 MODELS = ROOT / "models"
 DEFAULT_MODEL = MODELS / "calls_gru_varied_s42"
 DEFAULT_M = 0.28
+E2V_GRU_M = 0.4      # m for the e2v-gru engine (calls_e2v_s42), chosen 9 Dec
 
 
 def dbfs(x):
@@ -489,7 +491,7 @@ def make_detector(engine, model="calls_e2v_s42", device=None):
     if engine == "v1":
         return Detector(device=device)
     if engine == "e2v-gru":
-        return E2VGruDetector(MODELS / model, device=device)
+        return E2VGruDetector(MODELS / model, m=E2V_GRU_M, device=device)
     if engine == "e2v-clip":    # no memory: clip model on each 3 s window (9 Dec)
         return E2VGruDetector(MODELS / "gru_e2v_s42", device=device, memory=False)
     return E2VDetector(engine.split("-")[1], device=device)

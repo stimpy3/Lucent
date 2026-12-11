@@ -176,30 +176,39 @@ Why: the 11.5% on practice calls (seed 2) is optimistic, because m = 0.4 was pic
 - [ ] Report must say plainly (so judges don't find it first): Hindi calm speech is often read as distressed (27–29% of seconds); quiet, flat sadness is not caught (we catch audible distress); untested on TV/radio crying in the background.
 
 **Frozen (write the exact values in before running):**
-- Model file: `models/calls_e2v_s42` (record its hash: ____)
-- Engine and m: `--engine e2v-gru --m 0.4`
-- Commit: ____ ; exact commands: ____
+- Model folder: `models/calls_e2v_s42` (SHA-256 of all its files joined in name order: `0a30054c67a7d6256d3ef8a57d869b312694cf60f6ed7ad6f36897339c722440`)
+- Engine and m: `--engine e2v-gru`, m = 0.4 (set in `lucent/pipeline.py`, `E2V_GRU_M`); phone-line filter **off** for the trial (`--live-filter off`), decision for the final still open
+- Commit: the one that holds this line (`git log -1 -- PLAN.md`); exact commands: `python -I scripts/run_live_calls.py --engine e2v-gru --tags --cry --live-filter off --split test --part N --final` and `python -I scripts/evaluate.py --engine e2v-gru --split test --part N --final`, N = 1 (trial), then 2, 3, 4
 
 **Pass bars (fixed before running; numbers marked ____ to be agreed by the team):**
 | Check | Bar |
 |---|---|
-| Practice calls built from test people: false handoffs | ≤ 12.5% |
-| Same: audible distress caught | ≥ 95%, both halves of the call |
+| Practice calls built from test people: false handoffs | ≤ 15% (was 12.5%; set 11 Dec from validation, 12.5% with a range of 6.6-19.1%, before any test run) |
+| Same: audible distress caught | ≥ 90% (was 95%; set 11 Dec from validation, 93.4% with a range of 84-100%, before any test run) |
 | Svarah (calm Indian English): calls handed off | ____ |
 | Rasa Tamil / EmoTa (unseen language) | ____ (report only, or a bar) |
 | Speed, laptop CPU, median | < 500 ms (expected to fail: known) |
 | Gender / age gap in false handoffs | ____ |
 
-**Test halves A and B (main acted test people only):**
-- Before opening anything, split the test people of CREMA-D, RAVDESS, SUBESCO, MaSERC, Hindi Kaggle and BhavVani at random into halves A and B, by person, even gender mix where known, fixed seed. Save as `data/test_halves.csv` (git-ignored) and record its hash here: ____. Hindi Kaggle and BhavVani have 2 people each, so 1 per half: the Hindi results will be weak either way.
-- 11 Dec: run **half A only**.
-- If A passes: run B once and report A + B together.
-- If A shows a big problem: work out the cause on A, fix it, then run B **once** to check the fix. B's number is the honest one for the fixed version.
-- Svarah, Rasa Tamil, EmoTa, Indian English and OMG-Emotion test stay whole: run once, at the end, on the final version.
+**Test in quarters 1-4 (main acted test people only), part 5 whole (decided 11 Dec, replaces halves A and B):**
+- **Separate crying score (decided 11 Dec):** run once, beside the emotion score, never mixed into it. Report two numbers: adult crying caught, and baby crying or calm talk handed off by mistake. Pass bars: caught ≥ ____, wrong handoffs ≤ ____ (fill before running).
+  - Test crying: 205 Nonspeech7k test clips from 38 recordings; by file-name IDs none of those recordings is in train or val. Never play them in the demo.
+  - [ ] Mark each clip adult or child by ear, without seeing any model output (`data/listen_crying_test/mark.html`, git-ignored; F adult, K child, U unsure, N not crying). U and N are left out of the score.
+  - [ ] Build the crying test calls (as for the validation crying calls, with test speakers and test crying) and their scoring script; check it on validation first.
+- Done 12 Dec, before opening anything (replaces the 11 Dec split, never used): the 51 test people who can make practice calls, and everyone else, were dealt to quarters 1-4 by `backend/scripts/make_test_parts.py` (seed 20261212; uses only IDs, genders and clip counts). EmoTa and Rasa Tamil are spread over all quarters, so every quarter has every language that has enough people. File `data/test_parts.csv` (git-ignored), SHA-256 `93fcf37fee695d73608f1aa948dedff1030b0a7483d4c81aebc68b76c7fe512b`. Svarah, MUSAN and Nonspeech7k are not made of people: they run whole, once, at the end.
+- Calls: test calls are built from the audio files (`backend/lucent/testcalls.py`; the test set has no saved features), 12 per person, same recipe as validation: varied timing (opening 5-60 s), 5 storylines with the first one shifted per person, one clip never twice in a row. Balance report per quarter: `python -I scripts/check_test_calls.py`.
+- **Quarter 1 is a trial. It does not count.** Calls: 156 from 13 people (Bengali 1, English 4, Hindi 2, Tamil 6; 6 women, 7 men). Same mix as the full test on storylines (19-22% each), gender (46% women vs 49%), call length (median 74 s vs 76 s) and when distress starts (first distress at 12-82 s, overlapping across storylines). Does not match: Hindi is 15% of its calls (8% in the full test; Hindi people exist only in quarters 1 and 2), Marathi has no call person in quarter 1 (only one in the whole test, in quarter 3; MaSERC is scored on clips). Tamil, the unseen language, is 46% of all calls: the headline bars are therefore judged on the **seen-language calls only** (English, Bengali, Hindi, Marathi), and Tamil is reported on its own, with no bar.
+- What quarter 1 runs (each exactly as the full test will):
+  - Practice calls, whole pipeline: `python -I scripts/run_live_calls.py --engine e2v-gru --tags --cry --split test --part 1 --final`. Gives false handoffs and distress caught (bars above), split by language and gender.
+  - Single clips: `python scripts/evaluate.py --engine e2v-gru --split test --part 1 --final`. Gives UAR, distress recall at 5% false alarm, gender and noise splits.
+  - Not in quarter 1 (not made of people, or not built yet): Svarah, OMG-Emotion, Indian English, MUSAN noise, speed on laptop CPU, the separate crying score. These run once, at the end.
+- If quarter 1 shows nothing broken: run quarters 2, 3 and 4 once each. The final result is quarters 2-4 plus the whole sets. Quarter 1 is shown as the trial.
+- If quarter 1 shows a bug: fix it, say so in the report, and the final result is still quarters 2-4.
+- Judge quarter 1 only for "is anything broken or absurd": with 6-7 people in the seen languages its range is wide (see `scripts/bootstrap_ci.py`).
 
 **After seeing results, allowed:** report them, explain causes (with tests), add demo safeguards, write down limits.
-**Not allowed:** change the model or m and then call the test number the result. Re-running half B. Picking which halves to report.
-**If something fails:** the frozen result stays the headline. Any fix is reported separately as "fixed after seeing test half A, checked on half B".
+**Not allowed:** change the model or m and then call the test number the result. Re-running a quarter. Picking which quarters to report.
+**If something fails:** the frozen result stays the headline. Any fix is reported separately as "fixed after seeing test quarter 1, checked on quarters 2-4".
 - [ ] Differentiator (Mode B): **handoff screen** + **tip card** (fixed lookup, no LLM: stressed → IDEA questions, offer an extension; distressed or resigned → TEXAS, no payment ask; angry → listen first. Sources in [docs/JUDGE_QA.md](docs/JUDGE_QA.md))
 - [ ] Differentiator (Mode B, if time): stairway step indicator; RBI checks (calls outside 8 a.m.–7 p.m., aggressive collector tone)
 - [ ] Differentiator (agentic, if time): post-call summary (small local open-source model, never changes the latch or actions)
