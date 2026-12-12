@@ -1,6 +1,6 @@
 # Lucent
 
-Voice-only borrower distress detection for debt-collection calls. An AI agent, Ava, talks to a borrower. Lucent listens to **how** the borrower sounds, changes Ava's tone to match, and hands the call to a person when it hears distress. The words never affect that decision.
+Voice-only borrower distress detection for debt-collection calls. An AI agent, Ava, talks to a borrower. Lucent listens to **how** the borrower sounds, changes Ava's tone to match, and hands the call to a person when it hears distress. The words never affect that decision: they are used only for Ava's replies and for the ticket each call ends in.
 
 Team ReBased, Perfios × Techfest IIT Bombay, Problem 1. Finals 15–18 Dec 2026.
 
@@ -8,7 +8,8 @@ This is **`demo/soumil`**, a small demo of that one idea. The training code, sav
 
 | Screen | What it does |
 |---|---|
-| **Chats** (`/`) | Two sample chats and a live call with Ava |
+| **Chats** (`/`) | Two sample chats and a live call with Ava, with scores, tone and ticket beside it |
+| **Tickets** | What every call ended in, as a table or a board by closing date |
 | **Talk** | A plain conversation, to check the mic, speech and reply model. No emotion detection |
 | **Matrix** | The decision table, and a strip to try it second by second |
 | **Dev** | Every stage of the pipeline, live from the microphone |
@@ -72,7 +73,7 @@ Wait until the backend prints `API on http://127.0.0.1:8765`, then open http://l
 | Our model is missing | `python -m api --engine e2v-base`. It cannot hear stressed or resigned |
 | Whisper mishears | `python -m lucent.asr small` once, then `python -m api --asr small`. Slower |
 | You want another reply model | Start the backend with `OLLAMA_MODEL=<name>` set |
-| Docker is not running | Everything works, but calls are not saved |
+| Docker is not running | Everything works, but calls and tickets are not saved |
 | You want to delete every saved call and ticket | `docker compose down -v`, then `docker compose up -d`, then restart the backend to get the sample tickets back |
 
 ## Check
@@ -89,9 +90,9 @@ cd frontend && npm run typecheck && npm run build
 
 ```
 backend/api/        the routes and the open calls
-backend/lucent/     the model, the rules, the safety latch, the matrix, Whisper, Ollama, saving
-backend/db/         the three tables
-frontend/src/       the four screens
+backend/lucent/     the model, the rules, the safety latch, the matrix, Whisper, Ollama, tickets, saving
+backend/db/         the five tables
+frontend/src/       the five screens
 compose.yaml        Postgres, the only thing in Docker
 docs/, tasks/       everything written
 ```

@@ -36,8 +36,11 @@ Decisions behind these answers live in [HOW_IT_WORKS.md](HOW_IT_WORKS.md) and [D
 | Then how do you know a promise to pay was made? | (Stretch) Only to locate the promise; its credibility score comes from the voice. |
 | Could WavLM leak words? | The brief warns about this for Whisper. We test it with a word probe and the matched-text accuracy. |
 
-| Your agent uses a language model. Doesn't that use the words? (13 Dec, `demo/soumil`) | Only to write Ava's reply. The words go to that model and nowhere else: the scores, the tone and the handoff come from the voice. A test runs the same audio with recognition off and with different words, and every decision is identical. |
-| What if the borrower says "let me talk to a person"? (13 Dec) | In this version, words never decide, so there is a button for it. Lucent itself hands off on the voice. |
+| Your agent uses a language model. Doesn't that use the words? (13 Dec, `demo/soumil`) | Only to write Ava's reply and to sort the call into a ticket. The words go nowhere else: the scores, the tone and the handoff come from the voice. A test runs the same audio with recognition off and with different words, and every decision is identical. |
+| What if the borrower says "let me talk to a person"? (13 Dec) | Ava offers a ticket: someone from the team will call by tomorrow evening. Words never cause a live handoff, so there is also a button for one. Lucent itself hands off on the voice. |
+| Your tickets come from the words. So do the words decide after all? (13 Dec) | No. The voice decides safety, the words fill in the form. A ticket cannot stop or cause a handoff, and once the voice locks the call no ticket can be agreed. The files that decide cannot even import the ones that see words, and a test checks that. It only goes the other way: a promise from someone who sounded distressed or resigned is marked for a person. |
+| What if Ava misunderstands what the borrower wants? (13 Dec) | She reads it back and saves nothing without a yes. On 40 sentences we wrote ourselves, the small model named the right type for 33, and every date was right (12 of 12). Real speech will be worse. |
+| When may Ava call back? (13 Dec) | The times we pick are between 08:00 and 19:00. A time the borrower asks for is kept. RBI's direction for commercial banks of 6 Aug 2026, in force from 1 Jan 2027, allows contact only between 08:00 and 19:00 unless the borrower expressly asks ([RBI/2026-27/223](https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13665), para 454Y). The demo does not really call back. |
 
 ## Data
 

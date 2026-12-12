@@ -1135,11 +1135,13 @@ A small version that shows one idea: the voice alone changes the agent's tone, o
 
 | What | Decision |
 |---|---|
-| Screens | Chats (two samples, one live call), Talk, Matrix, Dev. The call desk, promises, borrower pages and scripted calls stay on `main` |
+| Screens | Chats (two samples, one live call), Tickets, Talk, Matrix, Dev. The call desk, promises, borrower pages and scripted calls stay on `main` |
 | Agent's words | A small free model on Ollama (`qwen2.5:1.5b`), in English. It replaces the fixed lines. It never decides anything |
 | Agent's voice | The browser's own speech, because it has a speed setting |
 | Tone | New: each decision also gives a tone and a speed (`lucent/matrix.py`). One distressed or unsure second, before the one that locks, gets a slower, reassuring tone |
 | Five scores | Stressed and resigned now show how close their rule is to firing (0.5 = fires). Display only |
 | Handoff by words | Removed: saying "let me talk to a person" does nothing. A button does it, so that words never decide |
 | Failures | A lost connection or a failed reply model hands the call to a person |
-| Saving | Postgres in Docker, three tables, live calls only, never audio |
+| Saving | Postgres in Docker, five tables, live calls and tickets only, never audio |
+| Tickets | Every call ends in one, new or updated. Ava reads it back, waits for a plain yes, gives its number and ends the call, so fewer calls need a person. The latch was not loosened for this |
+| What the words are for | Ava's replies and the tickets. Nothing else: the emotion model and the matrix never get them. One indirect link was found and cut on 13 Dec: silence was counted only after a line of Ava's with a "?" in it, and her line depends on the words. It now counts after every line |

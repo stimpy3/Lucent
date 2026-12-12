@@ -37,7 +37,7 @@ UNSURE = Tone("unsure", "One distressed or unsure second", SLOW.value, "slower, 
 OFFER = Tone("offer", f"Stressed, angry or resigned for {TENSE_STEP_S} speaking seconds", Action.OFFER_RESTRUCTURING.value,
              "apologetic, offer a later date or smaller instalments", 0.85)
 COOLING = Tone("cooling", f"Calm again, for {COOL_DOWN_S} calm s after that", "continue", "warm, no persistence", 1.0)
-CHECK_IN = Tone("check_in", f"Silent {NO_RESPONSE_S} s after a question, or suddenly quiet after anger", "no pressure",
+CHECK_IN = Tone("check_in", f"Silent {NO_RESPONSE_S} s after Ava speaks, or suddenly quiet after anger", "no pressure",
                 "gentle, check they are still there and all right", 0.85)
 
 TONES = (CALM, PERSISTENT, STRESSED, ANGRY, RESIGNED, UNSURE, OFFER, COOLING, CHECK_IN)

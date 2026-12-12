@@ -1,4 +1,7 @@
 """The decision matrix: one test per row of the table in docs/SPEC-demo.md."""
+import ast
+from pathlib import Path
+
 import pytest
 
 from lucent.matrix import INPUTS, Matrix, rows, run
@@ -63,3 +66,19 @@ def test_a_vulnerable_borrower_never_gets_the_persistent_tone():
     for _ in range(20):
         matrix.hear(INPUTS["calm"], "push for payment today")
         assert matrix.tone.id == "calm"
+
+
+def test_nothing_that_decides_can_reach_the_words():
+    """The emotion model, the rules, the latch and the matrix import no speech recognition, reply or ticket code."""
+    lucent, found, left = Path(__file__).parent.parent / "lucent", set(), ["pipeline"]
+    while left:
+        name = left.pop()
+        if name in found or not (lucent / f"{name}.py").exists():
+            continue
+        found.add(name)
+        for node in ast.walk(ast.parse((lucent / f"{name}.py").read_text(encoding="utf-8"))):
+            modules = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+                [node.module, *(f"{node.module}.{a.name}" for a in node.names)] if isinstance(node, ast.ImportFrom) else []
+            left += [m.split(".")[1] for m in modules if m and m.startswith("lucent.")]
+    assert {"pipeline", "matrix", "latch", "policy", "flags", "brief_states", "model"} <= found
+    assert not found & {"asr", "llm", "tickets", "flow", "store"}

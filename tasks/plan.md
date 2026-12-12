@@ -80,7 +80,7 @@ Kept because the finals need them: `HOW_IT_WORKS`, `DATASETS`, `JUDGE_QA`, `MODE
 
 # Part 2: tickets
 
-Spec: [SPEC-demo.md, Tickets](../docs/SPEC-demo.md#tickets-proposed-13-dec-not-built).
+Spec: [SPEC-demo.md, Tickets](../docs/SPEC-demo.md#tickets).
 
 ## Overview
 

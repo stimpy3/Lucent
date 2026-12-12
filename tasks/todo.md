@@ -122,7 +122,7 @@ Sizes: S = 1–2 files, M = 3–5. Deleted files are not counted. "Checks pass" 
 
 # Part 2: tickets
 
-Spec: [SPEC-demo.md, Tickets](../docs/SPEC-demo.md#tickets-proposed-13-dec-not-built). Plan: [plan.md](plan.md#part-2-tickets).
+Spec: [SPEC-demo.md, Tickets](../docs/SPEC-demo.md#tickets). Plan: [plan.md](plan.md#part-2-tickets).
 
 ## Phase F: base
 
@@ -183,8 +183,9 @@ Spec: [SPEC-demo.md, Tickets](../docs/SPEC-demo.md#tickets-proposed-13-dec-not-b
   - Files: `Tickets/TicketBoard.tsx`, `Tickets/TicketsPage.tsx`, `ui/SegmentedControl/SegmentedControl.tsx`
   - Status 13 Dec: done. Checked that both views list the same tickets, dates and statuses, with one in every column. The page opens on the table each time. Tickets are not dragged between columns: the status comes from the date and the Close button.
 
-- [ ] **22. Docs and full run** (S, needs: 19, 21)
+- [x] **22. Docs and full run** (S, needs: 19, 21)
   - README, ARCHITECTURE, DEMO, JUDGE_QA ("do words decide now?", and the RBI hours) and HOW_IT_WORKS. Check the spec's five points.
   - Done when: the results are written in the spec, with any miss.
   - Check: a fresh database and one call of each ending.
-  - Files: the docs named above
+  - Files: the docs named above, `Chats/LiveCall.tsx`, `lucent/matrix.py`, `tests/test_matrix.py`
+  - Status 13 Dec: done on a separate, throwaway database, so the real calls were kept. All five points met; misses are in the spec. Also cut the one indirect link from the words to the matrix: silence now counts after every line of Ava's, not only after a "?".

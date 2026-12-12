@@ -93,7 +93,8 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
     await speak(text, speed);
     await new Promise((resolve) => setTimeout(resolve, ECHO_MS));
     if (current.over) return;
-    if (text.includes('?')) await post(`calls/${current.id}/asked`);
+    // After every line, whatever it says: the words must not decide whether silence counts.
+    await post(`calls/${current.id}/asked`);
     session.mute(false);
     setPhase('listening');
   };

@@ -19,7 +19,7 @@ borrower's voice ─┬─> emotion2vec+ large ─> our GRU ─> 5 state scores 
                                                                           └─> reply, spoken by the browser
 ```
 
-The words go only to the reply model. They never reach the scores or the matrix.
+The words go only to the reply model and the [tickets](#tickets). They never reach the scores or the matrix.
 
 ## Screens
 
@@ -59,7 +59,7 @@ The numbers are the ones already in `latch.py`, `policy.py`, `brief_states.py` a
 | Any of those three for 20 speaking seconds | offer restructuring | apologetic, offer a later date or smaller instalments | 0.85 |
 | Calm again, under 10 s | stay on the tense row | same as before | same |
 | Calm again, next 60 calm s | continue | warm, no persistence | 1.0 |
-| Silent 8 s after a question, or sudden quiet after anger | no pressure, shown on screen | gentle check-in | 0.85 |
+| Silent 8 s after Ava speaks, or sudden quiet after anger | no pressure, shown on screen | gentle check-in | 0.85 |
 
 **Handoff** (locks for the rest of the call)
 
@@ -80,7 +80,9 @@ The numbers are the ones already in `latch.py`, `policy.py`, `brief_states.py` a
 - Saying "let me talk to a manager" or "stop calling" no longer hands off. The button replaces it.
 - A borrower who calmly says "I can't pay" can still get the persistent tone. The model is told not to push after that, but that is an instruction, not a guarantee.
 
-## Tickets (proposed 13 Dec, not built)
+## Tickets
+
+Built 13 Dec, tasks 15 to 22.
 
 Every call ends in a ticket: a new one, or an update to the borrower's open ticket of the same type. Ava closes as many calls as she can herself by agreeing a ticket, instead of handing off.
 
@@ -136,6 +138,18 @@ A try on 13 Dec with `qwen2.5:1.5b`: 21 of 25 sentences sorted correctly, 0.25 s
 3. A second call about the same thing updates the ticket and adds to its history.
 4. After a lock no ticket can be agreed, and every decision is the same with recognition on or off.
 5. The table and board show the same tickets with their closing dates, in the right columns.
+
+**Checked 13 Dec** in the real pages on a fresh database, with a computer voice: seven calls, one for each ending.
+
+| # | Result |
+|---|---|
+| 1 | Met: a yes, a yes to another day, **End call**, no answer to two check-ins, the button, a closed tab and a distressed voice each left one ticket. The distressed reading was a stand-in, as no computer voice triggers it |
+| 2 | Met: pay by Friday 18 December, no handoff |
+| 3 | Met: the same ticket moved to Saturday, with both calls in its history |
+| 4 | Met, by tests. A lock during the read-back was also tried by hand: handed off, nothing agreed |
+| 5 | Met: compared on the demo database, seven tickets matched, with at least one in every column |
+
+Misses: amounts are not heard, so a promise is always for the full 5,000. No person has agreed a ticket by voice yet.
 
 Not included: really calling back, reminders, editing tickets by hand, filters, and tickets on Talk or Dev.
 
@@ -284,7 +298,7 @@ No login, rate limits or hardening: it runs on one laptop.
 
 ## Results
 
-Checked 13 Dec on the demo Mac, in the real pages, from a fresh clone set up with the README. **The "borrower" was a computer voice: nobody has spoken to it yet.**
+Checked 13 Dec on the demo Mac, in the real pages, from a fresh clone set up with the README. **The "borrower" was a computer voice.** Later that day one team member acted upset and was handed off after 5 seconds of speech (distressed 0.68 and 0.66), as intended.
 
 | # | Criterion | Result |
 |---|---|---|
