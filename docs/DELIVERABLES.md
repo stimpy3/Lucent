@@ -2,6 +2,8 @@
 
 What we owe the finals (15–18 Dec 2026), from the [problem statement](Perfios_Problem_Statement.pdf) and what we promised in our [Round 1 abstract](Team_ReBased_Lucent_Round1.pdf). Status at the end of 10 Dec. Task numbers are from `docs/PLAN.md` on `main`.
 
+**13 Dec:** on `demo/soumil` four rows below have changed: free conversation with a language model works (Ollama), Ava says the call is assisted by AI, saved calls use Postgres in Docker, and our GRU runs at about 160 ms per update on the demo Mac's CPU. The matched pair, results table, video and report are still open and come from `main`.
+
 **Done** = works today. **Partly** = something works, not all of it. **No** = not built.
 
 ## Submissions

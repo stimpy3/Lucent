@@ -1,34 +1,43 @@
 # Architecture
 
+How the demo on `demo/soumil` works. The full call desk is described in this file on `main`.
+
 ```
-audio (file or mic, 16 kHz)
-  → every 1 s: features of the last 3 s (emotion2vec+ or WavLM)
-  → GRU with memory of the call → P(calm, angry, distressed), arousal, valence
-  → distressed probability × m, renormalised → reading
-  → action ladder proposes → CallGuard decides → action
-  → backend API → call desk, Dev and Talk pages
+borrower's voice ─┬─ every second ─> telephone line ─> emotion2vec+ large ─> our GRU (remembers the call)
+                  │                       ─> calm, angry, distressed, energy, mood
+                  │                       ─> rules add stressed and resigned          ─> 5 scores
+                  │                       ─> ladder proposes, latch decides, matrix picks the tone
+                  │                                    │                    │
+                  │                                hand off           tone and speed
+                  │                                                         │
+                  └─ when they pause ─> Whisper ─> words ─> Ollama model <──┘ ─> reply, spoken by the browser
 ```
+
+**Words never reach the decision.** They go to the reply model only. `tests/test_api.py` checks that every record is the same with speech recognition off and with different words.
 
 | File (in `backend/`) | Job |
 |---|---|
-| `lucent/pipeline.py` | `Detector` (loaded once) and `Call` (feed audio, get one record per second) |
-| `lucent/latch.py` | `CallGuard`: the safety latch every action passes through |
+| `lucent/model.py` | The telephone line, emotion2vec+ and our GRU |
+| `lucent/pipeline.py` | `Call`: feed audio, get one record per second |
+| `lucent/brief_states.py` | The stressed and resigned rules, and their scores |
+| `lucent/flags.py` | Bad audio, no answer to a question, sudden calm after anger |
 | `lucent/policy.py` | Action ladder: which action to ask for |
-| `lucent/brief_states.py` | Stressed and resigned rules |
-| `lucent/flags.py` | Bad-audio check, no-response and sudden-calm flags |
-| `lucent/tagger.py` | Sound tagger (crying, sigh, cough, ...) |
-| `lucent/asr.py` | Whisper: what was said, for Ava's reply only |
-| `lucent/dialog.py` | Which fixed line Ava says next |
-| `lucent/metrics.py` | CCC, UAR, recall at a false-alarm rate |
-| `api/` | FastAPI server on 127.0.0.1:8765 (`python -m api`) |
-| `scripts/evaluate.py` | The results table |
-| `scripts/render_voice.py` | Turns Ava's lines into audio, once |
+| `lucent/latch.py` | `CallGuard`: the safety latch every action passes through |
+| `lucent/matrix.py` | Runs the ladder and latch, and turns the result into a tone and speed |
+| `lucent/asr.py`, `lucent/llm.py` | Whisper; Ollama and Ava's fixed lines |
+| `lucent/store.py`, `db/schema.sql` | Saving live calls |
+| `lucent/tagger.py`, `lucent/cry_addon.py` | Crying and other sounds. Off unless their model files are present |
+| `api/app.py`, `api/sessions.py` | The routes; the open calls |
 
-Before the encoder, live audio goes through a telephone line step (300–3400 Hz, 8 kHz, µ-law). A 0.1 s frame counts as voice when it is 6 dB above the call's noise floor and never below −55 dBFS. Silent seconds are skipped: no reading, and the latch is not stepped, except that 8 s of silence after a question is a red flag. Seconds of clipped or dropping audio are skipped the same way, but the latch is told. Three angry seconds followed at once by three calm ones, each 8 dB quieter, is the other (`lucent/flags.py`, untuned). A pause of 0.5 s or more ends the borrower's turn, and each turn gets one state.
+## Every second
 
-## States
+- Before the model, audio goes through a telephone line step (300–3400 Hz, 8 kHz, µ-law), as in training. The model sees the last 3 seconds.
+- A 0.1 s frame counts as voice when it is 6 dB above the call's noise floor and never below −55 dBFS. Silent seconds are skipped: no reading, and the latch is not stepped.
+- Seconds of clipped or dropping audio are skipped too, but the latch is told, and pressure stops at once.
+- 8 silent seconds after a question raise a flag. So do three angry seconds followed at once by three calm ones, each 8 dB quieter.
+- A pause of 0.5 s or more ends the borrower's turn. Ava answers after a full silent second.
 
-The brief lists seven states and allows merging where public data is too thin. No public data labels evasive or cooperative.
+## States and scores
 
 | State | Source | Sounds like |
 |---|---|---|
@@ -38,22 +47,17 @@ The brief lists seven states and allows merging where public data is too thin. N
 | Stressed (includes evasive) | rule | energy above their own normal, mood neutral or negative |
 | Resigned | rule | quieter and lower in energy than their own normal |
 
-The two rules compare against the borrower's own first 15 speaking seconds (three 5 s parts, the odd one dropped) and only apply while the model says calm. Thresholds are starting values, not tuned, and no labels exist to score them. **Both go to the safety latch:** either one blocks pressure. Neither locks the call; whether resigned should is undecided.
+- The model's three scores are probabilities, after distressed is multiplied by m = 0.4 and the three are scaled to add up to 1.
+- The two rules compare the voice with the borrower's own first 15 speaking seconds (three 5 s parts, the odd one dropped). They count only while the model says calm. Their thresholds are starting values, not tuned.
+- A rule's score is how close it is to firing: 0.5 is where it fires. It is not a probability, so the screens mark it "rule".
 
-## Actions
+## The matrix
 
-`continue`, `slow down and empathise`, `offer restructuring`, `hand off to a human`, and two pressure actions we added so the latch has something to block: `push for payment today`, `warn about consequences`.
+The full table is in [SPEC-demo.md](SPEC-demo.md#decision-matrix) and on the Matrix screen, which runs the same `Matrix` class as a live call.
 
-The ladder asks for:
-
-| Borrower | Request |
-|---|---|
-| Calm | whatever the bot script wants |
-| Angry, stressed or resigned | slow down and empathise |
-| Still tense after 20 speaking seconds | offer restructuring |
-| Calm again | steps down after 10 calm seconds; pressure stays off for 60 more |
-
-The ladder never asks for a handoff. Anger alone never hands off.
+1. **The ladder proposes.** Angry, stressed or resigned: slow down and empathise. Still tense after 20 speaking seconds: offer restructuring. It steps down after 10 calm seconds in a row, and pressure stays off for 60 more. When calm, it passes on what the agent wants. On a live call the agent always wants to ask for payment.
+2. **The latch decides**, as below.
+3. **The matrix picks the tone**, which goes to the reply model, and the speed at which the browser speaks.
 
 ## Safety latch
 
@@ -61,67 +65,45 @@ The promise: no input produces a pressure action once distress is detected.
 
 - A reading is **bad** if it is distressed or unsure (missing, broken, confidence below 0.5).
 - 2 bad of the last 3 readings closes the latch. A crying red flag closes it at once.
-- Poor audio is skipped (not bad, no pressure meanwhile); 10 s of it in a row closes the latch.
-- Resigned, `sudden_calm` and `no_response` are shown and block pressure but do not close it (`LOCKING_STATES`, `LOCKING_FLAGS`). `frontend/src/lib/guard.ts` is the same latch; `tests/test_latch_sync.py` holds them together.
+- Poor audio is not a bad reading, but 10 s of it in a row closes the latch.
+- Resigned, sudden calm and no answer block pressure but do not close it (`LOCKING_STATES`, `LOCKING_FLAGS`). Whether they should is undecided. Anger alone never hands off.
+- Pressure needs 3 calm readings in a row, each at 0.7 or more. A call marked vulnerable never allows it.
+- A requested handoff, or any error inside the latch, closes it.
 - Once closed, only `hand off to a human` is possible until the call ends. Nothing reopens it.
-- Pressure needs 3 calm readings in a row, each at 0.7 or more.
-- A requested handoff, or any error inside the guard, closes it.
 
-Red flags are `crying`, `sudden_calm` and `no_response`. The live pipeline raises the last two; crying is switched off (`CRY_CUT = None`) while it is tested. `no_response` needs the caller to say a question was asked (`Call.asked()`), which the Dev and Talk pages do.
+Crying is switched off while it is tested (`CRY_CUT = None`); the crying add-on works if its model files are present.
 
-A call started for a **vulnerable** borrower (`CallGuard(vulnerable=True)`) never allows a pressure action.
+Proof: unit and property tests in `tests/test_latch.py`. The 100,000-call fuzz test was run on `main`; the rules in `latch.py` have not changed since.
 
-Proof: unit and property tests (`tests/test_latch.py`) and a fuzz test (100,000 calls up to 3 hours, 31.7 million readings, 0 rule breaks). Five deliberately broken latches were all caught.
+## A live call
 
-## Call desk (`frontend/`)
+1. Ava greets the borrower and says the call is assisted by AI. The mic is ignored while she speaks.
+2. After the borrower pauses for a second, the browser asks for a reply. Whisper hears the words, and the model writes a line in the current tone.
+3. If the call locks while that line is being written, the line is thrown away.
+4. A handoff happens on a lock, on the **Talk to a person** button, if the backend stops answering, or if the reply model fails. Ava stops mid-sentence, says one fixed line, and the model is never asked again. The person is simulated: the demo ends there.
+5. 8 silent seconds after a question get one fixed "Are you still there?".
 
-Next.js (App Router), TypeScript, Tailwind, Zustand. Desktop only (1220 px or wider).
+Limits: the reply model is small, so its wording does not always match the tone, and an instruction not to push is not a guarantee. The speed and the handoff do not depend on it.
 
-| Route | Screen |
-|---|---|
-| `/console` (`/` redirects) | Live console: call list, transcript or turn timeline, state, actions, handoff |
-| `/home` | Shift overview with an escalation bar (scaled distressed probability) |
-| `/tickets` | Promises to pay |
-| `/account/[borrowerId]` | Borrower: loans, history, vulnerability flag, consent |
+## Endpoints
 
-Two data sources share one record shape and the same components:
-
-- **Replay:** scripted calls (fictional borrowers), run through `src/lib/guard.ts`, a copy of the latch. Started with **Start scripted calls**.
-- **Live line:** one real call from the backend, which the browser reaches through `/api/lucent`. If the connection drops mid-call, the call is handed to a person. It has no transcript.
-
-Scripted only, not detected by any model: the collector tone flag, transcripts and the matched pair. Commitment credibility shows "not attempted". State is in memory, so a reload resets it. Before a file-mode demo, name the dataset in `AUDIO_CREDIT` (`src/config.ts`).
-
-## Talking with Ava
-
-The browser streams the microphone to a call on the API. After the borrower has been quiet for a second, it asks for a reply:
-
-```
-audio → Call (model, rules, latch)  →  state, allowed actions, locked
-      → Whisper → words → intent    →  dialog.py  →  one fixed line
-```
-
-**Words never reach the safety path.** The text goes only to `dialog.py`; `tests/test_api.py` checks that the records are the same with recognition on and off. `dialog.py` can only pick a pressure line if the latch's `allowed` list holds it. A request for a person, or to stop calling, hands off for the rest of the call. No language model is used. A phone line could feed the same endpoints later.
-
-## Server contract
-
-Errors are `{"error": "..."}`. Requests are logged with their time. The browser goes through `/api/lucent`.
+The browser reaches the backend (127.0.0.1:8765) through `/api/lucent`. Errors are `{"error": "..."}`.
 
 | Endpoint | Does |
 |---|---|
-| `GET /health` | Engine, device, tagger, recognizer |
-| `POST /calls?vulnerable=&pushy=` | New call with its own latch; returns `id` |
-| `POST /calls/{id}/audio` | Raw 16 kHz float32 → one record per new second, each with a `trace` |
+| `GET /health` | Engine, device, and whether the tagger and recogniser are on |
+| `POST /talk` `{audio, history}` | Words heard and reply (Talk screen) |
+| `GET /matrix`, `POST /matrix/run` `{inputs}` | The rows; a list of seconds run through the real rules |
+| `POST /calls?pushy=&vulnerable=&save=` | New call with its own latch; returns `id` and the fixed lines. Only Chats sets `save` |
+| `POST /calls/{id}/audio` | Raw 16 kHz float32 in, one record per new second out, each with a `trace` for Dev |
 | `POST /calls/{id}/asked` | A question was asked: silence counts from here |
-| `POST /calls/{id}/mode` `{"pressure": bool}` | "Pressure more" or "calm down". The latch still decides |
-| `POST /calls/{id}/reply?lang=hi\|en` | Ava's next line, or `line: null` |
+| `POST /calls/{id}/reply` | Ava's next line with its tone and speed, or `line: null` |
+| `POST /calls/{id}/handoff` `{reason}` | Lock the call |
 | `POST /calls/{id}/stop` | End the call |
-| `GET /events`, `POST /start`, `POST /stop` | The desk's live line (server-sent events) |
-| `GET`, `POST /audio` | The live line's file; POST sends a new one. Restricted datasets are refused by name |
-| `POST /collector/tone` | A collector clip → "pressuring" if 2 or more seconds sound angry. Advisory |
-| `GET`, `POST /promises` | Promises to pay, kept in `data/promises.json` |
+| `GET /calls/latest` | The last saved call, or null |
 
-Event messages: `start {m, device, engine}`, `second`, `turn`, `end {saved}`, `error {message}`.
+The record types are in `frontend/src/lib/dev/types.ts`.
 
-A `second` record has `t`, `speech`, `latched`, and when speaking `p` (raw calm, angry, distressed), `arousal` and `valence` (−1 to +1, null with the emotion2vec+ engines), `reading`, `brief` (state with the rules applied), `action`, `allowed`, `reason` and `ms`. The types are in `frontend/src/types/desk.ts`.
+## Saving
 
-What is not built: [DELIVERABLES.md](DELIVERABLES.md#features-not-built-yet).
+Postgres 17 in Docker, port 5433, this machine only. Three tables: `call`, `call_second` (one row per second listened) and `transcript_line`. Audio is never saved. Writes wait in a queue on their own thread, so a stopped database never holds up a call.

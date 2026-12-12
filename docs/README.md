@@ -1,10 +1,53 @@
 # Lucent
 
-Voice-only borrower distress detection for debt-collection calls. Lucent listens to how the borrower sounds, not what they say. Once it hears distress, pressure is locked out in code and the call goes to a person.
+Voice-only borrower distress detection for debt-collection calls. An AI agent, Ava, talks to a borrower. Lucent listens to **how** the borrower sounds, changes Ava's tone to match, and hands the call to a person when it hears distress. The words never affect that decision.
 
 Team ReBased, Perfios × Techfest IIT Bombay, Problem 1. Finals 15–18 Dec 2026.
 
-**On `demo/soumil`** the product is being cut down to a small demo: read [SPEC-demo.md](SPEC-demo.md) and [the plan](../tasks/plan.md). Until that is built, the rest of this page describes `main`. To run this branch (Mac, after installing the packages and the model as below), one terminal each:
+This is **`demo/soumil`**, a small demo of that one idea. The training code, saved results, scripted calls and the full call desk are on `main`.
+
+| Screen | What it does |
+|---|---|
+| **Chats** (`/`) | Two sample chats and a live call with Ava |
+| **Talk** | A plain conversation, to check the mic, speech and reply model. No emotion detection |
+| **Matrix** | The decision table, and a strip to try it second by second |
+| **Dev** | Every stage of the pipeline, live from the microphone |
+
+## Set up (once)
+
+You need Python 3.11, Node 20.9 or newer, [Ollama](https://ollama.com) and Docker Desktop. The commands are for a Mac, from the repository root. On Windows, use `py -3.11` for `python3.11` and `.venv\Scripts\python` for `.venv/bin/python`.
+
+```bash
+cd backend && python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+
+```bash
+cd frontend && npm install
+```
+
+The reply model (about 1 GB) and the speech recogniser:
+
+```bash
+ollama pull qwen2.5:1.5b
+```
+
+```bash
+cd backend && .venv/bin/python -m lucent.asr
+```
+
+Our emotion model is private on Hugging Face: ask the team for access and log in with `backend/.venv/bin/hf auth login`. Then:
+
+```bash
+cd backend && .venv/bin/hf download lucent-rebased/calls_e2v_s42 --local-dir models/calls_e2v_s42
+```
+
+emotion2vec+ (about 1.2 GB) downloads itself the first time the backend starts. After that, everything runs offline.
+
+Do not install `librosa`: the code stands in for it.
+
+## Run
+
+Docker Desktop must be open. Use one terminal each, and leave out `ollama serve` if Ollama is already running.
 
 ```bash
 docker compose up -d
@@ -22,230 +65,59 @@ cd backend && .venv/bin/python -m api
 cd frontend && npm run dev
 ```
 
-Once only: `ollama pull qwen2.5:1.5b`, and `.venv/bin/python -m lucent.asr` from `backend/` for speech recognition. `docker compose down -v` deletes every saved call. Without Docker everything still runs, but calls are not saved.
+Wait until the backend prints `API on http://127.0.0.1:8765`, then open http://localhost:3000 in Chrome and allow the microphone. Use headphones: Lucent ignores the mic while Ava speaks, but an echo can slip through.
 
-## What this branch adds since `main`
-
-`main` has the first backend only: the v1 model (WavLM + GRU), the safety latch and the demo server's own web page. Everything below is on `dev/soumil`.
-
-**Model and rules** (9 Dec, from the `e2v-features-gru` branch)
-
-- Our own GRU trained on emotion2vec+ features (`--engine e2v-gru`), with far fewer false handoffs than v1 ([MODEL.md](MODEL.md)).
-- Action ladder (slow down, then offer restructuring), the five states with stressed and resigned as rules, and a sound tagger.
-- Training and evaluation scripts, saved results and the training report.
-
-**Call desk** (9–10 Dec, new, `frontend/`)
-
-- Next.js app with four screens: Home, Live console, Promises, Borrower.
-- Scripted calls that run through a copy of the safety latch, and one live line fed by the backend.
-- Handoff pop-up, join and hand back, suggested lines, promise recording, collector tone demo, matched-pair view, ethics note.
-
-**Restructure** (10 Dec)
-
-- Code is split into `backend/`, `frontend/` and `docs/`. All written material is in `docs/`.
-- The old support-desk frontend and scattered notes were removed.
-
-**Safety and input** (10 Dec)
-
-- A borrower marked vulnerable can never get a pressure action.
-- Resigned, sudden calm after anger and no answer to a question are shown and block pressure, but do not lock the call. Stressed blocks pressure.
-- Clipped or dropping audio is skipped with no pressure meanwhile; 10 s of it hands off.
-- A test holds the desk's copy of the latch to the backend's.
-- The model now hears telephone-quality audio, as it was trained.
-- Faint noise after silence is no longer read as speech.
-
-**Testing page and agent voice** (10 Dec)
-
-- **Dev** page: every pipeline stage live from the browser's microphone.
-- Ava's fixed lines spoken by a local synthetic voice (Kokoro-82M).
-
-**Service, voice conversation and evaluation** (10 Dec, later)
-
-- Backend API (FastAPI, `backend/api/`) replaces the demo server and its web page. Docker files for it.
-- **Talk** screen: Ava hears you (Whisper), answers aloud in Hindi or English, and the safety latch limits her. "Pressure more" can be refused.
-- Sound tags shown. The crying red flag is off while it is tested.
-- Desk: use an audio file, check a collector recording's tone, promises kept across restarts.
-- Code to cut training features as the live system does, and to write the results table.
-
-**Clean-up** (10 Dec)
-
-- Per-second processing in `pipeline.py` is split into named steps, and one function builds the detector for both the server and the evaluation run.
-
-## Where things stand
-
-| | |
+| If | Then |
 |---|---|
-| Works | Desk, scripted calls, safety latch, Dev page, Talk screen, backend API |
-| Needs re-measuring | The false-handoff numbers were measured on 9 Dec, before these changes, not re-tested yet |
-| Not tried | Docker (not installed on the build laptop), our trained model, the desk's live line with a real file |
-| Over target | CPU latency with emotion2vec+ large: 702 ms (target 500 ms). emotion2vec+ base: about 200–320 ms |
-| Untuned | Stressed, resigned, bad-audio, silence, sudden-calm and crying thresholds |
-| Waiting for data | Retraining, results table, locked test run |
-| Placeholder | Ava's lines in `backend/voice_lines.json`, until the sales team's text arrives |
+| Our model is missing | `python -m api --engine e2v-base`. It cannot hear stressed or resigned |
+| Whisper mishears | `python -m lucent.asr small` once, then `python -m api --asr small`. Slower |
+| You want another reply model | Start the backend with `OLLAMA_MODEL=<name>` set |
+| Docker is not running | Everything works, but calls are not saved |
+| You want to delete every saved call | `docker compose down -v`, then `docker compose up -d` |
 
-Everything not built yet: [DELIVERABLES.md](DELIVERABLES.md#features-not-built-yet).
+## Check
+
+```bash
+cd backend && .venv/bin/python -m pytest -q tests
+```
+
+```bash
+cd frontend && npm run typecheck && npm run build
+```
+
+## Layout
+
+```
+backend/api/        the routes and the open calls
+backend/lucent/     the model, the rules, the safety latch, the matrix, Whisper, Ollama, saving
+backend/db/         the three tables
+frontend/src/       the four screens
+compose.yaml        Postgres, the only thing in Docker
+docs/, tasks/       everything written
+```
+
+`backend/models/` (weights) and `backend/data/` (datasets) are git-ignored.
 
 ## Docs
 
 | Doc | Contents |
 |---|---|
+| [SPEC-demo.md](SPEC-demo.md) | What this demo is, its decision matrix, and how it did against its success criteria |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | How the demo works: pipeline, states, safety latch, endpoints |
+| [DEMO.md](DEMO.md) | What may be played, the demo script, what to check before going on stage |
 | [HOW_IT_WORKS.md](HOW_IT_WORKS.md) | The whole project in plain English, every decision, challenges (10b), run log (14) |
 | [DATASETS.md](DATASETS.md) | Every dataset, the locked split, licences (wins on data) |
+| [MODEL.md](MODEL.md) | Training, results, limits. The scripts it names are on `main` |
 | [JUDGE_QA.md](JUDGE_QA.md) | Judges' questions, research lessons, sources |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Pipeline, states, actions, safety latch, server contract |
-| [MODEL.md](MODEL.md) | Training, results, limits, how to reproduce them |
-| [DEMO.md](DEMO.md) | What may be played, demo plan, call scripts, open work |
-| [SPEC-demo.md](SPEC-demo.md) | The minimal demo on `demo/soumil`: four screens, matrix, database |
-| [DELIVERABLES.md](DELIVERABLES.md) | What we owe the finals, its status, and what is not built |
+| [DELIVERABLES.md](DELIVERABLES.md) | What we owe the finals and its status |
 | [REPORT.md](REPORT.md) | Draft of the technical report |
 
-PDFs: [problem statement](Perfios_Problem_Statement.pdf), [Round 1 abstract](Team_ReBased_Lucent_Round1.pdf) (as submitted, not updated), [training report](Lucent_training_report.pdf) (graphs, before the 10 Dec changes).
-
-## Layout
-
-```
-backend/    Python: lucent/ (pipeline, latch, rules), scripts/, tests/, results/ (saved numbers)
-frontend/   Next.js call desk
-docs/       everything written
-```
-
-`backend/data/` (datasets, run logs), `backend/models/` (weights) and `frontend/public/voice/` (Ava's audio) are git-ignored, so a fresh clone has none of them.
-
-## Setup
-
-Commands are PowerShell. Start each section from the repository root.
-
-### 1. Backend (Python 3.11)
-
-```powershell
-cd backend
-py -3.11 -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-```
-
-CPU is enough to run the demo. To train, install the CUDA build of torch from pytorch.org first. Do not install `librosa`: Windows Smart App Control blocks its `soxr` dependency and WavLM then fails to load.
-
-emotion2vec+ downloads itself on first run (large is about 1.2 GB).
-
-### 2. Our trained model (best results)
-
-It is private on Hugging Face; ask the team for access. Log in with a read token (`hf auth login`), then, from `backend/`:
-
-```powershell
-python -I -c "from huggingface_hub import snapshot_download; snapshot_download('lucent-rebased/calls_e2v_s42', local_dir='models/calls_e2v_s42')"
-```
-
-Without it, use `--engine e2v-base` below. It needs no model of ours, but gives no arousal or valence, so the stressed and resigned rules stay off.
-
-### 3. Run the backend
-
-From `backend/`:
-
-```powershell
-python -m api --engine e2v-gru --m 0.4
-```
-
-Without our model:
-
-```powershell
-python -m api --engine e2v-base --cpu
-```
-
-| Flag | Meaning |
-|---|---|
-| `--engine e2v-gru --m 0.4` | Our GRU on emotion2vec+ large. Best accuracy, slow on CPU |
-| `--engine e2v-base` (default), `e2v-large --m 0.013` | emotion2vec+ as downloaded |
-| `--engine v1` | WavLM + our GRU. Reads live laptop-mic voices as distressed |
-| `--cpu` | Force the CPU |
-| `--asr small` (default), `base`, `none` | Speech recognition for the Talk screen |
-| `--mic`, `--file call.wav` | Source of the desk's live line. A file can also be sent from the desk |
-| `--pushy-bot` | Live line: a bot script that keeps asking for payment |
-| `--save-audio` | Keep microphone audio in `backend/data/runs/` (off by default) |
-
-Speech recognition is downloaded once (about 1 GB), from `backend/`:
-
-```powershell
-python -m lucent.asr small
-```
-
-The crying red flag and sound tagger turn on when their files are present: put `mn10_as_mAP_471.pt` from the [EfficientAT releases](https://github.com/fschmid56/EfficientAT/releases/tag/v0.0.1) in `backend/models/efficientat_mn10/`, and clone that repo (commit a425fdc, MIT) into `backend/models/efficientat_mn10/code`.
-
-**In Docker** (CPU, from the repository root; not yet tried):
-
-```powershell
-docker compose up --build
-```
-
-`backend/models/` and `backend/data/` are mounted, not built into the image. A container has no microphone, so use the browser pages or send a file.
-
-### 4. Ava's voice (once)
-
-Kokoro gets its own environment so it cannot disturb the model's packages. From the repository root:
-
-```powershell
-py -3.11 -m venv .venv-tts
-```
-
-```powershell
-.venv-tts\Scripts\pip install kokoro soundfile
-```
-
-```powershell
-.venv-tts\Scripts\python -I backend\scripts\render_voice.py
-```
-
-The first run downloads the voice model. Run the last command again after editing `backend/voice_lines.json`.
-
-### 5. Call desk (Node.js 20.9 or newer)
-
-From `frontend/`:
-
-```powershell
-npm install
-```
-
-```powershell
-npm run dev
-```
-
-Open http://localhost:3000. The scripted calls work without the backend. The live line, **Dev** and **Talk** need it running.
-
-## Tests
-
-From `backend/`:
-
-```powershell
-python -m pytest tests
-```
-
-```powershell
-python -I scripts/fuzz_latch.py
-```
-
-From `frontend/`: `npm test`, `npm run typecheck`, `npm run build`, `npm run format`.
-
-The fuzz test throws 100,000 random calls at the latch (a few minutes).
-
-## Results table
-
-From `backend/`, with the datasets in place. Validation as often as needed; the test set once.
-
-```powershell
-python scripts/evaluate.py --engine e2v-gru --m 0.4 --split val
-```
-
-```powershell
-python scripts/evaluate.py --engine e2v-gru --m 0.4 --split test --final
-```
-
-To retrain on features cut as the live system cuts them: `python -I scripts/extract_e2v.py --live`, then train with `LUCENT_FEATS=e2v_large_live` (see [MODEL.md](MODEL.md)). Not yet run on real data, and only the large encoder is handled.
+PDFs: [problem statement](Perfios_Problem_Statement.pdf), [Round 1 abstract](Team_ReBased_Lucent_Round1.pdf) (as submitted), [training report](Lucent_training_report.pdf).
 
 ## Rules
 
-- Work on your own branch and open a pull request into `main`.
 - Never commit data, recordings or model weights. Several licences forbid sharing.
 - Never play restricted dataset audio ([DEMO.md](DEMO.md)).
-- Change `lucent/latch.py` only with the tests and fuzz test passing, and mirror it in `frontend/src/lib/guard.ts`.
 - Never score or tune on the test split.
+- Change `lucent/latch.py` only with its tests passing. `main` has a second copy of it, in `frontend/src/lib/guard.ts`.
 - All docs go in `docs/`; update an existing one where it fits.

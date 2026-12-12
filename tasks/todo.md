@@ -113,8 +113,9 @@ Sizes: S = 1–2 files, M = 3–5. Deleted files are not counted. "Checks pass" 
 
 ## Phase E: finish
 
-- [ ] **14. Docs and full run** (M, needs: 13)
+- [x] **14. Docs and full run** (M, needs: 13)
   - Rewrite `README.md` (setup on a Mac, four screens) and `ARCHITECTURE.md` (new flow, matrix, endpoints). Add the changes to `HOW_IT_WORKS.md`, update `DEMO.md`, and drop the `guard.ts` rule and other dead lines from both `CLAUDE.md` files.
   - Done when: every command in the README works as written, and all eight success criteria in the spec are checked, with any miss written down.
   - Check: follow the README from a clean start.
   - Files: the docs named above
+  - Status 13 Dec: done. Results are in the spec. Still open, by hand: calm and upset calls by real people (checkpoints A and D).

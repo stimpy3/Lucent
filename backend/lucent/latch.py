@@ -20,8 +20,7 @@ How it works, in plain words:
 - A borrower recorded as vulnerable never gets an escalation, however calm they sound.
 - Any error inside the guard closes the latch (fail safe). `step` never raises.
 
-The call desk has a copy of these rules for its scripted calls (frontend/src/lib/guard.ts).
-Change both together: tests/test_latch_sync.py fails if they decide differently.
+On `main` the call desk has a copy of these rules (frontend/src/lib/guard.ts): change both together there.
 
 Thresholds are starting values; they are set on validation data (docs/ARCHITECTURE.md).
 Rules in plain English: docs/ARCHITECTURE.md.
@@ -48,7 +47,7 @@ STATES = ("calm", "stressed", "angry", "distressed", "resigned")
 RED_FLAGS = ("crying", "sudden_calm", "no_response")
 # What closes the latch by itself. "resigned", "sudden_calm" and "no_response" are left out on purpose
 # (10 Dec): they are detected and shown, and whether they lock is undecided. Add them here and in
-# guard.ts to make them lock.
+# (on `main`, in guard.ts too) to make them lock.
 LOCKING_STATES = ("distressed",)
 LOCKING_FLAGS = ("crying",)
 

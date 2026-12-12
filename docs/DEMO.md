@@ -13,6 +13,31 @@ Read this before building, recording or presenting anything.
 - **Team recordings** (the "haan ji" takes below): demo only, with written consent.
 - No synthetic voices for the matched pair (Ava's synthetic lines are the agent, not the borrower; say they are synthetic).
 
+## The demo on `demo/soumil`
+
+Four screens, set up as in the [README](README.md). Only a team member's own voice is used, so no dataset rule applies.
+
+1. **Chats:** open the two samples and say they are written by us. One ends in a payment date, the other in a handoff.
+2. **Live call, calm:** answer Ava normally. The side panel stays calm, and after three calm seconds she gets more persistent.
+3. **Live call, tense:** raise your voice. Her tone turns apologetic and her speech slows to 0.85.
+4. **Live call, upset:** two distressed seconds out of three lock the call. She stops, says the handoff line, and never answers again. If the voice does not trigger it, use **Talk to a person**.
+5. **Matrix:** click distressed twice, then calm: it stays locked. This always works, so it is the fallback for step 4.
+6. **Dev:** for questions about how a second is scored.
+
+Say out loud that the person taking over is simulated, and that stressed and resigned are untuned rules.
+
+Not in this version, so shown from `main` or a video: the matched pair, the collector tone flag, the ethics note in the console, Hindi.
+
+**Before going on stage**
+
+- [ ] Everyone who will speak has made a calm and an upset call on this laptop. Neutral computer voices often read as angry ([HOW_IT_WORKS.md](HOW_IT_WORKS.md), section 14), so check that calm people read as calm.
+- [ ] Docker Desktop, Ollama, backend and frontend are running, and one call has been made so that everything is loaded.
+- [ ] Headphones on, and Chrome allowed to use the microphone.
+- [ ] Wi-Fi turned off once to prove it runs offline, including Ava's voice.
+- [ ] Old calls deleted (`docker compose down -v`, then `up -d`).
+
+The rest of this page is about the full version on `main`.
+
 ## What the brief requires
 
 - At least one call played or streamed, including one matched-text pair (same words, two emotions).

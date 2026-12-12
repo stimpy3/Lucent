@@ -4,6 +4,7 @@ It is given the conversation and, on a live call, the tone the matrix chose. It 
 state, the tone and the handoff come from the voice alone (lucent/latch.py).
 """
 import os
+import re
 
 import httpx
 
@@ -19,8 +20,13 @@ If asked who you are, say you are Ava, an AI assistant calling about their loan.
 Ask at most one question. Never threaten. Never ask for account, card or personal details.
 If they give a date, thank them and confirm it. If they cannot pay, say you are sorry, do not ask for
 payment, and ask whether a later date or smaller instalments would help.
+A promise to pay is not a payment yet: thank them for the date, not for paying.
 Never invent other amounts or dates."""
 
+
+# The model sometimes says "Mr. [Borrower's Name]" or makes a name up. Telling it not to did not help
+# (3 of 60 replies before, 4 of 60 after, 13 Dec), so names are taken out of what it wrote.
+NAMES = re.compile(r",?\s*(?:(?:Mr|Ms|Mrs|Miss)\b\.?/?\s*)+(?:\[[^\]]*\]|[A-Z][a-z]+)?|,?\s*\[[^\]]*\]")
 
 # Fixed lines, never written by the model
 GREETING = "Hello, this is Ava calling about your loan. This call is assisted by AI. Is this a good time to talk?"
@@ -57,4 +63,4 @@ def reply(history, tone=None):
     if r.status_code == 404:
         raise ReplyError(f"Ollama does not have {MODEL}. Get it with: ollama pull {MODEL}")
     r.raise_for_status()
-    return r.json()["message"]["content"].strip()
+    return NAMES.sub("", r.json()["message"]["content"]).strip()

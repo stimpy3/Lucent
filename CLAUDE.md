@@ -27,6 +27,11 @@ Datasets live in `data/` (git-ignored). Never commit data or model weights.
 
 A challenge that is both (e.g. Hindi calm misread): full detail where its fix lives, one line pointing there in the other doc.
 
+## On `demo/soumil` (since 13 Dec)
+- The minimal demo: four screens, described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). `scripts/`, `results/`, training and the call desk exist only on `main`.
+- Words go to the reply model only (`lucent/llm.py`), never to the scores, the tone or the handoff. Live calls and the Matrix screen share `lucent/matrix.py`.
+- The database is Postgres in Docker only. Keep the code small: no login, hardening or deployment.
+
 ## Since 10 Dec (`dev/soumil`)
 - Code is in `backend/` and `frontend/`; paths such as `lucent/` and `scripts/` mean `backend/lucent/`, `backend/scripts/`.
 - More docs exist in `docs/` (listed in [docs/README.md](docs/README.md)). The four above stay; restructure only after, and never by deleting content.

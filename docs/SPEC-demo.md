@@ -1,6 +1,6 @@
 # Spec: Lucent minimal demo (V1, branch `demo/soumil`)
 
-Status: **approved 13 Dec**. Tasks: [tasks/plan.md](../tasks/plan.md).
+Status: **built 13 Dec** (approved the same day); see [Results](#results). Tasks: [tasks/plan.md](../tasks/plan.md).
 
 A cut-down version of the product on `main`. `main` keeps everything removed here, so parts can be brought back one at a time.
 
@@ -145,7 +145,7 @@ The backend and Ollama run directly on the Mac. Only Postgres is in Docker.
 
 | Endpoint | Does |
 |---|---|
-| `GET /health` | Engine, and whether the GRU, tagger, Whisper, Ollama and database are ready |
+| `GET /health` | Engine, and whether the GRU, tagger and Whisper are ready. The backend prints the state of Ollama and the database when it starts |
 | `POST /talk` | Audio and history in; words heard and reply out (Talk screen) |
 | `POST /calls?save=` | Start a call; `save` is on for Chats and off for Dev |
 | `POST /calls/{id}/audio` | Audio in, one record per second out |
@@ -190,11 +190,10 @@ cd frontend && npm run dev | npm run typecheck | npm run build
 Short functions, plain data, no layers for later. Rules hold no web or database code.
 
 ```python
-def tone_for(state: str | None, action: str) -> Tone:
-    """How the agent should sound, from the voice only. The action has already passed the latch."""
-    if action == Action.SLOW_DOWN_EMPATHISE:
-        return TONES.get(state, TONES["unsure"])
-    return TONES[action]
+def hand_off(self):
+    """Someone asked for a person. The reading is a silent one, so it counts as neither calm nor distress."""
+    self.tone = None
+    return self.guard.step(SKIPPED["no answer"], Action.HAND_OFF)
 ```
 
 ## Testing
@@ -224,14 +223,22 @@ Pytest only, with a stand-in for the emotion model. No end-to-end suite.
 
 No login, rate limits or hardening: it runs on one laptop.
 
-## Before building
+## Results
 
-Found on this Mac on 13 Dec:
+Checked 13 Dec on the demo Mac, in the real pages, from a fresh clone set up with the README. **The "borrower" was a computer voice: nobody has spoken to it yet.**
 
-- Docker Desktop looks incomplete: its app folder has no contents, so `docker` does not run. Reinstall it.
-- Python 3.11 and Node are not installed. Ollama is installed but has no model yet.
-- The GRU weights are missing. They are in the team's private Hugging Face repo.
-- The GRU engine took 702 ms per update on another laptop. It has not been timed here, or next to Ollama.
+| # | Criterion | Result |
+|---|---|---|
+| 1 | `main` untouched, four screens | Met |
+| 2 | Talk: a spoken sentence gets a spoken reply | Met |
+| 3 | A reading every speaking second, without falling behind | Met: 28 s of non-stop speech, median 166 ms, slowest 199 ms, nothing queued |
+| 4 | Tense speech changes the wording and speed of the next reply | **Partly:** the speed always changes. The wording often does, but the reply model is small and not reliable |
+| 5 | Distress locks the call for good | Met **with a stand-in**: the emotion model was made to say "distressed", as no computer voice triggers it. Ava stopped and did not speak again |
+| 6 | Matrix: "distressed, distressed" locks, nothing unlocks | Met |
+| 7 | All three tables hold the call | Met |
+| 8 | Tests, typecheck and build pass | Met |
+
+Open: calm and upset calls by real people. Neutral computer voices often read as angry ([HOW_IT_WORKS.md](HOW_IT_WORKS.md), section 14).
 
 ## Out of scope (for later)
 
@@ -242,5 +249,5 @@ Hindi replies, promises to pay, borrower records, a real person joining, interru
 Not confirmed one by one; say so if any is wrong.
 
 1. English only. A model this small is weak in Hindi.
-2. The GRU weights can be downloaded. Until then the live call runs on `e2v-base`, which cannot detect stressed or resigned.
+2. The GRU weights can be downloaded (done 13 Dec).
 3. The **Talk to a person** button replaces the spoken "I want a person" trigger.
