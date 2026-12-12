@@ -22,6 +22,10 @@ class Tone:
     tone: str               # also what the reply model is told
     speed: float            # of the spoken reply; 1 = normal
 
+    @property
+    def short(self):
+        return {"id": self.id, "tone": self.tone, "speed": self.speed}
+
 
 CALM = Tone("calm", "Calm", "continue", "warm, normal", 1.0)
 PERSISTENT = Tone("persistent", f"Calm at {ESCALATE_CONFIDENCE:.0%} or more for {CALM_RUN_FOR_ESCALATION} s in a row, "
@@ -84,6 +88,11 @@ class Matrix:
             self.tone = CALM
         return decision
 
+    def hand_off(self):
+        """Someone asked for a person. The reading is a silent one, so it counts as neither calm nor distress."""
+        self.tone = None
+        return self.guard.step(SKIPPED["no answer"], Action.HAND_OFF)
+
 
 # ---- the Matrix screen ----
 
@@ -104,7 +113,7 @@ def rows(crying):
         {"trigger": "Unusable audio", "rule": f"{BAD_AUDIO_LIMIT} poor seconds in a row", "off": None},
         {"trigger": "Error in the safety code", "rule": "At once", "off": None},
         {"trigger": "Crying", "rule": "2 speaking seconds in a row", "off": None if crying else "no model files"},
-        {"trigger": "Talk to a person button, or a lost connection", "rule": "At once", "off": "not built yet"}]}
+        {"trigger": "Talk to a person button, or a lost connection", "rule": "At once", "off": None}]}
 
 
 def run(seconds):

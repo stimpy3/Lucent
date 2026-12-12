@@ -168,8 +168,7 @@ class Call:
                 trace.update(p_scaled=rounded(self.det.scaled(p)), m=self.det.m)
         else:
             self._silent(rec)
-        tone = self.matrix.tone
-        rec["tone"] = tone and {"id": tone.id, "tone": tone.tone, "speed": tone.speed}
+        rec["tone"] = self.matrix.tone and self.matrix.tone.short
         if pause or not rec["speech"]:      # the borrower paused or stopped: the turn ends here
             tr = self._close_turn()
             if tr:

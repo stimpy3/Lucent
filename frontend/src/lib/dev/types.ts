@@ -14,6 +14,20 @@ export interface DevEngine {
   recognizer: string | null;
 }
 
+export interface CallInfo extends DevEngine {
+  id: string;
+  greeting: string;
+  /** Sent at the start, so it can be said even if the backend is gone. */
+  handoff: string;
+}
+
+/** How the agent should sound. */
+export interface Tone {
+  id: string;
+  tone: string;
+  speed: number;
+}
+
 export interface DevTrace {
   window_s: number;
   frames_db: number[];
@@ -66,7 +80,7 @@ export interface DevRecord {
   action: string | null;
   allowed?: string[];
   /** How the agent should sound now. Null once the call is locked. */
-  tone: { id: string; tone: string; speed: number } | null;
+  tone: Tone | null;
   latched: boolean;
   reason?: string;
   ms?: number;

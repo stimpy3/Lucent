@@ -70,7 +70,9 @@ export function ChatsPage() {
           </button>
         ))}
       </nav>
-      {sample ? <Sample chat={sample} /> : <LiveCall />}
+      {sample && <Sample chat={sample} />}
+      {/* Stays mounted, so opening a sample does not drop the call. */}
+      <LiveCall hidden={open !== LIVE} />
     </div>
   );
 }

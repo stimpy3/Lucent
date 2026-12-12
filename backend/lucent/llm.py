@@ -20,13 +20,31 @@ payment, and ask whether a later date or smaller instalments would help.
 Never invent amounts or dates."""
 
 
+# Fixed lines, never written by the model
+GREETING = "Hello, this is Ava calling about your loan. This call is assisted by AI. Is this a good time to talk?"
+NOT_HEARD = "Sorry, I did not catch that. Could you say it again?"
+CHECK_IN = "Are you still there? Please take your time."
+HANDOFF = "I am connecting you to a person from our team now. Please stay on the line."
+
+
 class ReplyError(Exception):
     """Ollama could not answer; the message says what to do about it."""
 
 
+def warm():
+    """Load the model now, so that the first reply is not slow. Returns what to do if that fails, or None."""
+    try:
+        r = httpx.post(f"{URL}/api/generate", json={"model": MODEL, "keep_alive": "30m"}, timeout=60)
+        return None if r.is_success else f"get the model with: ollama pull {MODEL}"
+    except httpx.TransportError:
+        return "start Ollama with: ollama serve"
+
+
 def reply(history, tone=None):
     """history: [{"role": "user" or "assistant", "content": ...}] -> the agent's next line."""
-    prompt = PROMPT if tone is None else f"{PROMPT}\nYour tone now: {tone}"
+    prompt = PROMPT
+    if tone:
+        prompt += f"\n\nThe borrower's voice calls for this tone, and your next reply must show it: {tone}."
     try:
         r = httpx.post(f"{URL}/api/chat", timeout=60, json={
             "model": MODEL, "stream": False, "keep_alive": "30m",

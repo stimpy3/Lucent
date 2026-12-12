@@ -126,3 +126,78 @@ def test_a_finished_turn_is_handed_over_once():
     session.feed(audio(2) + np.zeros(SR, "<f4").tobytes())          # two seconds of speech, then quiet
     assert len(session.unanswered()) == 2 * SR
     assert session.unanswered() is None
+
+
+# ---- the live call ----
+
+def live(monkeypatch, recognizer, reply=lambda history, tone=None: "I see."):
+    """Two seconds of calm speech, then quiet to end the turn -> (client, call id, records)."""
+    monkeypatch.setattr(llm, "reply", reply)
+    c = TestClient(create_app(detector(), recognizer=recognizer))
+    call = start(c, pushy=True)
+    return c, call, send(c, call, audio(2) + np.zeros(SR, "<f4").tobytes()).json()["records"]
+
+
+def test_a_reply_uses_the_words_and_the_tone(monkeypatch):
+    asked = []
+    c, call, _ = live(monkeypatch, Hears("On Friday"), lambda history, tone=None: asked.append((list(history), tone)) or "Good.")
+    answer = c.post(f"/calls/{call}/reply").json()
+    assert (answer["text"], answer["line"], answer["tone"]["id"]) == ("On Friday", "Good.", "calm")
+    assert asked == [([{"role": "user", "content": "On Friday"}], "warm, normal")]
+    assert c.post(f"/calls/{call}/reply").json()["line"] is None          # the same turn is answered once
+
+
+def test_words_never_reach_the_decision(monkeypatch):
+    runs = []
+    for ears in (None, Hears("I am in terrible distress, let me talk to a manager"), Hears("I can pay")):
+        c, call, records = live(monkeypatch, ears)
+        c.post(f"/calls/{call}/reply")
+        records += send(c, call, audio(6)).json()["records"]
+        runs.append([{k: v for k, v in r.items() if k not in ("ms", "trace")} for r in records])
+    assert runs[0] == runs[1] == runs[2] and runs[0][-1]["action"] == "push for payment today"
+
+
+def never(history, tone=None):
+    raise AssertionError("the model was asked on a locked call")
+
+
+def test_after_the_button_the_model_is_never_asked_again(monkeypatch):
+    c, call, _ = live(monkeypatch, Hears("hello"), never)
+    assert c.post(f"/calls/{call}/handoff").json() == {"latched": True, "reason": "handed off on request"}
+    for _ in range(3):
+        records = send(c, call, audio(2) + np.zeros(SR, "<f4").tobytes()).json()["records"]
+        assert all(r["latched"] and r["tone"] is None for r in records)
+        assert c.post(f"/calls/{call}/reply").json()["line"] is None
+
+
+def test_a_distressed_voice_hands_off_on_its_second_second():
+    c = TestClient(create_app(detector((0.05, 0.05, 0.9)), recognizer=Hears("I am fine, I will pay today")))
+    call = start(c, pushy=True)
+    records = send(c, call, audio(4)).json()["records"]
+    assert [r["latched"] for r in records] == [False, True, True, True]
+    answer = c.post(f"/calls/{call}/reply").json()
+    assert answer["line"] is None and answer["text"] == "" and answer["latched"]
+
+
+def test_after_a_lock_the_model_is_never_asked_again(monkeypatch):
+    c, call, _ = live(monkeypatch, Hears("hello"), never)
+    assert send(c, call, audio(10, amplitude=1.0)).json()["records"][-1]["latched"]      # clipped throughout
+    assert c.post(f"/calls/{call}/reply").json()["line"] is None
+
+
+def test_a_line_being_written_when_the_call_locks_is_thrown_away(monkeypatch):
+    def lock_meanwhile(history, tone=None):
+        c.post(f"/calls/{call}/handoff")
+        return "So when can you pay?"
+    c, call, _ = live(monkeypatch, Hears("hello"), lock_meanwhile)
+    answer = c.post(f"/calls/{call}/reply").json()
+    assert answer["line"] is None and answer["latched"]
+
+
+def test_silence_after_a_question_gets_a_check_in(monkeypatch):
+    c, call, _ = live(monkeypatch, Hears("hello"))
+    c.post(f"/calls/{call}/reply")
+    c.post(f"/calls/{call}/asked")
+    send(c, call, np.zeros(8 * SR, "<f4").tobytes())
+    answer = c.post(f"/calls/{call}/reply").json()
+    assert answer["line"] == llm.CHECK_IN and not answer["latched"]

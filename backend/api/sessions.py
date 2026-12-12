@@ -19,6 +19,7 @@ class Session:
         self.requested = PUSH if pushy else None
         self.audio, self.start_s = np.zeros(0, np.float32), 0.0      # the last KEPT_S seconds
         self.answered = 0                       # turns the agent has replied to
+        self.lines = []                         # what was said, for the reply model only
 
     def feed(self, body):
         x = np.clip(samples(body), -1, 1)

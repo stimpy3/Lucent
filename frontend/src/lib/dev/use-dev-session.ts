@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { post } from '@/lib/api';
 import { concat, openMic, SAMPLE_RATE } from './mic';
-import type { DevEngine, DevRecord } from './types';
+import type { CallInfo, DevEngine, DevRecord } from './types';
 
 const SEND_SAMPLES = SAMPLE_RATE / 2;
 const MAX_SEND_SAMPLES = SAMPLE_RATE * 30;
@@ -12,8 +12,15 @@ const SHOWN_SAMPLES = SAMPLE_RATE * 5;
 /** Seconds of results kept for the timeline. */
 const KEPT_RECORDS = 300;
 
-/** Microphone in, per-second pipeline records out. */
-export function useDevSession() {
+interface Listeners {
+  /** Every second, as it arrives. */
+  onRecord?: (record: DevRecord) => void;
+  /** The backend stopped answering. */
+  onLost?: () => void;
+}
+
+/** Microphone in, per-second pipeline records out. Used by Dev and by the live call. */
+export function useDevSession(listeners: Listeners = {}) {
   const [running, setRunning] = useState(false);
   const [engine, setEngine] = useState<DevEngine | null>(null);
   const [records, setRecords] = useState<DevRecord[]>([]);
@@ -22,10 +29,12 @@ export function useDevSession() {
   const [backlog, setBacklog] = useState(0);
   const wave = useRef(new Float32Array(SHOWN_SAMPLES));
   const close = useRef<(() => void) | null>(null);
-  /** The agent's line that is playing. Nothing is analysed meanwhile, so it is never read as the speaker. */
-  const [speaking, setSpeaking] = useState<string | null>(null);
+  /** Nothing is analysed while the agent speaks, so its voice is never read as the borrower's. */
   const muted = useRef(false);
-  const player = useRef<HTMLAudioElement | null>(null);
+  const latest = useRef(listeners);
+  useEffect(() => {
+    latest.current = listeners;
+  });
   /** The backend's id for this session's call. */
   const callId = useRef<string | null>(null);
   /** Changes on every start and stop, so late replies from an old run are dropped. */
@@ -33,9 +42,6 @@ export function useDevSession() {
 
   const stop = useCallback(() => {
     run.current++;
-    player.current?.pause();
-    muted.current = false;
-    setSpeaking(null);
     close.current?.();
     close.current = null;
     if (callId.current) post(`calls/${callId.current}/stop`).catch(() => {});
@@ -46,9 +52,10 @@ export function useDevSession() {
   useEffect(() => stop, [stop]);
 
   const start = useCallback(
-    async (pushy: boolean, vulnerable: boolean) => {
+    async (pushy: boolean, vulnerable: boolean, startMuted = false): Promise<CallInfo | null> => {
       stop();
       const id = run.current;
+      muted.current = startMuted;
       setRunning(true);
       setError(null);
       setRecords([]);
@@ -75,10 +82,14 @@ export function useDevSession() {
           );
           if (id !== run.current) return;
           if (reply.records.length) setRecords((old) => [...old, ...reply.records].slice(-KEPT_RECORDS));
+          reply.records.forEach((record) => latest.current.onRecord?.(record));
           setBacklog(queued / SAMPLE_RATE);
         } catch (e) {
           ready = false;
-          if (id === run.current) setError((e as Error).message);
+          if (id === run.current) {
+            setError((e as Error).message);
+            latest.current.onLost?.();
+          }
         } finally {
           sending = false;
         }
@@ -95,13 +106,16 @@ export function useDevSession() {
           queued += chunk.length;
           void send();
         });
-        if (id !== run.current) return closeMic();
+        if (id !== run.current) {
+          closeMic();
+          return null;
+        }
         close.current = closeMic;
       } catch (e) {
-        if (id !== run.current) return;
+        if (id !== run.current) return null;
         setRunning(false);
         setError(`No microphone: ${(e as Error).message}`);
-        return;
+        return null;
       }
 
       // The waveform runs even if the backend is down.
@@ -109,42 +123,23 @@ export function useDevSession() {
         const flags = new URLSearchParams();
         if (pushy) flags.set('pushy', '1');
         if (vulnerable) flags.set('vulnerable', '1');
-        const info = await post<DevEngine & { id: string }>(`calls?${flags}`);
-        if (id !== run.current) return;
+        const info = await post<CallInfo>(`calls?${flags}`);
+        if (id !== run.current) return null;
         callId.current = info.id;
         setEngine(info);
         ready = true;
+        return info;
       } catch (e) {
         if (id === run.current) setError((e as Error).message);
+        return null;
       }
     },
     [stop],
   );
 
-  /** Plays one of the agent's lines. After a question, the backend is told silence now counts. */
-  const say = useCallback(async (url: string, id: string, asks: boolean) => {
-    player.current?.pause();
-    const audio = new Audio(url);
-    player.current = audio;
-    muted.current = true;
-    setSpeaking(id);
-    const done = () => {
-      if (player.current !== audio) return;
-      muted.current = false;
-      setSpeaking(null);
-    };
-    audio.onended = () => {
-      done();
-      if (asks && callId.current)
-        post(`calls/${callId.current}/asked`).catch((e: Error) => setError(e.message));
-    };
-    try {
-      await audio.play();
-    } catch (e) {
-      done();
-      setError(`Could not play the line: ${(e as Error).message}`);
-    }
+  const mute = useCallback((on: boolean) => {
+    muted.current = on;
   }, []);
 
-  return { running, engine, records, error, backlog, wave, speaking, start, stop, say };
+  return { running, engine, records, error, backlog, wave, start, stop, mute };
 }

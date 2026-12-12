@@ -8,6 +8,8 @@ export function speak(text: string, rate = 1) {
     utterance.onerror = () => resolve();
     speechSynthesis.cancel();
     speechSynthesis.speak(utterance);
+    // Browsers sometimes never report the end, which would leave the microphone muted for good.
+    setTimeout(resolve, 4000 + (text.length * 120) / rate);
   });
 }
 

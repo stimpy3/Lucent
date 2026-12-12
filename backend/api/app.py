@@ -58,7 +58,7 @@ def create_app(det, tagger=None, recognizer=None):
         with asr_lock:
             text = recognizer.text(samples(base64.b64decode(body.audio)))
         if not text:
-            return {"text": "", "reply": "Sorry, I did not catch that."}
+            return {"text": "", "reply": llm.NOT_HEARD}
         history = [line.model_dump() for line in body.history]
         return {"text": text, "reply": llm.reply([*history, {"role": "user", "content": text}])}
 
@@ -76,7 +76,7 @@ def create_app(det, tagger=None, recognizer=None):
 
     @app.post("/calls")
     def start_call(vulnerable: bool = False, pushy: bool = False):
-        return {"id": sessions.start(vulnerable, pushy), **health()}
+        return {"id": sessions.start(vulnerable, pushy), "greeting": llm.GREETING, "handoff": llm.HANDOFF, **health()}
 
     @app.post("/calls/{call_id}/audio")
     async def call_audio(call_id: str, request: Request):
@@ -94,6 +94,41 @@ def create_app(det, tagger=None, recognizer=None):
         with sessions.lock:
             sessions.get(call_id).call.asked()
         return {}
+
+    @app.post("/calls/{call_id}/reply")
+    def reply(call_id: str):
+        """The agent's next line, in the tone the matrix chose. A locked call gets none: the model is not asked,
+        and a line it was already writing is thrown away."""
+        if recognizer is None:
+            raise HTTPException(503, "speech recognition is not set up: run python -m lucent.asr")
+        with sessions.lock:
+            s = sessions.get(call_id)
+            guard, tone = s.call.guard, s.call.matrix.tone
+            clip = None if guard.latched else s.unanswered()
+        text, line = "", None
+        if clip is not None:
+            with asr_lock:
+                text = recognizer.text(clip)
+            if text:
+                s.lines.append({"role": "user", "content": text})
+            if not guard.latched:
+                line = llm.reply(s.lines, tone.tone) if text else llm.NOT_HEARD
+        elif tone is matrix.CHECK_IN:
+            line = llm.CHECK_IN
+        with sessions.lock:
+            if guard.latched:
+                line = None
+            if line:
+                s.lines.append({"role": "assistant", "content": line})
+            return {"text": text, "line": line, "tone": tone and tone.short, "latched": guard.latched,
+                    "reason": guard.reason}
+
+    @app.post("/calls/{call_id}/handoff")
+    def hand_off(call_id: str):
+        """The "Talk to a person" button, or the screen giving up on the agent."""
+        with sessions.lock:
+            decision = sessions.get(call_id).call.matrix.hand_off()
+        return {"latched": decision.latched, "reason": decision.reason}
 
     @app.post("/calls/{call_id}/stop")
     def stop_call(call_id: str):

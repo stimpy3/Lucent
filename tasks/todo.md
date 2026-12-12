@@ -88,17 +88,19 @@ Sizes: S = 1–2 files, M = 3–5. Deleted files are not counted. "Checks pass" 
   - Files: `app/page.tsx`, `Chats/ChatsPage.tsx`, `Chats/samples.ts`, `layout/TopBar.tsx`
   - Status 13 Dec: done. The **Start talking live** button is shown but disabled until task 11.
 
-- [ ] **11. Live call with tone** (M, needs: 4, 7, 9, 10)
+- [x] **11. Live call with tone** (M, needs: 4, 7, 9, 10)
   - The button starts a call. The agent greets, listens, and replies after one quiet second using the current tone and speed. The side panel shows scores, arousal and valence, tone, action and reason.
   - Done when: a tense voice makes the next reply slower and softer, and the records are the same with speech recognition on or off.
   - Check: a one-minute call by hand; the recognition test.
   - Files: `api/app.py`, `api/sessions.py`, `Chats/LiveCall.tsx`, `lib/dev/use-dev-session.ts`, `tests/test_api.py`
+  - Status 13 Dec: done. Ran in the browser with a computer voice: tone and speed change, and Ava starts to answer 1 to 2 s after the pause. Ava checks in once after 8 silent seconds. The small model does not always show the tone in its words; speed always changes.
 
-- [ ] **12. Handoff** (M, needs: 11)
+- [x] **12. Handoff** (M, needs: 11)
   - On a lock, the **Talk to a person** button, or a lost connection: speech stops, the fixed handoff line plays, and the chat shows the time and reason.
   - Done when: after any of the three the agent never replies again, and a test shows the model is not called.
   - Check: trigger all three by hand.
   - Files: `api/app.py`, `api/sessions.py`, `Chats/LiveCall.tsx`, `tests/test_api.py`
+  - Status 13 Dec: done. Checked in the browser: the button mid-sentence, 10 s of unusable audio, Ollama failing, the backend stopping. A handoff from a distressed voice was only tested with a stand-in model, as no computer voice read as distressed.
 
 - [ ] **13. Save calls to Postgres** (M, needs: 12)
   - `compose.yaml` runs Postgres only, with the spec's three tables. Plain SQL saves the call, its seconds and its lines. The third chat shows the last call after a reload.
