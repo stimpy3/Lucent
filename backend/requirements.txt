@@ -24,4 +24,4 @@ funasr==1.4.29  # emotion2vec+ trial engine. Do NOT install librosa: its soxr DL
 # Backend API (api/)
 fastapi==0.166.0
 uvicorn==0.56.0
-httpx==0.29.0  # tests of the API
+httpx==0.29.0  # Ollama, and tests of the API

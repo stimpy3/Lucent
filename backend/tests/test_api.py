@@ -1,12 +1,15 @@
 """The backend API (api/app.py), with a stand-in model."""
+import base64
 import io
 
+import httpx
 import numpy as np
 import pytest
 import soundfile as sf
 from fastapi.testclient import TestClient
 
 from api.app import create_app
+from lucent import llm
 from lucent.pipeline import SR, Detector
 
 
@@ -127,6 +130,27 @@ def talk(tmp_path, recognizer, **params):
     call = start(c, **params)
     records = send(c, call, audio(2) + np.zeros(SR, "<f4").tobytes()).json()["records"]
     return c, call, records
+
+
+def say(recognizer, history=()):
+    body = {"audio": base64.b64encode(audio(1)).decode(), "history": list(history)}
+    return TestClient(create_app(detector(), recognizer=recognizer)).post("/talk", json=body)
+
+
+def test_talk_sends_the_words_and_history_to_the_model(monkeypatch):
+    sent = []
+    monkeypatch.setattr(llm, "reply", lambda history: sent.append(history) or "Friday is fine.")
+    before = [{"role": "assistant", "content": "When can you pay?"}]
+    assert say(Hears("On Friday"), before).json() == {"text": "On Friday", "reply": "Friday is fine."}
+    assert sent == [[*before, {"role": "user", "content": "On Friday"}]]
+
+
+def test_talk_says_when_ollama_is_not_running(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise httpx.ConnectError("refused")
+    monkeypatch.setattr(httpx, "post", refuse)
+    response = say(Hears("hello"))
+    assert response.status_code == 503 and "ollama serve" in response.json()["error"]
 
 
 def test_ava_replies_to_a_finished_turn(tmp_path):

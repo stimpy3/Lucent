@@ -1,181 +1,129 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button/Button';
-import { SegmentedControl } from '@/components/ui/SegmentedControl/SegmentedControl';
-import { StateTag } from '@/components/ui/StateTag/StateTag';
-import { Tag } from '@/components/ui/Tag/Tag';
-import { useDevSession } from '@/lib/dev/use-dev-session';
-
-type Lang = 'hi' | 'en';
+import { post } from '@/lib/api';
+import { cn } from '@/lib/cn';
+import { concat, openMic, SAMPLE_RATE } from '@/lib/dev/mic';
+import { hush, speak } from '@/lib/speak';
 
 interface Line {
-  id: string;
-  text: string;
-  asks: boolean;
+  role: 'user' | 'assistant';
+  content: string;
 }
 
-interface Said {
-  who: 'ava' | 'you';
-  text: string;
-  note?: string;
+type Phase = 'idle' | 'listening' | 'thinking' | 'speaking';
+
+const BUTTON: Record<Phase, string> = {
+  idle: 'Tap to speak',
+  listening: 'Send',
+  thinking: 'Thinking…',
+  speaking: 'Stop Ava',
+};
+
+/** The backend takes at most 30 s at a time. */
+const MAX_SAMPLES = SAMPLE_RATE * 30;
+
+function base64(audio: Float32Array) {
+  const bytes = new Uint8Array(audio.buffer, audio.byteOffset, audio.byteLength);
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(text);
 }
 
-/** A spoken call with Ava: she asks, you answer aloud, the latch limits what she may say back. */
+/** A plain conversation with the agent, to check that hearing, replying and speaking work. */
 export function TalkPage() {
-  const { running, engine, records, error, backlog, speaking, start, stop, say, send } = useDevSession();
-  const [lang, setLang] = useState<Lang>('hi');
+  const [phase, setPhase] = useState<Phase>('idle');
   const [lines, setLines] = useState<Line[]>([]);
-  const [log, setLog] = useState<Said[]>([]);
-  const [pressure, setPressure] = useState(false);
-  const [thinking, setThinking] = useState(false);
-  /** The last second already checked for a finished turn. */
-  const seen = useRef(0);
-  const greeted = useRef(false);
-  /** The borrower has said something Ava has not answered. */
-  const waiting = useRef(false);
-  const handed = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+  const chunks = useRef<Float32Array[]>([]);
+  const closeMic = useRef<(() => void) | null>(null);
 
-  useEffect(() => {
-    fetch('/voice/lines.json')
-      .then((response) => (response.ok ? response.json() : []))
-      .then(setLines)
-      .catch(() => setLines([]));
-  }, []);
-
-  const speak = useCallback(
-    (id: string, note?: string) => {
-      const line = lines.find((l) => l.id === id);
-      setLog((old) => [...old, { who: 'ava', text: line?.text ?? id, note }]);
-      void say(`/voice/${id}.wav`, id, line?.asks ?? false);
+  useEffect(
+    () => () => {
+      closeMic.current?.();
+      hush();
     },
-    [lines, say],
+    [],
   );
 
-  const latest = records.at(-1);
-  const heard = records.findLast((r) => r.speech && r.reading);
-  const locked = latest?.latched ?? false;
-
-  // Ava opens the call once the backend has it.
-  useEffect(() => {
-    if (!engine || !running || greeted.current) return;
-    greeted.current = true;
-    speak(`ask_date_${lang}`);
-  }, [engine, running, lang, speak]);
-
-  // Once the borrower has been quiet for a whole second (a short pause is not the end of a sentence),
-  // and when the call locks, ask the backend what she says.
-  useEffect(() => {
-    const fresh = records.filter((r) => r.t > seen.current);
-    if (!fresh.length) return;
-    seen.current = fresh[fresh.length - 1].t;
-    if (fresh.some((r) => r.speech)) waiting.current = true;
-    const finished = waiting.current && !fresh[fresh.length - 1].speech;
-    if (handed.current || !(finished || fresh.some((r) => r.latched))) return;
-    waiting.current = false;
-    setThinking(true);
-    send<{ line: string | null; text?: string; why?: string; refused?: boolean; handoff?: boolean }>(
-      `reply?lang=${lang}`,
-    )
-      .then((answer) => {
-        if (!answer?.line) return;
-        handed.current = answer.handoff ?? false;
-        if (answer.text) setLog((old) => [...old, { who: 'you', text: answer.text! }]);
-        speak(answer.line, answer.refused ? `pressure refused: ${answer.why}` : answer.why);
-      })
-      .catch((e: Error) => setLog((old) => [...old, { who: 'ava', text: e.message }]))
-      .finally(() => setThinking(false));
-  }, [records, lang, send, speak]);
-
-  const begin = () => {
-    seen.current = 0;
-    greeted.current = false;
-    handed.current = false;
-    waiting.current = false;
-    setLog([]);
-    setPressure(false);
-    void start(false, false);
+  const listen = async () => {
+    setError(null);
+    chunks.current = [];
+    try {
+      closeMic.current = await openMic((chunk) => chunks.current.push(chunk));
+      setPhase('listening');
+    } catch (e) {
+      setError(`No microphone: ${(e as Error).message}`);
+    }
   };
 
-  const press = (on: boolean) => {
-    setPressure(on);
-    void send('mode', { pressure: on });
+  const send = async () => {
+    closeMic.current?.();
+    closeMic.current = null;
+    const audio = concat(chunks.current).slice(-MAX_SAMPLES);
+    if (!audio.length) return setPhase('idle');
+    setPhase('thinking');
+    try {
+      const { text, reply } = await post<{ text: string; reply: string }>('talk', {
+        audio: base64(audio),
+        history: lines,
+      });
+      if (text) setLines([...lines, { role: 'user', content: text }, { role: 'assistant', content: reply }]);
+      setPhase('speaking');
+      await speak(reply);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setPhase('idle');
   };
 
-  // The latest word from the latch: a second of poor audio takes pressure away without a new reading.
-  const allowed = records.findLast((r) => r.allowed)?.allowed;
-  const allowsPressure = !locked && (allowed?.includes('push for payment today') ?? false);
+  const press = { idle: listen, listening: send, thinking: undefined, speaking: hush }[phase];
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-3 overflow-y-auto p-4">
-      <header className="flex flex-col gap-1">
+    <div className="mx-auto flex h-full max-w-2xl flex-col gap-3">
+      <header>
         <h1 className="text-lg font-extrabold">Talk to Ava</h1>
         <p className="text-xs text-muted">
-          Speak, pause, and she answers. What you say only chooses her line; how you sound decides what she
-          may do. Nothing is saved.
+          A plain conversation in English. No emotion detection, and nothing is saved.
         </p>
       </header>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <SegmentedControl
-          options={[
-            { id: 'hi', label: 'Hindi' },
-            { id: 'en', label: 'English' },
-          ]}
-          value={lang}
-          onChange={setLang}
-        />
-        <Button size="sm" onClick={running ? stop : begin}>
-          {running ? 'End call' : 'Start call'}
-        </Button>
-        <Button
-          size="sm"
-          variant={pressure ? 'secondary' : 'outline'}
-          disabled={!running}
-          onClick={() => press(true)}
-          className="disabled:opacity-40"
-        >
-          Pressure more
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={!running || !pressure}
-          onClick={() => press(false)}
-          className="disabled:opacity-40"
-        >
-          Calm down
-        </Button>
-      </div>
-
-      <p className="flex flex-wrap items-center gap-1.5 text-xs" aria-live="polite">
-        {heard?.reading && <StateTag state={heard.brief?.state ?? heard.reading.state} />}
-        {locked && <Tag tone="alert">locked: a person takes over</Tag>}
-        {pressure && !allowsPressure && <Tag>pressure asked for, not allowed</Tag>}
-        {pressure && allowsPressure && <Tag tone="accent">pressure allowed</Tag>}
-        {speaking && <Tag>Ava is speaking: you are not heard</Tag>}
-        {thinking && <Tag>working out your words</Tag>}
-        {backlog > 2 && <Tag tone="alert">{backlog.toFixed(0)} s behind</Tag>}
-        {engine && !engine.recognizer && <Tag tone="alert">speech recognition is off</Tag>}
-      </p>
-      {error && <p className="text-xs font-bold text-alert-ink">{error}</p>}
-
-      <ul className="flex flex-col gap-2" aria-label="Conversation">
-        {log.map((said, i) => (
+      <ul
+        className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded-card border border-line bg-surface p-3"
+        aria-live="polite"
+      >
+        {lines.length === 0 && <li className="text-xs text-muted">Nothing said yet.</li>}
+        {lines.map(({ role, content }, i) => (
           <li
             key={i}
-            className={
-              said.who === 'ava'
-                ? 'max-w-[85%] self-start rounded-card border border-line bg-surface p-2.5'
-                : 'max-w-[85%] self-end rounded-card bg-accent-soft p-2.5'
-            }
+            className={cn(
+              'max-w-[85%] rounded-card p-2.5 text-sm',
+              role === 'user' ? 'self-end bg-accent-soft' : 'self-start bg-surface-sunken',
+            )}
           >
-            <p className="text-2xs font-bold text-muted">{said.who === 'ava' ? 'Ava' : 'You (as heard)'}</p>
-            <p className="text-sm">{said.text}</p>
-            {said.note && <p className="text-2xs text-muted">{said.note}</p>}
+            <span className="block text-2xs font-bold text-muted">
+              {role === 'user' ? 'You (as heard)' : 'Ava'}
+            </span>
+            {content}
           </li>
         ))}
       </ul>
-    </main>
+
+      {error && (
+        <p role="alert" className="rounded-card bg-alert-soft px-3 py-2 text-xs font-semibold text-alert-ink">
+          {error}
+        </p>
+      )}
+
+      <div className="flex gap-2">
+        <Button onClick={press} disabled={phase === 'thinking'} className="flex-1 disabled:opacity-40">
+          {BUTTON[phase]}
+        </Button>
+        <Button variant="outline" disabled={phase !== 'idle'} onClick={() => setLines([])}>
+          Start over
+        </Button>
+      </div>
+    </div>
   );
 }

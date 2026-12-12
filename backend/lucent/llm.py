@@ -1,0 +1,40 @@
+"""The agent's words, from a small local model on Ollama.
+
+It is given the conversation and, on a live call, the tone the matrix chose. It decides nothing: the
+state, the tone and the handoff come from the voice alone (lucent/latch.py).
+"""
+import os
+
+import httpx
+
+URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
+MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:1.5b")
+KEPT_LINES = 12         # older lines are dropped: the model is small
+
+PROMPT = """You are Ava, a polite phone agent for a lender, calling a borrower about a late loan instalment.
+This is spoken aloud: answer in one or two short, plain sentences, with no lists, symbols or emojis.
+If asked who you are, say you are Ava, an AI assistant calling about their loan.
+Ask at most one question. Never threaten. Never ask for account, card or personal details.
+If they give a date, thank them and confirm it. If they cannot pay, say you are sorry, do not ask for
+payment, and ask whether a later date or smaller instalments would help.
+Never invent amounts or dates."""
+
+
+class ReplyError(Exception):
+    """Ollama could not answer; the message says what to do about it."""
+
+
+def reply(history, tone=None):
+    """history: [{"role": "user" or "assistant", "content": ...}] -> the agent's next line."""
+    prompt = PROMPT if tone is None else f"{PROMPT}\nYour tone now: {tone}"
+    try:
+        r = httpx.post(f"{URL}/api/chat", timeout=60, json={
+            "model": MODEL, "stream": False, "keep_alive": "30m",
+            "options": {"temperature": 0.4, "num_predict": 80},
+            "messages": [{"role": "system", "content": prompt}, *history[-KEPT_LINES:]]})
+    except httpx.TransportError as e:
+        raise ReplyError("Ollama is not answering. Start it with: ollama serve") from e
+    if r.status_code == 404:
+        raise ReplyError(f"Ollama does not have {MODEL}. Get it with: ollama pull {MODEL}")
+    r.raise_for_status()
+    return r.json()["message"]["content"].strip()

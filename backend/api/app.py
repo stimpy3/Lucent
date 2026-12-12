@@ -5,6 +5,7 @@ Errors always look like {"error": "..."}. Requests are logged with their time. N
 unless the server was started with --save-audio.
 """
 import asyncio
+import base64
 import io
 import json
 import logging
@@ -22,7 +23,8 @@ from pydantic import BaseModel, StrictBool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api.live import Hub, Runner
-from api.sessions import PUSH, Sessions
+from api.sessions import PUSH, Sessions, samples
+from lucent import llm
 from lucent.asr import LANGUAGES
 from lucent.pipeline import SR, Call
 
@@ -35,6 +37,16 @@ ROOT = Path(__file__).resolve().parent.parent
 
 class Mode(BaseModel):
     pressure: StrictBool
+
+
+class Line(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class Said(BaseModel):
+    audio: str                  # base64 of 16 kHz float32
+    history: list[Line] = []
 
 
 class Promise(BaseModel):
@@ -127,6 +139,22 @@ def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio
         return {"ok": True, "engine": det.name, "encoder": det.encoder, "device": det.dev, "m": det.m,
                 "gru": hasattr(det, "gru"), "tagger": tagger is not None,
                 "recognizer": getattr(recognizer, "name", None)}
+
+    # ---- plain conversation: no emotion, no matrix, nothing kept ----
+
+    @app.post("/talk")
+    def talk(body: Said):
+        if recognizer is None:
+            raise HTTPException(503, "speech recognition is not set up: run python -m lucent.asr base")
+        with asr_lock:
+            text = recognizer.text(samples(base64.b64decode(body.audio)), "en")
+        if not text:
+            return {"text": "", "reply": "Sorry, I did not catch that."}
+        history = [line.model_dump() for line in body.history]
+        try:
+            return {"text": text, "reply": llm.reply([*history, {"role": "user", "content": text}])}
+        except llm.ReplyError as e:
+            raise HTTPException(503, str(e)) from e
 
     # ---- calls whose audio comes over the API ----
 

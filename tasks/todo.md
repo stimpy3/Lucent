@@ -31,11 +31,12 @@ Sizes: S = 1–2 files, M = 3–5. Deleted files are not counted. "Checks pass" 
   - Files: `app/layout.tsx`, `layout/TopBar.tsx`, `Dev/DevPage.tsx`, `types/desk.ts`, `package.json`
   - Status 13 Dec: done. Talk still shows its old controls and cannot speak, because its recorded lines are missing here; task 4 replaces it. The live readings on Dev were checked through the API with a synthetic voice, not with a microphone.
 
-- [ ] **4. Talk to the Ollama model** (M, needs: 1, 3)
+- [x] **4. Talk to the Ollama model** (M, needs: 1, 3)
   - `llm.py` holds one `reply(history, tone=None)`. `POST /talk` takes audio and history, and returns the words heard and the reply. The page is tap to speak, tap to send, and the browser speaks the answer.
   - Done when: a spoken English sentence gets a spoken reply, and the page says so plainly if Ollama is not running.
   - Check: a three-turn conversation by hand; one test of `/talk` with stand-ins.
   - Files: `lucent/llm.py`, `api/app.py`, `Talk/TalkPage.tsx`, `lib/speak.ts`, `tests/test_api.py`
+  - Status 13 Dec: done. Checked in the browser with the Mac's own voice as the microphone, not a person. Replies take about 1 s once the model is loaded, 3.6 s the first time. The model still asks for "details" at times.
 
 - [ ] **5. Move the model code out of `scripts/`** (M, needs: nothing)
   - `lucent/model.py` gets only what a live call uses: the GRU, its loader, emotion2vec+ features and the phone-line filter.

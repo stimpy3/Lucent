@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { API } from '@/config';
+import { post } from '@/lib/api';
 import { concat, openMic, SAMPLE_RATE } from './mic';
 import type { DevEngine, DevRecord } from './types';
 
@@ -11,21 +11,6 @@ const MAX_SEND_SAMPLES = SAMPLE_RATE * 30;
 const SHOWN_SAMPLES = SAMPLE_RATE * 5;
 /** Seconds of results kept for the timeline. */
 const KEPT_RECORDS = 300;
-
-async function post<T>(path: string, body?: Float32Array<ArrayBuffer> | object): Promise<T> {
-  const json = body !== undefined && !ArrayBuffer.isView(body);
-  const response = await fetch(`${API}/${path}`, {
-    method: 'POST',
-    headers: json ? { 'Content-Type': 'application/json' } : undefined,
-    body: json ? JSON.stringify(body) : (body as Float32Array<ArrayBuffer> | undefined),
-  });
-  const text = await response.text();
-  if (!response.ok) {
-    if (response.status === 502) throw new Error('The backend is not running.');
-    throw new Error(`${response.status}: ${text}`);
-  }
-  return JSON.parse(text) as T;
-}
 
 /** Microphone in, per-second pipeline records out. */
 export function useDevSession() {
