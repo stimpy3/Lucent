@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button/Button';
 import { ChatLine } from '@/components/ui/ChatLine/ChatLine';
 import { ScoreBars, type Scores } from '@/components/ui/ScoreBars/ScoreBars';
 import { Tag } from '@/components/ui/Tag/Tag';
-import { post } from '@/lib/api';
+import { get, post } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import type { DevRecord, Tone } from '@/lib/dev/types';
 import { useDevSession } from '@/lib/dev/use-dev-session';
@@ -21,15 +21,25 @@ interface Line {
 interface Reply {
   text: string;
   line: string | null;
+  /** Set when the tone is not the one of the last reply. */
+  change: string | null;
   tone: Tone | null;
   latched: boolean;
   reason: string;
 }
 
-type Phase = 'idle' | 'starting' | 'speaking' | 'listening' | 'thinking' | 'person' | 'ended';
+interface SavedCall {
+  started_at: string;
+  status: 'ai' | 'human' | 'ended';
+  latch_reason: string | null;
+  lines: { at_s: number; speaker: 'ai' | 'cust' | 'sys'; text: string }[];
+}
+
+type Phase = 'idle' | 'saved' | 'starting' | 'speaking' | 'listening' | 'thinking' | 'person' | 'ended';
 
 const PHASES: Record<Phase, string> = {
   idle: '',
+  saved: 'Saved',
   starting: 'Starting…',
   speaking: 'Ava is speaking',
   listening: 'Listening',
@@ -43,6 +53,10 @@ const NO_SCORES: Scores = { calm: null, stressed: null, angry: null, distressed:
 /** The room still rings with the agent's last word for a moment after it ends. */
 const ECHO_MS = 300;
 
+const SPEAKERS = { ai: 'agent', cust: 'borrower', sys: 'system' } as const;
+
+const clock = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 const signed = (v?: number | null) => (v == null ? '–' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}`);
 
 /** What the voice says now, beside the conversation. */
@@ -91,6 +105,7 @@ function Voice({
 export function LiveCall({ hidden }: { hidden: boolean }) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [lines, setLines] = useState<Line[]>([]);
+  const [saved, setSaved] = useState<SavedCall | null>(null);
   const [lockedBecause, setLockedBecause] = useState<string | null>(null);
   const call = useRef({
     id: '',
@@ -100,13 +115,11 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
     busy: false,
     turn: false,
     checkedIn: false,
-    tone: 'calm',
   });
   const list = useRef<HTMLUListElement | null>(null);
 
   const add = (from: Line['from'], text: string, alert?: boolean) => {
-    const s = Math.floor((Date.now() - call.current.started) / 1000);
-    const at = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    const at = clock((Date.now() - call.current.started) / 1000);
     setLines((old) => [...old, { from, at, text, alert }]);
   };
 
@@ -136,7 +149,7 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
     add('system', `Locked to a person: ${reason}`, true);
     add('agent', current.handoff);
     void speak(current.handoff);
-    await post(`calls/${current.id}/handoff`).catch(() => {});
+    await post(`calls/${current.id}/handoff`, { reason }).catch(() => {});
     session.stop();
   };
 
@@ -151,8 +164,7 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
       if (reply.text) add('borrower', reply.text);
       if (reply.latched) return void handOff(reply.reason);
       if (reply.line && reply.tone) {
-        if (reply.tone.id !== current.tone) add('system', `Tone: ${reply.tone.tone}`);
-        current.tone = reply.tone.id;
+        if (reply.change) add('system', reply.change);
         await say(reply.line, reply.tone.speed);
       } else {
         setPhase('listening');
@@ -181,10 +193,11 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
 
   const begin = async () => {
     hush();
+    call.current.started = Date.now();
     setLines([]);
     setLockedBecause(null);
     setPhase('starting');
-    const info = await session.start(true, false, true);
+    const info = await session.start({ pushy: true, save: true }, true);
     if (!info) return setPhase('idle');
     const { id, handoff, greeting } = info;
     const now = {
@@ -195,7 +208,6 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
       busy: false,
       turn: false,
       checkedIn: false,
-      tone: 'calm',
     };
     call.current = now;
     try {
@@ -220,6 +232,25 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
     },
     [],
   );
+  // The last call is still here after a reload.
+  useEffect(() => {
+    get<SavedCall | null>('calls/latest')
+      .then((saved) => {
+        if (!saved || call.current.started) return;
+        setPhase('saved');
+        setSaved(saved);
+        setLockedBecause(saved.latch_reason);
+        setLines(
+          saved.lines.map(({ at_s, speaker, text }) => ({
+            from: SPEAKERS[speaker],
+            at: clock(at_s),
+            text,
+            alert: speaker === 'sys' && text.startsWith('Locked'),
+          })),
+        );
+      })
+      .catch(() => {}); // without it, the page simply offers a new call
+  }, []);
   useEffect(() => {
     list.current?.lastElementChild?.scrollIntoView({ block: 'nearest' });
   }, [lines]);
@@ -255,10 +286,15 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
     <div className={cn('grid min-h-0 grid-cols-[minmax(0,1fr)_17rem] gap-3', hidden && 'hidden')}>
       <section className={cn(PANEL, 'flex min-h-0 flex-col')}>
         <header className="flex flex-wrap items-center gap-2 border-b border-line-soft p-3">
-          <h1 className="text-sm font-bold">Live call</h1>
+          <h1 className="text-sm font-bold">
+            {phase === 'saved' && saved
+              ? `Last call, ${new Date(saved.started_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`
+              : 'Live call'}
+          </h1>
           <Tag tone={phase === 'person' ? 'alert' : phase === 'listening' ? 'accent' : 'neutral'}>
             {PHASES[phase]}
           </Tag>
+          {phase === 'saved' && lockedBecause && <Tag tone="alert">Handed to a person</Tag>}
           <span className="mr-auto" />
           {live ? (
             <>

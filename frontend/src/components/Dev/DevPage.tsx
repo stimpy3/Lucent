@@ -314,7 +314,7 @@ export function DevPage() {
             onClick={() => {
               setPicked(null);
               if (running) stop();
-              else void start(pushy, vulnerable);
+              else void start({ pushy, vulnerable });
             }}
           >
             {running ? 'Stop' : 'Start microphone'}

@@ -7,6 +7,10 @@ Team ReBased, Perfios × Techfest IIT Bombay, Problem 1. Finals 15–18 Dec 2026
 **On `demo/soumil`** the product is being cut down to a small demo: read [SPEC-demo.md](SPEC-demo.md) and [the plan](../tasks/plan.md). Until that is built, the rest of this page describes `main`. To run this branch (Mac, after installing the packages and the model as below), one terminal each:
 
 ```bash
+docker compose up -d
+```
+
+```bash
 ollama serve
 ```
 
@@ -18,7 +22,7 @@ cd backend && .venv/bin/python -m api
 cd frontend && npm run dev
 ```
 
-Once only: `ollama pull qwen2.5:1.5b`, and `.venv/bin/python -m lucent.asr` from `backend/` for speech recognition.
+Once only: `ollama pull qwen2.5:1.5b`, and `.venv/bin/python -m lucent.asr` from `backend/` for speech recognition. `docker compose down -v` deletes every saved call. Without Docker everything still runs, but calls are not saved.
 
 ## What this branch adds since `main`
 

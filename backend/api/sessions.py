@@ -1,6 +1,7 @@
 """Calls whose audio arrives over the API."""
-import itertools
 import threading
+import time
+import uuid
 
 import numpy as np
 
@@ -14,12 +15,18 @@ KEPT_S = 60                       # audio kept in memory per call, for speech re
 
 
 class Session:
-    def __init__(self, call, pushy):
-        self.call = call
+    def __init__(self, call, pushy, saved):
+        self.call, self.saved = call, saved
+        self.started = time.monotonic()
         self.requested = PUSH if pushy else None
         self.audio, self.start_s = np.zeros(0, np.float32), 0.0      # the last KEPT_S seconds
         self.answered = 0                       # turns the agent has replied to
         self.lines = []                         # what was said, for the reply model only
+        self.tone = "calm"                      # of the last reply
+
+    def clock(self):
+        """Seconds since the call started."""
+        return round(time.monotonic() - self.started, 1)
 
     def feed(self, body):
         x = np.clip(samples(body), -1, 1)
@@ -54,13 +61,13 @@ class Sessions:
         self.det, self.tagger = det, tagger
         self.cry = make_cry_addon(det, tagger)
         self.open = {}
-        self.ids = itertools.count(1)
         self.lock = threading.Lock()        # one model, so one request uses it at a time
 
-    def start(self, vulnerable=False, pushy=False):
+    def start(self, vulnerable=False, pushy=False, saved=False):
         with self.lock:
-            sid = f"C-{next(self.ids)}"
-            self.open[sid] = Session(Call(self.det, self.tagger, trace=True, vulnerable=vulnerable, cry=self.cry), pushy)
+            sid = uuid.uuid4().hex[:12]
+            call = Call(self.det, self.tagger, trace=True, vulnerable=vulnerable, cry=self.cry)
+            self.open[sid] = Session(call, pushy, saved)
             while len(self.open) > MAX_CALLS:
                 del self.open[next(iter(self.open))]
         return sid

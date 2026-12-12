@@ -102,11 +102,12 @@ Sizes: S = 1–2 files, M = 3–5. Deleted files are not counted. "Checks pass" 
   - Files: `api/app.py`, `api/sessions.py`, `Chats/LiveCall.tsx`, `tests/test_api.py`
   - Status 13 Dec: done. Checked in the browser: the button mid-sentence, 10 s of unusable audio, Ollama failing, the backend stopping. A handoff from a distressed voice was only tested with a stand-in model, as no computer voice read as distressed.
 
-- [ ] **13. Save calls to Postgres** (M, needs: 12)
+- [x] **13. Save calls to Postgres** (M, needs: 12)
   - `compose.yaml` runs Postgres only, with the spec's three tables. Plain SQL saves the call, its seconds and its lines. The third chat shows the last call after a reload.
   - Done when: a live call fills all three tables, Dev and Talk save nothing, and a stopped database does not break the call.
   - Check: query the tables after a call; `docker compose down -v` then `up` gives empty tables.
   - Files: `compose.yaml`, `db/schema.sql`, `lucent/store.py`, `api/app.py`, `Chats/ChatsPage.tsx`
+  - Status 13 Dec: done. Postgres 17 on port 5433 of this machine only. Writes run on their own thread; with the database stopped a whole call still runs. `call_second.t` counts listened seconds, so it stops while the agent speaks.
 
 **Checkpoint D:** one full call from greeting to handoff, with you on the mic.
 

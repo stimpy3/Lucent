@@ -1,5 +1,5 @@
 """The Lucent backend API. Routes only pass requests on; every action a call returns has already been
-through the safety latch (lucent/latch.py). No audio is saved. Errors look like {"error": "..."}.
+through the safety latch (lucent/latch.py). Only live calls are saved, and never their audio. Errors look like {"error": "..."}.
 """
 import asyncio
 import base64
@@ -29,10 +29,18 @@ class Seconds(BaseModel):
     inputs: list[Literal[tuple([*matrix.INPUTS, *matrix.SKIPPED])]]
 
 
-def create_app(det, tagger=None, recognizer=None):
+class Handoff(BaseModel):
+    reason: str = "asked for a person"
+
+
+def create_app(det, tagger=None, recognizer=None, store=None):
     app = FastAPI(title="Lucent")
     sessions = Sessions(det, tagger)
     asr_lock = threading.Lock()         # its own lock: recognition never delays the per-second updates
+
+    def note(call_id, s, speaker, text):
+        if s.saved:
+            store.line(call_id, s.clock(), speaker, text)
 
     def error(status, message):
         return JSONResponse({"error": message}, status_code=status)
@@ -75,8 +83,17 @@ def create_app(det, tagger=None, recognizer=None):
     # ---- calls: audio in, one record per second out ----
 
     @app.post("/calls")
-    def start_call(vulnerable: bool = False, pushy: bool = False):
-        return {"id": sessions.start(vulnerable, pushy), "greeting": llm.GREETING, "handoff": llm.HANDOFF, **health()}
+    def start_call(vulnerable: bool = False, pushy: bool = False, save: bool = False):
+        call_id = sessions.start(vulnerable, pushy, saved=save and store is not None)
+        s = sessions.get(call_id)
+        if s.saved:
+            store.start(call_id, llm.BORROWER, llm.OVERDUE, det.name)
+            note(call_id, s, "ai", llm.GREETING)
+        return {"id": call_id, "greeting": llm.GREETING, "handoff": llm.HANDOFF, **health()}
+
+    @app.get("/calls/latest")
+    def latest():
+        return store and store.latest()
 
     @app.post("/calls/{call_id}/audio")
     async def call_audio(call_id: str, request: Request):
@@ -84,7 +101,11 @@ def create_app(det, tagger=None, recognizer=None):
 
         def work():
             with sessions.lock:
-                return {"records": sessions.get(call_id).feed(body)}
+                s = sessions.get(call_id)
+                records = s.feed(body)
+            for r in records if s.saved else ():
+                store.second(call_id, r)
+            return {"records": records}
 
         return await asyncio.to_thread(work)
 
@@ -111,6 +132,7 @@ def create_app(det, tagger=None, recognizer=None):
                 text = recognizer.text(clip)
             if text:
                 s.lines.append({"role": "user", "content": text})
+                note(call_id, s, "cust", text)
             if not guard.latched:
                 line = llm.reply(s.lines, tone.tone) if text else llm.NOT_HEARD
         elif tone is matrix.CHECK_IN:
@@ -118,21 +140,36 @@ def create_app(det, tagger=None, recognizer=None):
         with sessions.lock:
             if guard.latched:
                 line = None
+            change = None
             if line:
                 s.lines.append({"role": "assistant", "content": line})
-            return {"text": text, "line": line, "tone": tone and tone.short, "latched": guard.latched,
+                if tone.id != s.tone:
+                    s.tone, change = tone.id, f"Tone: {tone.tone}"
+                    note(call_id, s, "sys", change)
+                note(call_id, s, "ai", line)
+            return {"text": text, "line": line, "change": change, "tone": tone and tone.short, "latched": guard.latched,
                     "reason": guard.reason}
 
     @app.post("/calls/{call_id}/handoff")
-    def hand_off(call_id: str):
+    def hand_off(call_id: str, body: Handoff):
         """The "Talk to a person" button, or the screen giving up on the agent."""
         with sessions.lock:
-            decision = sessions.get(call_id).call.matrix.hand_off()
+            s = sessions.get(call_id)
+            decision = s.call.matrix.hand_off()
+        if s.saved:
+            store.handed_off(call_id, s.clock(), body.reason)
+            note(call_id, s, "sys", f"Locked to a person: {body.reason}")
+            note(call_id, s, "ai", llm.HANDOFF)
         return {"latched": decision.latched, "reason": decision.reason}
 
     @app.post("/calls/{call_id}/stop")
     def stop_call(call_id: str):
         with sessions.lock:
-            return {"turn": sessions.stop(call_id)}
+            s, turn = sessions.get(call_id), sessions.stop(call_id)
+        if s.saved:
+            if not s.call.guard.latched:
+                note(call_id, s, "sys", "Call ended")
+            store.end(call_id)
+        return {"turn": turn}
 
     return app

@@ -13,6 +13,7 @@ from lucent import llm
 from lucent.asr import make_recognizer
 from lucent.model import ENGINES, SR, make_detector
 from lucent.pipeline import make_tagger
+from lucent.store import Store
 
 HOST, PORT = "127.0.0.1", 8765
 
@@ -26,13 +27,14 @@ def main():
     print("loading the models ...", flush=True)
     det, tagger, recognizer = make_detector(a.engine), make_tagger(), make_recognizer(a.asr)
     det.infer(np.zeros(3 * SR, np.float32), SR, None)       # the first run is slow: have it now
-    problem = llm.warm()
+    problem, store = llm.warm(), Store()
     print(f"emotion: {det.name} on {det.dev}")
     print(f"sound tagger: {'on' if tagger else 'off, no weights'}")
     print(f"hearing words: {recognizer.name if recognizer else f'off, run python -m lucent.asr {a.asr}'}")
     print(f"replies: {problem or llm.MODEL}")
+    print(f"saving live calls: {'on' if store.ready() else 'off until you run docker compose up -d'}")
     print(f"API on http://{HOST}:{PORT}. Ctrl+C to stop.", flush=True)
-    uvicorn.run(create_app(det, tagger, recognizer), host=HOST, port=PORT, log_level="warning")
+    uvicorn.run(create_app(det, tagger, recognizer, store), host=HOST, port=PORT, log_level="warning")
 
 
 if __name__ == "__main__":

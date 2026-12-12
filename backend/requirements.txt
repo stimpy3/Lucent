@@ -11,6 +11,7 @@ scikit-learn==1.9.1     # the crying add-on
 fastapi==0.166.0
 uvicorn==0.56.0
 httpx==0.29.0           # Ollama, and tests of the API
+psycopg[binary]==3.3.10 # the saved calls (compose.yaml)
 
 # Tests
 pytest==9.2.0

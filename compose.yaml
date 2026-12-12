@@ -1,0 +1,17 @@
+# Postgres for the live calls. The backend, Ollama and the frontend run outside Docker.
+#   docker compose up -d        start
+#   docker compose down -v      stop and delete everything saved
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: lucent
+      POSTGRES_USER: lucent
+      POSTGRES_PASSWORD: lucent     # a local demo, reachable from this machine only
+    ports:
+      - "127.0.0.1:5433:5432"       # not 5432, so it never meets a Postgres installed on the machine
+    volumes:
+      - calls:/var/lib/postgresql/data
+      - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+volumes:
+  calls:

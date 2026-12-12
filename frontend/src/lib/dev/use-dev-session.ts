@@ -12,6 +12,14 @@ const SHOWN_SAMPLES = SAMPLE_RATE * 5;
 /** Seconds of results kept for the timeline. */
 const KEPT_RECORDS = 300;
 
+interface CallOptions {
+  /** The agent keeps wanting to ask for payment; the latch decides. */
+  pushy?: boolean;
+  vulnerable?: boolean;
+  /** Keep this call in the database. */
+  save?: boolean;
+}
+
 interface Listeners {
   /** Every second, as it arrives. */
   onRecord?: (record: DevRecord) => void;
@@ -52,7 +60,7 @@ export function useDevSession(listeners: Listeners = {}) {
   useEffect(() => stop, [stop]);
 
   const start = useCallback(
-    async (pushy: boolean, vulnerable: boolean, startMuted = false): Promise<CallInfo | null> => {
+    async (options: CallOptions, startMuted = false): Promise<CallInfo | null> => {
       stop();
       const id = run.current;
       muted.current = startMuted;
@@ -121,8 +129,7 @@ export function useDevSession(listeners: Listeners = {}) {
       // The waveform runs even if the backend is down.
       try {
         const flags = new URLSearchParams();
-        if (pushy) flags.set('pushy', '1');
-        if (vulnerable) flags.set('vulnerable', '1');
+        for (const [name, on] of Object.entries(options)) if (on) flags.set(name, '1');
         const info = await post<CallInfo>(`calls?${flags}`);
         if (id !== run.current) return null;
         callId.current = info.id;

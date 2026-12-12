@@ -10,6 +10,7 @@ from api.app import create_app
 from api.sessions import Sessions
 from lucent import llm
 from lucent.model import SR, Detector
+from lucent.store import Store
 
 
 def detector(p=(0.9, 0.05, 0.05)):
@@ -163,7 +164,7 @@ def never(history, tone=None):
 
 def test_after_the_button_the_model_is_never_asked_again(monkeypatch):
     c, call, _ = live(monkeypatch, Hears("hello"), never)
-    assert c.post(f"/calls/{call}/handoff").json() == {"latched": True, "reason": "handed off on request"}
+    assert c.post(f"/calls/{call}/handoff", json={}).json() == {"latched": True, "reason": "handed off on request"}
     for _ in range(3):
         records = send(c, call, audio(2) + np.zeros(SR, "<f4").tobytes()).json()["records"]
         assert all(r["latched"] and r["tone"] is None for r in records)
@@ -187,7 +188,7 @@ def test_after_a_lock_the_model_is_never_asked_again(monkeypatch):
 
 def test_a_line_being_written_when_the_call_locks_is_thrown_away(monkeypatch):
     def lock_meanwhile(history, tone=None):
-        c.post(f"/calls/{call}/handoff")
+        c.post(f"/calls/{call}/handoff", json={})
         return "So when can you pay?"
     c, call, _ = live(monkeypatch, Hears("hello"), lock_meanwhile)
     answer = c.post(f"/calls/{call}/reply").json()
@@ -201,3 +202,43 @@ def test_silence_after_a_question_gets_a_check_in(monkeypatch):
     send(c, call, np.zeros(8 * SR, "<f4").tobytes())
     answer = c.post(f"/calls/{call}/reply").json()
     assert answer["line"] == llm.CHECK_IN and not answer["latched"]
+
+
+# ---- saving ----
+
+class Notebook(Store):
+    """The real store, writing its SQL into a list."""
+
+    def __init__(self):
+        self.written = []
+
+    def _write(self, sql, values):
+        self.written.append((sql.split()[0:3], values))
+
+
+def test_only_a_live_call_is_saved(monkeypatch):
+    monkeypatch.setattr(llm, "reply", lambda history, tone=None: "I see.")
+    book = Notebook()
+    c = TestClient(create_app(detector(), recognizer=Hears("hello"), store=book))
+    for save in (False, True):
+        call = start(c, save=save)
+        send(c, call, audio(2) + np.zeros(SR, "<f4").tobytes())
+        c.post(f"/calls/{call}/reply")
+        c.post(f"/calls/{call}/handoff", json={"reason": "asked for a person"})
+        c.post(f"/calls/{call}/stop")
+        assert bool(book.written) == save
+    said = [v[2:] for (_, _, table), v in book.written if table == "transcript_line"]
+    assert said == [("ai", llm.GREETING), ("cust", "hello"), ("ai", "I see."),
+                    ("sys", "Locked to a person: asked for a person"), ("ai", llm.HANDOFF)]
+    assert sum(table == "call_second" for (_, _, table), _ in book.written) == 3
+
+
+def test_a_stopped_database_does_not_break_a_call(monkeypatch):
+    monkeypatch.setattr(llm, "reply", lambda history, tone=None: "I see.")
+    store = Store("postgresql://lucent:lucent@127.0.0.1:1/lucent")
+    c = TestClient(create_app(detector(), recognizer=Hears("hello"), store=store))
+    call = start(c, save=True)
+    assert len(send(c, call, audio(2) + np.zeros(SR, "<f4").tobytes()).json()["records"]) == 3
+    assert c.post(f"/calls/{call}/reply").json()["line"] == "I see."
+    assert c.post(f"/calls/{call}/stop").status_code == 200
+    assert c.get("/calls/latest").json() is None
