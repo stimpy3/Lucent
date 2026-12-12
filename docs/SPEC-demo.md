@@ -80,6 +80,62 @@ The numbers are the ones already in `latch.py`, `policy.py`, `brief_states.py` a
 - Saying "let me talk to a manager" or "stop calling" no longer hands off. The button replaces it.
 - A borrower who calmly says "I can't pay" can still get the persistent tone. The model is told not to push after that, but that is an instruction, not a guarantee.
 
+## Tickets (proposed 13 Dec, not built)
+
+Every call ends in a ticket: a new one, or an update to the borrower's open ticket of the same type. Ava closes as many calls as she can herself by agreeing a ticket, instead of handing off.
+
+**The safety rule does not move.** Tickets come from what the borrower **says**. The handoff still comes only from how they **sound**, and it always wins: once a call is locked, Ava agrees no ticket, and the call gets a "handed off" ticket for a person. Fewer handoffs must come from better conversations, never from a looser latch.
+
+### Types
+
+| Type | The borrower says | Close by (our choice, not a rule) | Next step |
+|---|---|---|---|
+| Pay by date | "I'll pay on Friday" | the end of that day | check the payment |
+| Call back | "I'm driving, call me in 30 minutes" | the time they gave, or tomorrow 11:00 | Ava calls |
+| Call from a person | "Let me talk to someone" | tomorrow 19:00 | a person calls |
+| Extension | "Can I have ten more days?" | 2 days, for our answer | a person decides |
+| Smaller instalments | "I lost my job", "can I pay in parts?" | 2 days, for our answer | a person decides |
+| Already paid | "I paid last week" | 2 days | check the records |
+| Dispute or complaint | "This amount is wrong" | 7 days | a person investigates |
+| Wrong person | "Wrong number" | 2 days | fix the contact details |
+| Refused | "I won't pay" | 7 days | a person decides |
+| Handed off | set by the latch, the button or a failure | today 19:00 | a person takes over |
+| No outcome | the call ended without any of these | tomorrow 11:00 | Ava calls |
+
+- **Ava never grants anything.** An extension or smaller instalments is "requested", with a date for the answer.
+- **A ticket needs a person** if a person must act, or if the voice was distressed, resigned or flagged when it was agreed. This is the old promises rule from `main`.
+- **Callback hours:** the times we pick fall between 08:00 and 19:00. A time the borrower asks for is kept even outside them. RBI's final direction for commercial banks (6 Aug 2026, in force 1 Jan 2027) allows contact only from 08:00 to 19:00 unless the borrower expressly asks ([RBI/2026-27/223](https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13665), para 454Y).
+- **Sources:** no standard list of call outcomes was found. Promise (date and amount), dispute, and follow-up action with a date are recorded by [Oracle Receivables](https://docs.oracle.com/cd/A60725_05/html/comnls/us/ar/collec08.htm); the rest comes from your examples, our handbook PDF and `dialog.py` on `main`.
+
+### How Ava closes a call
+
+1. After each thing the borrower says, the reply model also sorts it into a type and copies any words for a day or time. Code turns those into a date.
+2. If there is a type and everything it needs, Ava reads it back with a fixed line: "You will pay 5,000 rupees by Friday 18 December. Shall I note that?" If only the day is missing, she asks for it.
+3. On a yes, the ticket is saved, Ava says its number and goodbye, and the call ends. On anything else, the conversation goes on.
+4. However a call ends, it leaves a ticket: handoff, **End call**, or no answer to two check-ins.
+
+A try on 13 Dec with `qwen2.5:1.5b`: 21 of 25 sentences sorted correctly, 0.25 s each, every day and time copied correctly. Three of the four misses made a ticket out of nothing, which is why step 2 waits for a yes. We wrote the sentences ourselves, so expect less on real speech.
+
+### Screens
+
+- **Chats, right pane.** The old desk's right pane comes back (380 px, a stack of cards), holding only what this version already has: how they sound (five scores, energy, mood) and the action, tone and speed. The **Ticket** card is then added on top. Not brought back: affect charts, turn list, update time, network picture, borrower card.
+- **Tickets (`/tickets`).** The old promises page, for tickets. A **table** (number, borrower, type, close by, status) and a **board** with the columns Needs a person, Overdue, Due today, Upcoming and Closed. Choosing a ticket shows its details and history on the right, with a **Close** button.
+- A few made-up tickets, marked "sample", fill the page. Two of them belong to the sample chats.
+
+### Data
+
+`ticket` (number, borrower, type, amount, close by, status `open`, `needs person` or `closed`, the borrower's words, how they sounded, sample or not) and `ticket_event` (what happened and on which call), in the same Postgres. The tables are created with the database, so this needs one flush (`docker compose down -v`). With the database stopped, the call still runs and the pane says the ticket was not saved.
+
+### Done when
+
+1. Every way a call can end leaves exactly one new or updated ticket.
+2. "I'll pay on Friday", then "yes", ends the call with a pay-by ticket for the right date, and no handoff.
+3. A second call about the same thing updates the ticket and adds to its history.
+4. After a lock no ticket can be agreed, and every decision is the same with recognition on or off.
+5. The table and board show the same tickets with their closing dates, in the right columns.
+
+Not included: really calling back, reminders, editing tickets by hand, filters, and tickets on Talk or Dev.
+
 ## The five scores
 
 The GRU gives only three probabilities: calm, angry, distressed. Stressed and resigned are rules that compare the voice with the borrower's own first 15 speaking seconds.

@@ -119,3 +119,65 @@ Sizes: S = 1–2 files, M = 3–5. Deleted files are not counted. "Checks pass" 
   - Check: follow the README from a clean start.
   - Files: the docs named above
   - Status 13 Dec: done. Results are in the spec. Still open, by hand: calm and upset calls by real people (checkpoints A and D).
+
+# Part 2: tickets (not started)
+
+Spec: [SPEC-demo.md, Tickets](../docs/SPEC-demo.md#tickets-proposed-13-dec-not-built). Plan: [plan.md](plan.md#part-2-tickets).
+
+## Phase F: base
+
+- [ ] **15. Bring back the right pane** (M, needs: nothing)
+  - The old pane and its `Card`, from `main`, in place of today's side panel. Two cards: how they sound (state, five scores, energy, mood), and action, tone, speed and reason. It stays in place for the sample chats, which have no live scores.
+  - Done when: everything the side panel shows today is in the pane, and nothing from the old desk that this version lacks. It still fits a 1220 px wide window.
+  - Check: checks pass; a live call and both samples in the browser.
+  - Files: `Chats/RightPane.tsx`, `ui/Card/Card.tsx`, `Chats/LiveCall.tsx`, `Chats/ChatsPage.tsx`
+
+- [ ] **16. Sort words into tickets** (M, needs: nothing)
+  - `tickets.py` holds the types table, `sort(text)` (Ollama, fixed JSON shape), `when(words, now)` for the dates, and `close_by()`. No database, no routes.
+  - Done when: each type gets its closing date; "in 30 minutes", "Friday", "tomorrow at eleven", "the twentieth" and "ten more days" give the right time, and an unknown phrase gives none. The score on 40 new sentences, written before the prompt is tuned, is in `HOW_IT_WORKS.md` section 14. Under 80%: switch to word rules.
+  - Check: tests for dates and types; the 40-sentence run.
+  - Files: `lucent/tickets.py`, `lucent/llm.py`, `tests/test_tickets.py`, `docs/HOW_IT_WORKS.md`
+
+- [ ] **17. Save tickets** (M, needs: 16)
+  - The two tables, sample tickets, "update the open ticket of that type, or make a new one", and the routes `GET /tickets` and `POST /tickets/{number}/close`. Needs one flush.
+  - Done when: saving the same borrower and type twice gives one ticket with two events, and a closed ticket is not reopened. With the database stopped nothing breaks.
+  - Check: tests; query the tables.
+  - Files: `db/schema.sql`, `lucent/store.py`, `api/app.py`, `tests/test_tickets.py`
+
+**Checkpoint F:** you see the pane and the 40-sentence score, and confirm the types and closing dates.
+
+## Phase G: calls
+
+- [ ] **18. Every call leaves a ticket** (M, needs: 15, 17)
+  - A handoff, **End call**, no answer to two check-ins, and a closed tab each make or update a ticket. The Ticket card sits at the top of the pane: number, type, close by, status, and whether it is new or updated. The sample chats show theirs.
+  - Done when: each ending leaves exactly one ticket, and a handoff ticket carries the reason and needs a person.
+  - Check: one test per ending; all of them once in the browser.
+  - Files: `api/app.py`, `Chats/TicketCard.tsx`, `Chats/LiveCall.tsx`, `Chats/samples.ts`, `tests/test_api.py`
+
+- [ ] **19. Ava closes the call** (M, needs: 18)
+  - The read-back, the yes, the ticket number, goodbye, and the end of the call, all fixed lines at the current tone's speed. She asks for the day when only that is missing. An open ticket is mentioned at the start of the next call.
+  - Done when: "I'll pay on Friday", "yes" ends with the right ticket and no handoff; a "no" saves nothing; a lock during the read-back wins; decisions are the same with recognition on or off.
+  - Check: those four as tests; pay, call back and extension by hand.
+  - Files: `lucent/tickets.py`, `api/app.py`, `api/sessions.py`, `Chats/LiveCall.tsx`, `tests/test_api.py`
+
+**Checkpoint G:** three calls with your own voice: a promise, a callback, and an upset one that still hands off.
+
+## Phase H: page
+
+- [ ] **20. Tickets page, table** (M, needs: 17)
+  - `/tickets` in the top bar: the table, sorted by closing date, and the chosen ticket's details, history and **Close** button on the right.
+  - Done when: a ticket from a live call is there after a reload, samples are marked, and closing one moves it to closed.
+  - Check: checks pass; by hand.
+  - Files: `app/tickets/page.tsx`, `Tickets/TicketsPage.tsx`, `Tickets/TicketTable.tsx`, `Tickets/TicketDetail.tsx`, `layout/TopBar.tsx`
+
+- [ ] **21. Board view** (S, needs: 20)
+  - A **Table / Board** switch. Columns: Needs a person, Overdue, Due today, Upcoming, Closed.
+  - Done when: both views show the same tickets, each ticket is in one column, and overdue ones stand out in both.
+  - Check: by hand, with a ticket in every column.
+  - Files: `Tickets/TicketBoard.tsx`, `Tickets/TicketsPage.tsx`, `ui/SegmentedControl/SegmentedControl.tsx`
+
+- [ ] **22. Docs and full run** (S, needs: 19, 21)
+  - README, ARCHITECTURE, DEMO, JUDGE_QA ("do words decide now?", and the RBI hours) and HOW_IT_WORKS. Check the spec's five points.
+  - Done when: the results are written in the spec, with any miss.
+  - Check: a fresh database and one call of each ending.
+  - Files: the docs named above

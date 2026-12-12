@@ -2,7 +2,7 @@
 
 Source spec: [docs/SPEC-demo.md](../docs/SPEC-demo.md). Tasks with their checks: [todo.md](todo.md).
 
-Status: **waiting for approval**.
+Status: part 1 (tasks 1–14) is built; real voices are still to be tried. **Part 2, tickets (tasks 15–22), is waiting for approval.**
 
 ## Overview
 
@@ -77,3 +77,61 @@ Kept because the finals need them: `HOW_IT_WORKS`, `DATASETS`, `JUDGE_QA`, `MODE
 1. Reinstall Docker Desktop.
 2. An OK to install Python 3.11 and Node with Homebrew.
 3. Log in to Hugging Face and download the GRU weights.
+
+# Part 2: tickets
+
+Spec: [SPEC-demo.md, Tickets](../docs/SPEC-demo.md#tickets-proposed-13-dec-not-built).
+
+## Overview
+
+Bring back the old right pane, then give every call an ending: Ava agrees a ticket with the borrower and closes the call herself, and all tickets show on a new page as a table or a board.
+
+## Decisions
+
+- **The pane comes first**, as asked, with only what this version already shows. The ticket card is added to it later.
+- **The latch is not touched.** Words can open a ticket; they cannot stop or cause a handoff.
+- **The model sorts, code decides.** The small model names the type and copies the date words. Code works out the date, checks that nothing is missing and writes every line about a ticket, so Ava cannot promise an extension or invent a date.
+- **Nothing is saved without a yes**, because the model sometimes hears a ticket where there is none.
+- **One open ticket per borrower and type.** A second call updates it. The live call is always the same demo borrower, so this shows on the second call.
+- **Reuse the old promises page.** Table, board, columns and detail come from `main`, with fewer parts: no URL filters, no store library.
+- **No new packages.** Dates are read by a small function that knows the phrases we list, and asks again when it does not.
+
+## Order
+
+```
+15 right pane ──────────────────────┐
+                                    ├─> 18 every call leaves a ticket ─> 19 Ava closes the call ─┐
+16 sort words into tickets ─> 17 save tickets ──┬────────────────────────┘                        ├─> 22 docs, full run
+                                                └─> 20 tickets table ─> 21 board ─────────────────┘
+```
+
+15 and 16 do not depend on each other. 20 and 21 can be built before or after 18 and 19.
+
+## Phases
+
+| Phase | Tasks | At the end |
+|---|---|---|
+| F. Base | 15–17 | The pane is back; tickets can be made, dated and saved |
+| G. Calls | 18–19 | Every call leaves a ticket, and Ava closes calls herself |
+| H. Page | 20–22 | Table, board, docs |
+
+Each phase leaves a demo that works, so we can stop after any of them.
+
+## Risks
+
+| Risk | Impact | What we do |
+|---|---|---|
+| Finals start on 15 Dec, and real voices are still untested | High | Test a real voice before starting. If time runs out, stop after task 18: every call already leaves a ticket |
+| The model sorts real speech worse than our 25 sentences | High | Task 16 measures it on 40 new sentences before anything is built on it. If it is under 80%, use word rules like `dialog.py` on `main` |
+| Whisper mishears a day or number | Medium | The read-back says it aloud, and a "no" drops it |
+| "Yes" is taken as agreement to something else | Medium | It only counts straight after a read-back |
+| Judges read it as "words decide after all" | Medium | Say it plainly: the voice decides safety, the words fill in the form. The identical-decisions test stays |
+| An angry or resigned borrower agrees just to get off the phone | Medium | That ticket is marked "needs a person" |
+
+## Questions for you
+
+Each has a default I will use unless you say otherwise.
+
+1. **Borrower asks for a person:** make a "call from a person" ticket (default), or hand off live? Today saying it does nothing; only the button works.
+2. **After a yes, the call ends by itself** (default), or waits for **End call**?
+3. **The closing dates** in the types table are my choices. Change any.
