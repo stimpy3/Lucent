@@ -158,11 +158,12 @@ Spec: [SPEC-demo.md, Tickets](../docs/SPEC-demo.md#tickets-proposed-13-dec-not-b
   - Files: `api/app.py`, `api/sessions.py`, `lucent/store.py`, `Chats/TicketCard.tsx`, `Chats/LiveCall.tsx`, `Chats/ChatsPage.tsx`, `lib/tickets.ts`, `lib/dev/use-dev-session.ts`, `tests/test_api.py`, `tests/conftest.py`
   - Status 13 Dec: done. Two unanswered check-ins now end the call with a goodbye. If the call locks and the page closes before it can say so, it still gets a handed-off ticket. Until task 19, a call that is not handed off is always "No outcome", whatever the borrower said. Checked in the browser: End call, the button, silence, a closed tab, a reload, and the database stopped. The voice lock is checked by a test only.
 
-- [ ] **19. Ava closes the call** (M, needs: 18)
+- [x] **19. Ava closes the call** (M, needs: 18)
   - The read-back, the yes, the ticket number, goodbye, and the end of the call, all fixed lines at the current tone's speed. She asks for the day when only that is missing. An open ticket is mentioned at the start of the next call.
   - Done when: "I'll pay on Friday", "yes" ends with the right ticket and no handoff; a "no" saves nothing; a lock during the read-back wins; decisions are the same with recognition on or off.
   - Check: those four as tests; pay, call back and extension by hand.
-  - Files: `lucent/tickets.py`, `api/app.py`, `api/sessions.py`, `Chats/LiveCall.tsx`, `tests/test_api.py`
+  - Files: `lucent/tickets.py`, `lucent/store.py`, `api/app.py`, `api/sessions.py`, `Chats/LiveCall.tsx`, `tests/test_api.py`, `tests/test_tickets.py`
+  - Status 13 Dec: done, tried with a computer voice: a promise, callback, extension, lost job, a missing day, "no" then another day, and a lock during the read-back. Not yet with a person. A yes counts only straight after the read-back. When the tone says not to ask for money, Ava does not ask for the day. Amounts are still not read: always the full 5,000.
 
 **Checkpoint G:** three calls with your own voice: a promise, a callback, and an upset one that still hands off.
 

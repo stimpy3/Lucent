@@ -109,6 +109,13 @@ class Store:
             return {**saved, "new": not old}
         return self._submit(work).result()
 
+    def agreed_ticket(self, borrower):
+        """The open ticket this borrower agreed to last, or None."""
+        return self._submit(lambda db: db.execute(
+            "select t.* from ticket t join ticket_event using (number) where borrower_name = %s and not sample "
+            "and status <> 'closed' and type not in ('no_outcome', 'handed_off') order by event_id desc limit 1",
+            (borrower,)).fetchone()).result()
+
     def close_ticket(self, number):
         """True if it is now closed, False if there is no such ticket, None if it could not be saved."""
         def work(db):

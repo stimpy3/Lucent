@@ -6,9 +6,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.app import create_app
-from lucent import llm
 from lucent.store import Store
-from lucent.tickets import NONE, SPOKEN, TYPES, close_by, needs_person, samples, sort, when
+from lucent import llm, tickets
+from lucent.tickets import (NONE, NOT_NOTED, SPOKEN, TYPES, WHICH_DAY, Closing, close_by, goodbye, greeting,
+                            needs_person, read_back, samples, sort, when)
 
 MONDAY = datetime(2026, 12, 14, 10, 0)
 
@@ -93,6 +94,14 @@ def test_what_the_model_answers_is_checked(monkeypatch, answer, expected):
     assert sort("I'll pay on Friday.") == expected
 
 
+@pytest.mark.parametrize("said, kind, expected", [
+    ("Hello, who is this?", "wrong_person", NONE), ("How much do I owe?", "dispute", NONE),
+    ("Can I get ten more days?", "extension", "extension"), ("This is the wrong number.", "wrong_person", "wrong_person")])
+def test_a_question_is_only_a_ticket_if_it_asks_for_something(monkeypatch, said, kind, expected):
+    monkeypatch.setattr(llm, "ask", lambda *args, **kwargs: f'{{"type": "{kind}", "when": ""}}')
+    assert sort(said)[0] == expected
+
+
 def test_the_model_cannot_choose_the_types_that_only_code_sets():
     assert not {"handed_off", "no_outcome"} & set(SPOKEN)
 
@@ -103,6 +112,84 @@ def test_the_model_cannot_choose_the_types_that_only_code_sets():
     ("promise", "calm", "sudden_calm", True), ("extension", "calm", None, True)])
 def test_a_promise_is_only_firm_from_someone_who_sounded_well(kind, state, flag, expected):
     assert needs_person(kind, state, flag) is expected
+
+
+# ---- agreeing a ticket. The model's sorting is a stand-in: (what is said) -> (type, words for a day) ----
+
+FRIDAY = "You will pay 5,000 rupees by Friday 18 December. Shall I note that?"
+
+
+def talk(monkeypatch, sorted_as, *said, may_ask=True, asked=None):
+    """Says each thing in turn -> Ava's lines, and what was agreed at the end."""
+    monkeypatch.setattr(tickets, "sort", lambda text, asked="": sorted_as.get(text, (NONE, "")))
+    closing, lines, line, agreed = Closing(), [], "Hello?", None
+    for text in said:
+        line, agreed = closing.hear(text, asked or line, may_ask, MONDAY)
+        lines.append(line)
+    return lines, agreed
+
+
+PAY = {"I'll pay on Friday": ("promise", "on Friday"), "I will pay": ("promise", "")}
+
+
+def test_a_promise_is_read_back_and_agreed_with_a_yes(monkeypatch):
+    lines, agreed = talk(monkeypatch, PAY, "I'll pay on Friday", "Yes, please.")
+    assert lines == [FRIDAY, None]
+    assert (agreed.kind, agreed.said, agreed.close_by) == ("promise", "I'll pay on Friday", datetime(2026, 12, 18, 23, 59))
+
+
+@pytest.mark.parametrize("answer, agrees", [
+    ("Yes", True), ("Yeah, sure.", True), ("Okay, that's fine, thank you.", True), ("Yes, on Friday.", True),
+    ("Sounds good, yes", True), ("No", False), ("Yes, but I lost my job", False), ("Okay, who is this?", False),
+    ("Hmm", False), ("Not on Friday", False), ("Yes, Saturday", False), ("That is not correct", False)])
+def test_only_a_plain_yes_agrees(monkeypatch, answer, agrees):
+    _, agreed = talk(monkeypatch, PAY, "I'll pay on Friday", answer)
+    assert bool(agreed) is agrees
+
+
+def test_a_no_drops_it_and_a_later_yes_agrees_to_nothing(monkeypatch):
+    lines, agreed = talk(monkeypatch, PAY, "I'll pay on Friday", "No.", "Yes")
+    assert lines == [FRIDAY, NOT_NOTED, None] and agreed is None
+
+
+def test_another_day_is_read_back_again(monkeypatch):
+    lines, agreed = talk(monkeypatch, PAY, "I'll pay on Friday", "No, Saturday.", "Yes")
+    assert "Saturday 19 December" in lines[1] and agreed.close_by.day == 19
+
+
+def test_a_yes_to_another_question_reads_it_back_again(monkeypatch):
+    lines, agreed = talk(monkeypatch, PAY, "I'll pay on Friday", "Yes", asked=llm.CHECK_IN)
+    assert lines == [FRIDAY, FRIDAY] and agreed is None
+
+
+def test_a_missing_day_is_asked_for(monkeypatch):
+    lines, _ = talk(monkeypatch, PAY | {"By the end of this month": ("extension", "the end of this month")},
+                    "I will pay", "By the end of this month")
+    assert lines == [WHICH_DAY, "You will pay 5,000 rupees by Thursday 31 December. Shall I note that?"]
+
+
+def test_the_day_is_not_asked_for_when_the_voice_says_not_to_ask_for_money(monkeypatch):
+    assert talk(monkeypatch, PAY, "I will pay", may_ask=False)[0] == [None]
+
+
+def test_anything_else_is_left_to_the_reply_model(monkeypatch):
+    assert talk(monkeypatch, PAY, "Who is this?") == ([None], None)
+
+
+def test_every_type_the_model_can_choose_is_read_back_without_granting_anything():
+    for kind in SPOKEN:
+        if kind != NONE:
+            line = read_back(kind, close_by(kind, "on Friday", MONDAY), MONDAY)
+            assert line.endswith("Shall I note that?") and "{" not in line
+    assert read_back("call_back", datetime(2026, 12, 14, 10, 30), MONDAY).startswith("We will call you today at 10:30 am.")
+    for kind in ("extension", "smaller_instalments"):
+        assert "A person will decide" in TYPES[kind].read
+
+
+def test_the_goodbye_never_claims_a_ticket_that_was_not_saved():
+    assert goodbye({"new": True, "number": 101}) == "Thank you. Your ticket number is 101. Goodbye."
+    assert goodbye({"new": False, "number": 101}) == "Thank you. I have updated your ticket number 101. Goodbye."
+    assert "could not save" in goodbye(None)
 
 
 # ---- saving: the store fixture is in conftest.py ----
@@ -172,3 +259,12 @@ def test_the_routes_name_the_type_and_say_when_the_database_is_stopped(store):
     assert client.post("/tickets/7/close").status_code == 404
     stopped = TestClient(create_app(None, store=Store("postgresql://lucent:lucent@127.0.0.1:1/lucent")))
     assert stopped.get("/tickets").json() is None and stopped.post("/tickets/101/close").status_code == 503
+
+
+def test_the_greeting_mentions_the_ticket_they_agreed_to_last(store):
+    assert store.agreed_ticket("Demo borrower") is None
+    promise(store, "a"), promise(store, "b", kind="no_outcome")
+    line = greeting(llm.GREETING, store.agreed_ticket("Demo borrower"), MONDAY)
+    assert "You have an open ticket, number 101: pay by date, due Friday 18 December. Is this a good time" in line
+    store.close_ticket(101)
+    assert greeting(llm.GREETING, store.agreed_ticket("Demo borrower"), MONDAY) == llm.GREETING

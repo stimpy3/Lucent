@@ -7,6 +7,7 @@ import numpy as np
 
 from lucent.model import SR
 from lucent.pipeline import Call, make_cry_addon
+from lucent.tickets import Closing
 
 MAX_CHUNK_BYTES = SR * 4 * 30     # at most 30 s of float32 audio in one request
 MAX_CALLS = 8                     # old ones are dropped; this is a demo server
@@ -21,11 +22,13 @@ class Session:
         self.requested = PUSH if pushy else None
         self.audio, self.start_s = np.zeros(0, np.float32), 0.0      # the last KEPT_S seconds
         self.answered = 0                       # turns the agent has replied to
+        self.greeting = ""
         self.lines = []                         # what was said, for the reply model only
         self.tone = "calm"                      # of the last reply
         self.heard = None, None                 # state and red flag of the last speaking second
         self.check_ins = 0                      # in a row without an answer
-        self.ticketed, self.ticket = False, None        # what the call ended in, once it has
+        self.closing = Closing()                # the ticket being agreed
+        self.ticketed, self.ticket = None, None         # what the call ended in, once it has: type, and as saved
 
     def clock(self):
         """Seconds since the call started."""

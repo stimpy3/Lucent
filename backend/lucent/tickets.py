@@ -20,24 +20,35 @@ class Type:
     person: bool            # a person has to act on it
     days: int | None        # close this many days from now; None = only the borrower can name the day
     at: time = time(19)
+    read: str = ""          # how Ava reads it back. Never grants anything: a person decides
 
 
 TYPES = {t.id: t for t in (
-    Type("promise", "Pay by date", "will pay", "check the payment", False, None),
-    Type("call_back", "Call back", "busy now, or wants a call at another time", "Ava calls", False, 1, time(11)),
-    Type("person", "Call from a person", "wants to talk to a human or a manager", "a person calls", True, 1),
-    Type("extension", "Extension", "wants more time or a later due date", "a person decides", True, 2),
+    Type("promise", "Pay by date", "will pay", "check the payment", False, None,
+         read=f"You will pay {llm.OVERDUE:,} rupees by {{day}}."),
+    Type("call_back", "Call back", "busy now, or wants a call at another time", "Ava calls", False, 1, time(11),
+         read="We will call you {day} at {time}."),
+    Type("person", "Call from a person", "wants to talk to a human or a manager", "a person calls", True, 1,
+         read="You would like to talk to a person. Someone from our team will call you by {day}."),
+    Type("extension", "Extension", "wants more time or a later due date", "a person decides", True, 2,
+         read="You are asking for more time. A person will decide, and answer you by {day}."),
     Type("smaller_instalments", "Smaller instalments", "cannot afford it: no work, illness, or wants to pay in parts",
-         "a person decides", True, 2),
-    Type("already_paid", "Already paid", "says the money was already paid", "check the records", True, 2),
+         "a person decides", True, 2,
+         read="You are asking for smaller instalments. A person will decide, and answer you by {day}."),
+    Type("already_paid", "Already paid", "says the money was already paid", "check the records", True, 2,
+         read="You have already paid. We will check our records by {day}."),
     Type("dispute", "Dispute or complaint", "says the amount or the loan is wrong, or complains about us",
-         "a person investigates", True, 7),
-    Type("wrong_person", "Wrong person", "is not the borrower, or wrong number", "fix the contact details", True, 2),
-    Type("refused", "Refused", "says they will not pay", "a person decides", True, 7),
+         "a person investigates", True, 7,
+         read="You are telling us something is wrong. A person will look into it, and answer you by {day}."),
+    Type("wrong_person", "Wrong person", "is not the borrower, or wrong number", "fix the contact details", True, 2,
+         read="I have reached the wrong person. We will correct our records by {day}."),
+    Type("refused", "Refused", "says they will not pay", "a person decides", True, 7,
+         read="You do not want to pay. A person will look at this by {day}."),
     Type("handed_off", "Handed off", "", "a person takes over", True, 0),
     Type("no_outcome", "No outcome", "", "Ava calls", False, 1, time(11)),
 )}
 NONE = "none"
+REQUESTS = ("call_back", "person", "extension", "smaller_instalments")      # what can be asked as a question
 
 SPOKEN = {t.id: t.says for t in TYPES.values() if t.says} | {
     NONE: "anything else: a greeting, a question, yes, no, or not clear yet"}
@@ -68,6 +79,8 @@ def sort(said, asked=""):
         kind, words = answer["type"], answer["when"].strip(" .\"'")
     except (ValueError, KeyError):      # cut off half-way: nothing was sorted
         return NONE, ""
+    if said.rstrip().endswith("?") and kind not in REQUESTS:
+        return NONE, ""         # "who is this?" is a question, not a wrong number
     return kind, words if words.lower() in said.lower() else ""     # never a day they did not say
 
 
@@ -177,6 +190,105 @@ def close_by(kind, words, now):
 def needs_person(kind, state, red_flag=None):
     """A person has to act on it, or the borrower did not sound well enough for their word to be firm."""
     return TYPES[kind].person or state in ("distressed", "resigned") or red_flag is not None
+
+
+# ---------------------------------------------------------------- agreeing a ticket with the borrower
+
+# Fixed lines: the reply model never writes about a ticket.
+SHALL_I = "Shall I note that?"
+WHICH_DAY = "Thank you. Which day will you pay?"
+NOT_NOTED = "All right, I have not noted that. What would suit you instead?"
+
+YES = {"yes", "yeah", "yep", "yup", "ok", "okay", "sure", "correct", "fine", "alright", "right", "agreed", "absolutely",
+       "definitely", "perfect"}
+WITH_YES = set("please do that that's is it's it note the thank thanks you go ahead will i so for me by on of course "
+               "works great good all sounds just can ava and then".split()) | set(DAYS) | {"today", "tomorrow"}
+NO = {"no", "nope", "not", "don't", "wrong"}
+
+
+@dataclass(frozen=True)
+class Offer:
+    kind: str
+    said: str               # the borrower's words it came from
+    close_by: datetime
+    line: str               # what Ava reads back
+
+
+def spoken(moment, now):
+    """A day the way Ava says it."""
+    days = (moment.date() - now.date()).days
+    return {0: "today", 1: "tomorrow"}.get(days) or f"{moment:%A} {moment.day} {moment:%B}"
+
+
+def read_back(kind, close, now):
+    clock = f"{close.hour % 12 or 12}{f':{close:%M}' if close.minute else ''} {'am' if close.hour < 12 else 'pm'}"
+    return f"{TYPES[kind].read.format(day=spoken(close, now), time=clock)} {SHALL_I}"
+
+
+def says_yes(said, offer, now):
+    """Nothing but a yes, so "okay, but I lost my job" is not one. A day has to be the one read back."""
+    words = set(re.findall(r"[a-z']+", said.lower()))
+    day = when(said, now)
+    return bool(words & YES) and words <= YES | WITH_YES and "?" not in said \
+        and (day is None or day.date() == offer.close_by.date())
+
+
+def says_no(said):
+    words = re.findall(r"[a-z']+", said.lower())
+    return len(words) <= 4 and bool(NO & set(words))
+
+
+class Closing:
+    """One per call. Turns what the borrower says into a ticket they agreed to."""
+
+    def __init__(self):
+        self.offer = None           # read back, not answered yet
+        self.wants_day = False      # they will pay, but have not said when
+
+    def hear(self, said, asked, may_ask, now):
+        """asked: Ava's last line. may_ask: False when the tone says not to ask for money.
+        -> (her next line, or None to let the reply model talk; the offer they just agreed to, or None)"""
+        offer, wants_day = self.offer, self.wants_day
+        self.offer, self.wants_day = None, False
+        if offer and says_yes(said, offer, now):
+            if asked == offer.line:
+                return None, offer
+            self.offer = offer      # a yes to something else, such as "are you still there?": read it again
+            return offer.line, None
+        if offer and says_no(said) and when(said, now) is None:
+            return NOT_NOTED, None
+
+        kind, words = sort(said, "" if offer else asked)
+        if when(said, now):         # only another day: it belongs to what was being discussed
+            if offer and kind == NONE:
+                kind, words = offer.kind, said
+            elif wants_day and kind in (NONE, "extension"):
+                kind, words = "promise", said
+        if kind == NONE:
+            return None, None
+        close = close_by(kind, words, now)
+        if close is None:
+            self.wants_day = may_ask
+            return (WHICH_DAY if may_ask else None), None
+        self.offer = Offer(kind, said, close, read_back(kind, close, now))
+        return self.offer.line, None
+
+
+def goodbye(ticket):
+    """After a yes. ticket: as saved, or None if it could not be."""
+    if ticket is None:
+        return "Thank you. I could not save that just now, so we may ask you again. Goodbye."
+    return f"Thank you. {'Your' if ticket['new'] else 'I have updated your'} ticket number " \
+           f"{'is ' if ticket['new'] else ''}{ticket['number']}. Goodbye."
+
+
+def greeting(line, ticket, now):
+    """The usual greeting, with the ticket a borrower already has."""
+    if ticket is None:
+        return line
+    about = f"You have an open ticket, number {ticket['number']}: {TYPES[ticket['type']].label.lower()}, " \
+            f"due {spoken(ticket['close_by'].astimezone().replace(tzinfo=None), now)}."
+    return line.replace("Is this a good time", f"{about} Is this a good time")
 
 
 # ---------------------------------------------------------------- made-up tickets for the page

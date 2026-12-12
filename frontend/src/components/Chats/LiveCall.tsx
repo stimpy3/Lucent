@@ -27,7 +27,7 @@ interface Reply {
   change: string | null;
   tone: Tone | null;
   latched: boolean;
-  /** Nobody answered, and this line was the goodbye. */
+  /** This line is the goodbye: a ticket was agreed, or nobody answered. */
   ended: boolean;
   reason: string;
 }
@@ -126,8 +126,8 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
       if (reply.latched) return void handOff(reply.reason);
       if (reply.line && reply.tone) {
         if (reply.change) add('system', reply.change);
+        if (reply.ended) return void end(reply.line, reply.tone.speed);
         await say(reply.line, reply.tone.speed);
-        if (reply.ended && !current.over) await end();
       } else {
         setPhase('listening');
       }
@@ -177,9 +177,14 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
     }
   };
 
-  const end = async () => {
+  /** Over before the goodbye is spoken, so nothing can be added to a call that is settled. */
+  const end = async (goodbye?: string, speed?: number) => {
     call.current.over = true;
     hush();
+    if (goodbye) {
+      add('agent', goodbye);
+      void speak(goodbye, speed);
+    }
     add('system', 'Call ended');
     setPhase('ended');
     setTicket(await session.stop());
@@ -262,7 +267,7 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
                 <Button size="sm" variant="alert" onClick={() => handOff('asked for a person')}>
                   Talk to a person
                 </Button>
-                <Button size="sm" variant="outline" onClick={end}>
+                <Button size="sm" variant="outline" onClick={() => end()}>
                   End call
                 </Button>
               </>

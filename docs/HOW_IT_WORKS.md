@@ -1111,6 +1111,7 @@ Notes (from the numbers above):
 - The prompt was settled on 29 other sentences (26 right). The 40 were written before the prompt and not used to change it. Run again with `python -m tests.ticket_sentences` in `backend/`; write new sentences before changing the prompt.
 - The 7 misses: two promises taken as extensions ("tonight once I get home", "by the end of this month"), two questions taken as tickets ("Who am I speaking to?", "What happens if I am late?"), "anybody from the bank I can talk to" as wrong person, a closed shop as a dispute, and "I did the transfer two days ago" as a promise.
 - That is why Ava reads the ticket back and waits for a yes before saving it.
+- Added later that day, after "Hello, who is this?" was read back as a wrong number in a test call: a question only becomes a ticket if it asks for something (a callback, a person, more time, smaller instalments). The same 40 then gave 34, but they are no longer unseen for this rule, so **33 is the number to quote**.
 - **Limits:** we wrote the sentences ourselves, in English, and typed them. Real speech through Whisper, and Hindi, will do worse. 40 sentences is a small sample: the true figure could be roughly 68% to 91%.
 
 ## 15. Built on `dev/soumil` (10 Dec)

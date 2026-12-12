@@ -111,8 +111,11 @@ Every call ends in a ticket: a new one, or an update to the borrower's open tick
 
 1. After each thing the borrower says, the reply model also sorts it into a type and copies any words for a day or time. Code turns those into a date.
 2. If there is a type and everything it needs, Ava reads it back with a fixed line: "You will pay 5,000 rupees by Friday 18 December. Shall I note that?" If only the day is missing, she asks for it.
-3. On a yes, the ticket is saved, Ava says its number and goodbye, and the call ends. On anything else, the conversation goes on.
+3. On a plain yes straight after the read-back, the ticket is saved, Ava says its number and goodbye, and the call ends. On a no, she says it was not noted and asks what would suit. On another day, she reads that back. On anything else, the conversation goes on.
 4. However a call ends, it leaves a ticket: handoff, **End call**, or no answer to two check-ins.
+5. The next call's greeting mentions the ticket they agreed to last, if it is still open.
+
+A handoff always gets its own ticket, so in the rare case that one comes just after a yes, the call leaves two.
 
 A try on 13 Dec with `qwen2.5:1.5b`: 21 of 25 sentences sorted correctly, 0.25 s each, every day and time copied correctly. Three of the four misses made a ticket out of nothing, which is why step 2 waits for a yes. We wrote the sentences ourselves, so expect less on real speech.
 

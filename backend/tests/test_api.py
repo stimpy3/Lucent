@@ -8,9 +8,16 @@ from fastapi.testclient import TestClient
 
 from api.app import create_app
 from api.sessions import Sessions
-from lucent import llm
+from lucent import llm, tickets
 from lucent.model import SR, Detector
 from lucent.store import Store
+
+
+@pytest.fixture(autouse=True)
+def sorting(monkeypatch):
+    """A stand-in for the model that sorts words into ticket types."""
+    monkeypatch.setattr(tickets, "sort", lambda said, asked="": ("promise", "on Friday") if "pay on Friday" in said
+                        else ("none", ""))
 
 
 def detector(p=(0.9, 0.05, 0.05)):
@@ -150,12 +157,13 @@ def test_a_reply_uses_the_words_and_the_tone(monkeypatch):
 
 def test_words_never_reach_the_decision(monkeypatch):
     runs = []
-    for ears in (None, Hears("I am in terrible distress, let me talk to a manager"), Hears("I can pay")):
+    for ears in (None, Hears("I am in terrible distress, let me talk to a manager"), Hears("I can pay"), Hears("I will pay on Friday"),
+                 Hears("Yes")):
         c, call, records = live(monkeypatch, ears)
         c.post(f"/calls/{call}/reply")
         records += send(c, call, audio(6)).json()["records"]
         runs.append([{k: v for k, v in r.items() if k not in ("ms", "trace")} for r in records])
-    assert runs[0] == runs[1] == runs[2] and runs[0][-1]["action"] == "push for payment today"
+    assert all(run == runs[0] for run in runs) and runs[0][-1]["action"] == "push for payment today"
 
 
 def never(history, tone=None):
@@ -214,6 +222,9 @@ class Notebook(Store):
 
     def ticket(self, *values):
         self.made += 1
+
+    def agreed_ticket(self, borrower):
+        return None
 
     def _write(self, sql, values):
         self.written.append((sql.split()[0:3], values))
@@ -310,3 +321,63 @@ def test_the_next_call_updates_the_ticket(store):
         numbers.append(ticket["number"])
         assert ticket["new"] is new
     assert numbers[0] == numbers[1] and len(the_ticket(c)["events"]) == 2
+
+
+# ---- Ava closes the call ----
+
+class Says:
+    """Hears the next of these each time."""
+
+    def __init__(self, *texts):
+        self.texts = list(texts)
+
+    def text(self, clip):
+        return self.texts.pop(0)
+
+
+def said(c, call, seconds=2):
+    """The borrower says the next thing -> the records, and Ava's answer."""
+    records = send(c, call, audio(seconds) + np.zeros(SR, "<f4").tobytes()).json()["records"]
+    return records, c.post(f"/calls/{call}/reply").json()
+
+
+def agreeing(store, *texts, p=(0.9, 0.05, 0.05)):
+    c = TestClient(create_app(detector(p), recognizer=Says(*texts), store=store))
+    return c, start(c, save=True)
+
+
+def test_a_promise_and_a_yes_close_the_call_with_the_ticket(store):
+    c, call = agreeing(store, "I will pay on Friday", "Yes")
+    _, first = said(c, call)
+    records, last = said(c, call)
+    assert "Shall I note that?" in first["line"] and not first["ended"]
+    assert last["line"] == "Thank you. Your ticket number is 101. Goodbye." and last["ended"]
+    assert not any(r["latched"] for r in records)
+    ended = c.post(f"/calls/{call}/stop").json()["ticket"]
+    assert (ended["type"], ended["status"], ended["words"]) == ("promise", "open", "I will pay on Friday")
+    assert the_ticket(c)["number"] == ended["number"] and c.get("/calls/latest").json()["status"] == "ended"
+    assert "You have an open ticket, number 101" in c.post("/calls?save=1").json()["greeting"]
+
+
+def test_a_no_saves_nothing(store):
+    c, call = agreeing(store, "I will pay on Friday", "No")
+    said(c, call)
+    _, answer = said(c, call)
+    assert answer["line"] == tickets.NOT_NOTED and not answer["ended"] and c.get("/tickets").json() == []
+
+
+def test_a_lock_during_the_read_back_wins(store):
+    c, call = agreeing(store, "I will pay on Friday", "Yes")
+    said(c, call)
+    send(c, call, audio(10, amplitude=1.0))         # clipped throughout: the latch closes
+    answer = c.post(f"/calls/{call}/reply").json()
+    assert answer["latched"] and answer["line"] is None and not answer["ended"]
+    c.post(f"/calls/{call}/stop")
+    assert the_ticket(c)["type"] == "handed_off"
+
+
+def test_a_handoff_gets_its_own_ticket_even_just_after_a_yes(store):
+    c, call = agreeing(store, "I will pay on Friday", "Yes")
+    said(c, call), said(c, call)
+    assert c.post(f"/calls/{call}/handoff", json={}).json()["ticket"]["type"] == "handed_off"
+    assert {t["type"] for t in c.get("/tickets").json()} == {"promise", "handed_off"}

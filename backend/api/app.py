@@ -14,7 +14,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api.sessions import Sessions, samples
 from lucent import llm, matrix
-from lucent.tickets import TYPES, close_by, needs_person
+from lucent.tickets import TYPES, close_by, goodbye, greeting, needs_person
 
 CHECK_INS = 2                   # unanswered, before the agent says goodbye
 
@@ -91,14 +91,16 @@ def create_app(det, tagger=None, recognizer=None, store=None):
         t = TYPES[ticket["type"]]
         return {**ticket, "label": t.label, "next": t.next}
 
-    def leave_ticket(call_id, s, kind):
-        """The one ticket a saved call ends in. Asking again gives the same one; None = it was not saved."""
-        if s.saved and not s.ticketed:
-            s.ticketed = True
-            words = next((line["content"] for line in reversed(s.lines) if line["role"] == "user"), "")
+    def leave_ticket(call_id, s, kind, offer=None):
+        """The one ticket a saved call ends in: the offer they agreed to, or the way it ended. Asking again gives
+        the same one, but a handoff always gets its own. None = it was not saved."""
+        if s.saved and (s.ticketed is None or kind == "handed_off" and s.ticketed != kind):
+            s.ticketed = kind
+            words = offer.said if offer else next(
+                (line["content"] for line in reversed(s.lines) if line["role"] == "user"), "")
             state, flag = s.heard
-            saved = store.ticket(call_id, llm.BORROWER, llm.OVERDUE, kind, words, state,
-                                 needs_person(kind, state, flag), close_by(kind, words, datetime.now()))
+            saved = store.ticket(call_id, llm.BORROWER, llm.OVERDUE, kind, words, state, needs_person(kind, state, flag),
+                                 offer.close_by if offer else close_by(kind, words, datetime.now()))
             s.ticket = saved and shown(saved)
         return s.ticket
 
@@ -123,10 +125,12 @@ def create_app(det, tagger=None, recognizer=None, store=None):
     def start_call(vulnerable: bool = False, pushy: bool = False, save: bool = False):
         call_id = sessions.start(vulnerable, pushy, saved=save and store is not None)
         s = sessions.get(call_id)
+        s.greeting = llm.GREETING
         if s.saved:
             store.start(call_id, llm.BORROWER, llm.OVERDUE, det.name)
-            note(call_id, s, "ai", llm.GREETING)
-        return {"id": call_id, "greeting": llm.GREETING, "handoff": llm.HANDOFF, **health()}
+            s.greeting = greeting(llm.GREETING, store.agreed_ticket(llm.BORROWER), datetime.now())
+            note(call_id, s, "ai", s.greeting)
+        return {"id": call_id, "greeting": s.greeting, "handoff": llm.HANDOFF, **health()}
 
     @app.get("/calls/latest")
     def latest():
@@ -156,8 +160,9 @@ def create_app(det, tagger=None, recognizer=None, store=None):
 
     @app.post("/calls/{call_id}/reply")
     def reply(call_id: str):
-        """The agent's next line, in the tone the matrix chose. A locked call gets none: the model is not asked,
-        and a line it was already writing is thrown away."""
+        """The agent's next line, in the tone the matrix chose: about a ticket if the words call for one, else from the
+        reply model. A locked call gets none: the model is not asked, and a line it was already writing is thrown
+        away."""
         if recognizer is None:
             raise HTTPException(503, "speech recognition is not set up: run python -m lucent.asr")
         with sessions.lock:
@@ -168,12 +173,19 @@ def create_app(det, tagger=None, recognizer=None, store=None):
         if clip is not None:
             with asr_lock:
                 text = recognizer.text(clip)
+            asked = s.lines[-1]["content"] if s.lines else s.greeting
             if text:
                 s.check_ins = 0
                 s.lines.append({"role": "user", "content": text})
                 note(call_id, s, "cust", text)
-            if not guard.latched:
-                line = llm.reply(s.lines, tone.tone) if text else llm.NOT_HEARD
+            if not text:
+                line = llm.NOT_HEARD
+            elif not guard.latched:
+                line, agreed = s.closing.hear(text, asked, "do not ask for money" not in tone.tone, datetime.now())
+                if agreed and not guard.latched:
+                    line, ended = goodbye(leave_ticket(call_id, s, agreed.kind, agreed)), True
+                elif line is None and not guard.latched:
+                    line = llm.reply(s.lines, tone.tone)
         elif tone is matrix.CHECK_IN:
             s.check_ins += 1
             ended = s.check_ins > CHECK_INS
@@ -212,7 +224,7 @@ def create_app(det, tagger=None, recognizer=None, store=None):
         if s.saved:
             if not locked:
                 note(call_id, s, "sys", "Call ended")
-            elif not s.ticketed:        # it locked, but the screen went away before it could say so
+            elif s.ticketed != "handed_off":        # it locked, but the screen went away before it could say so
                 store.handed_off(call_id, s.clock(), s.call.guard.reason)
             store.end(call_id)
         return {"turn": turn, "ticket": leave_ticket(call_id, s, "handed_off" if locked else "no_outcome")}
