@@ -151,11 +151,12 @@ Spec: [SPEC-demo.md, Tickets](../docs/SPEC-demo.md#tickets-proposed-13-dec-not-b
 
 ## Phase G: calls
 
-- [ ] **18. Every call leaves a ticket** (M, needs: 15, 17)
+- [x] **18. Every call leaves a ticket** (M, needs: 15, 17)
   - A handoff, **End call**, no answer to two check-ins, and a closed tab each make or update a ticket. The Ticket card sits at the top of the pane: number, type, close by, status, and whether it is new or updated. The sample chats show theirs.
   - Done when: each ending leaves exactly one ticket, and a handoff ticket carries the reason and needs a person.
   - Check: one test per ending; all of them once in the browser.
-  - Files: `api/app.py`, `Chats/TicketCard.tsx`, `Chats/LiveCall.tsx`, `Chats/samples.ts`, `tests/test_api.py`
+  - Files: `api/app.py`, `api/sessions.py`, `lucent/store.py`, `Chats/TicketCard.tsx`, `Chats/LiveCall.tsx`, `Chats/ChatsPage.tsx`, `lib/tickets.ts`, `lib/dev/use-dev-session.ts`, `tests/test_api.py`, `tests/conftest.py`
+  - Status 13 Dec: done. Two unanswered check-ins now end the call with a goodbye. If the call locks and the page closes before it can say so, it still gets a handed-off ticket. Until task 19, a call that is not handed off is always "No outcome", whatever the borrower said. Checked in the browser: End call, the button, silence, a closed tab, a reload, and the database stopped. The voice lock is checked by a test only.
 
 - [ ] **19. Ava closes the call** (M, needs: 18)
   - The read-back, the yes, the ticket number, goodbye, and the end of the call, all fixed lines at the current tone's speed. She asks for the day when only that is missing. An open ticket is mentioned at the start of the next call.

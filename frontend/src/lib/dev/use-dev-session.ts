@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { API } from '@/config';
 import { post } from '@/lib/api';
+import type { Ticket } from '@/lib/tickets';
 import { concat, openMic, SAMPLE_RATE } from './mic';
 import type { CallInfo, DevEngine, DevRecord } from './types';
 
@@ -48,20 +50,36 @@ export function useDevSession(listeners: Listeners = {}) {
   /** Changes on every start and stop, so late replies from an old run are dropped. */
   const run = useRef(0);
 
-  const stop = useCallback(() => {
+  /** Ends the call. Returns the ticket it left, or null if none was saved. */
+  const stop = useCallback(async () => {
     run.current++;
     close.current?.();
     close.current = null;
-    if (callId.current) post(`calls/${callId.current}/stop`).catch(() => {});
+    const id = callId.current;
     callId.current = null;
     setRunning(false);
+    if (!id) return null;
+    return post<{ ticket: Ticket | null }>(`calls/${id}/stop`).then(
+      ({ ticket }) => ticket,
+      () => null,
+    );
   }, []);
 
-  useEffect(() => stop, [stop]);
+  useEffect(() => {
+    // A closed tab never unmounts, so the call is ended from here.
+    const leave = () => {
+      if (callId.current) navigator.sendBeacon(`${API}/calls/${callId.current}/stop`);
+    };
+    window.addEventListener('pagehide', leave);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      void stop();
+    };
+  }, [stop]);
 
   const start = useCallback(
     async (options: CallOptions, startMuted = false): Promise<CallInfo | null> => {
-      stop();
+      void stop();
       const id = run.current;
       muted.current = startMuted;
       setRunning(true);

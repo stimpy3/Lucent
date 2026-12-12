@@ -9,7 +9,9 @@ import { cn } from '@/lib/cn';
 import type { DevRecord, Tone } from '@/lib/dev/types';
 import { useDevSession } from '@/lib/dev/use-dev-session';
 import { hush, speak } from '@/lib/speak';
+import type { Ticket } from '@/lib/tickets';
 import { RightPane, WITH_PANE } from './RightPane';
+import { TicketCard } from './TicketCard';
 
 interface Line {
   from: 'agent' | 'borrower' | 'system';
@@ -25,6 +27,8 @@ interface Reply {
   change: string | null;
   tone: Tone | null;
   latched: boolean;
+  /** Nobody answered, and this line was the goodbye. */
+  ended: boolean;
   reason: string;
 }
 
@@ -32,6 +36,7 @@ interface SavedCall {
   started_at: string;
   status: 'ai' | 'human' | 'ended';
   latch_reason: string | null;
+  ticket: Ticket | null;
   lines: { at_s: number; speaker: 'ai' | 'cust' | 'sys'; text: string }[];
 }
 
@@ -70,8 +75,8 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
     over: true,
     busy: false,
     turn: false,
-    checkedIn: false,
   });
+  const [ticket, setTicket] = useState<Ticket | null>();
   const list = useRef<HTMLUListElement | null>(null);
 
   const add = (from: Line['from'], text: string, alert?: boolean) => {
@@ -106,7 +111,7 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
     add('agent', current.handoff);
     void speak(current.handoff);
     await post(`calls/${current.id}/handoff`, { reason }).catch(() => {});
-    session.stop();
+    setTicket(await session.stop());
   };
 
   const answer = async () => {
@@ -122,6 +127,7 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
       if (reply.line && reply.tone) {
         if (reply.change) add('system', reply.change);
         await say(reply.line, reply.tone.speed);
+        if (reply.ended && !current.over) await end();
       } else {
         setPhase('listening');
       }
@@ -136,12 +142,10 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
     const { current } = call;
     if (current.over) return;
     if (record.latched) return void handOff(record.reason ?? 'safety latch');
-    if (record.speech) current.checkedIn = false;
     if (record.turn) current.turn = true;
     const quiet = !record.speech && !record.skipped;
-    const noAnswer = record.red_flag === 'no_response' && !current.checkedIn;
+    const noAnswer = record.red_flag === 'no_response';
     if (current.busy || !quiet || !(current.turn || noAnswer)) return;
-    if (!current.turn) current.checkedIn = true; // one check-in per silence
     void answer();
   };
 
@@ -152,6 +156,7 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
     call.current.started = Date.now();
     setLines([]);
     setLockedBecause(null);
+    setTicket(undefined);
     setPhase('starting');
     const info = await session.start({ pushy: true, save: true }, true);
     if (!info) return setPhase('idle');
@@ -163,7 +168,6 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
       over: false,
       busy: false,
       turn: false,
-      checkedIn: false,
     };
     call.current = now;
     try {
@@ -173,12 +177,12 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
     }
   };
 
-  const end = () => {
+  const end = async () => {
     call.current.over = true;
     hush();
-    session.stop();
     add('system', 'Call ended');
     setPhase('ended');
+    setTicket(await session.stop());
   };
 
   useEffect(
@@ -196,6 +200,7 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
         setPhase('saved');
         setSaved(saved);
         setLockedBecause(saved.latch_reason);
+        setTicket(saved.ticket);
         setLines(
           saved.lines.map(({ at_s, speaker, text }) => ({
             from: SPEAKERS[speaker],
@@ -298,7 +303,9 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
           speed: locked ? undefined : last?.tone?.speed,
           why: lockedBecause ?? last?.reason ?? heard?.reason,
         }}
-      />
+      >
+        <TicketCard ticket={ticket} />
+      </RightPane>
     </div>
   );
 }

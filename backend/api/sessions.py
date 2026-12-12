@@ -23,6 +23,9 @@ class Session:
         self.answered = 0                       # turns the agent has replied to
         self.lines = []                         # what was said, for the reply model only
         self.tone = "calm"                      # of the last reply
+        self.heard = None, None                 # state and red flag of the last speaking second
+        self.check_ins = 0                      # in a row without an answer
+        self.ticketed, self.ticket = False, None        # what the call ended in, once it has
 
     def clock(self):
         """Seconds since the call started."""
@@ -34,7 +37,11 @@ class Session:
         extra = len(self.audio) - KEPT_S * SR
         if extra > 0:
             self.audio, self.start_s = self.audio[extra:], self.start_s + extra / SR
-        return self.call.feed(x, self.requested)
+        records = self.call.feed(x, self.requested)
+        for r in records:
+            if "reading" in r:
+                self.heard = r["reading"]["state"], r["reading"].get("red_flag")
+        return records
 
     def unanswered(self):
         """The audio of the borrower's turns since the agent last replied, or None."""

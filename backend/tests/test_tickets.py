@@ -1,15 +1,13 @@
 """Ticket types, closing dates, and what is done with the model's answer. How well the model sorts is
 measured separately: python -m tests.ticket_sentences"""
 from datetime import datetime
-from pathlib import Path
 
-import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
 from api.app import create_app
 from lucent import llm
-from lucent.store import URL, Store
+from lucent.store import Store
 from lucent.tickets import NONE, SPOKEN, TYPES, close_by, needs_person, samples, sort, when
 
 MONDAY = datetime(2026, 12, 14, 10, 0)
@@ -107,21 +105,7 @@ def test_a_promise_is_only_firm_from_someone_who_sounded_well(kind, state, flag,
     assert needs_person(kind, state, flag) is expected
 
 
-# ---- saving, in a schema of its own in the demo's Postgres. Skipped if it is not running. ----
-
-@pytest.fixture
-def store():
-    with_schema = f"{URL}?options=-csearch_path%3Dlucent_test"
-    if not Store().ready():
-        pytest.skip("needs docker compose up -d")
-    with psycopg.connect(URL, autocommit=True) as db:
-        db.execute("drop schema if exists lucent_test cascade")
-        db.execute("create schema lucent_test")
-        with psycopg.connect(with_schema) as inside:
-            inside.execute((Path(__file__).parent.parent / "db/schema.sql").read_text())
-        yield Store(with_schema)
-        db.execute("drop schema lucent_test cascade")
-
+# ---- saving: the store fixture is in conftest.py ----
 
 def promise(store, call_id, words="on Friday", person=False, kind="promise", borrower="Demo borrower"):
     store.start(call_id, borrower, 5000, "stand-in")
@@ -135,6 +119,11 @@ def test_a_second_call_about_the_same_thing_updates_the_ticket(store):
     assert saved["close_by"] == datetime(2026, 12, 19, 23, 59).astimezone() and saved["words"] == "on Saturday"
     assert [(e["what"], e["call_id"], e["words"]) for e in saved["events"]] == [
         ("made", "a", "on Friday"), ("updated", "b", "on Saturday")]
+
+
+def test_a_silent_call_keeps_the_earlier_words(store):
+    promise(store, "a", kind="no_outcome", words="I will see")
+    assert promise(store, "b", kind="no_outcome", words="")["words"] == "I will see"
 
 
 def test_another_type_or_borrower_gets_its_own_ticket(store):

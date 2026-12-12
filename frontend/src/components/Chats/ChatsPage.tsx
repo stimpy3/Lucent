@@ -1,12 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChatLine } from '@/components/ui/ChatLine/ChatLine';
 import { Tag } from '@/components/ui/Tag/Tag';
+import { get } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import type { Ticket } from '@/lib/tickets';
 import { LiveCall } from './LiveCall';
 import { RightPane, WITH_PANE } from './RightPane';
 import { SAMPLES, type SampleChat } from './samples';
+import { TicketCard } from './TicketCard';
 
 const PANEL = 'rounded-card border border-line bg-surface';
 const LIVE = 'live';
@@ -47,6 +50,12 @@ function Sample({ chat }: { chat: SampleChat }) {
 
 export function ChatsPage() {
   const [open, setOpen] = useState(LIVE);
+  const [tickets, setTickets] = useState<Ticket[] | null>(null);
+  useEffect(() => {
+    get<Ticket[] | null>('tickets')
+      .then(setTickets)
+      .catch(() => {}); // without them, the card says so
+  }, []);
   const sample = SAMPLES.find(({ id }) => id === open);
 
   return (
@@ -74,7 +83,9 @@ export function ChatsPage() {
       {sample && (
         <div className={WITH_PANE}>
           <Sample chat={sample} />
-          <RightPane voice={sample.voice} sample />
+          <RightPane voice={sample.voice} sample>
+            <TicketCard ticket={tickets?.find((t) => t.sample && t.borrower_name === sample.name) ?? null} />
+          </RightPane>
         </div>
       )}
       {/* Stays mounted, so opening a sample does not drop the call. */}

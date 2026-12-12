@@ -71,14 +71,16 @@ class Store:
                     "where call_id = %s", (call_id,))
 
     def latest(self):
-        """The last call and its lines, or None if there is none or the database is stopped."""
+        """The last call with its lines and its ticket, or None if there is none or the database is stopped."""
         try:
             with self._connect() as db:
                 call = db.execute("select call_id, started_at, status, latch_reason from call "
                                   "order by started_at desc limit 1").fetchone()
                 return call and {**call, "lines": db.execute(
                     "select at_s, speaker, text from transcript_line where call_id = %s order by line_id",
-                    (call["call_id"],)).fetchall()}
+                    (call["call_id"],)).fetchall(), "ticket": db.execute(
+                    "select t.*, e.what = 'made' as new from ticket_event e join ticket t using (number) "
+                    "where e.call_id = %s order by e.event_id desc limit 1", (call["call_id"],)).fetchone()}
         except psycopg.Error as e:
             log.warning("no saved call: %s", str(e).splitlines()[0])
             return None
@@ -97,8 +99,8 @@ class Store:
             if old:
                 if old["status"] == "needs person":
                     row["status"] = old["status"]
-                saved = db.execute("update ticket set words = %(words)s, state = %(state)s, status = %(status)s, "
-                                   "close_by = %(close_by)s where number = %(number)s returning *",
+                saved = db.execute("update ticket set words = coalesce(nullif(%(words)s, ''), words), "
+                                   "state = %(state)s, status = %(status)s, close_by = %(close_by)s where number = %(number)s returning *",
                                    {**row, "number": old["number"]}).fetchone()
             else:
                 saved = self._insert(db, "ticket", row)
@@ -121,8 +123,8 @@ class Store:
         """Every ticket with its history, the soonest to close first, or None if the database is stopped."""
         def work(db):
             rows = {t["number"]: {**t, "events": []} for t in db.execute("select * from ticket order by close_by")}
-            for event in db.execute("select number, call_id, at, what, words, close_by from ticket_event "
-                                    "order by event_id"):
+            for event in db.execute("select number, call_id, at, what, words, close_by, latch_reason as reason "
+                                    "from ticket_event left join call using (call_id) order by event_id"):
                 rows[event.pop("number")]["events"].append(event)
             return list(rows.values())
         return self._submit(work).result()

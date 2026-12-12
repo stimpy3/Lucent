@@ -4,6 +4,7 @@ through the safety latch (lucent/latch.py). Only live calls and tickets are save
 import asyncio
 import base64
 import threading
+from datetime import datetime
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
@@ -13,7 +14,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api.sessions import Sessions, samples
 from lucent import llm, matrix
-from lucent.tickets import TYPES
+from lucent.tickets import TYPES, close_by, needs_person
+
+CHECK_INS = 2                   # unanswered, before the agent says goodbye
 
 
 class Line(BaseModel):
@@ -88,6 +91,17 @@ def create_app(det, tagger=None, recognizer=None, store=None):
         t = TYPES[ticket["type"]]
         return {**ticket, "label": t.label, "next": t.next}
 
+    def leave_ticket(call_id, s, kind):
+        """The one ticket a saved call ends in. Asking again gives the same one; None = it was not saved."""
+        if s.saved and not s.ticketed:
+            s.ticketed = True
+            words = next((line["content"] for line in reversed(s.lines) if line["role"] == "user"), "")
+            state, flag = s.heard
+            saved = store.ticket(call_id, llm.BORROWER, llm.OVERDUE, kind, words, state,
+                                 needs_person(kind, state, flag), close_by(kind, words, datetime.now()))
+            s.ticket = saved and shown(saved)
+        return s.ticket
+
     @app.get("/tickets")
     def all_tickets():
         """The soonest to close first. null = the database is stopped."""
@@ -116,7 +130,8 @@ def create_app(det, tagger=None, recognizer=None, store=None):
 
     @app.get("/calls/latest")
     def latest():
-        return store and store.latest()
+        call = store and store.latest()
+        return call and {**call, "ticket": call["ticket"] and shown(call["ticket"])}
 
     @app.post("/calls/{call_id}/audio")
     async def call_audio(call_id: str, request: Request):
@@ -149,17 +164,20 @@ def create_app(det, tagger=None, recognizer=None, store=None):
             s = sessions.get(call_id)
             guard, tone = s.call.guard, s.call.matrix.tone
             clip = None if guard.latched else s.unanswered()
-        text, line = "", None
+        text, line, ended = "", None, False
         if clip is not None:
             with asr_lock:
                 text = recognizer.text(clip)
             if text:
+                s.check_ins = 0
                 s.lines.append({"role": "user", "content": text})
                 note(call_id, s, "cust", text)
             if not guard.latched:
                 line = llm.reply(s.lines, tone.tone) if text else llm.NOT_HEARD
         elif tone is matrix.CHECK_IN:
-            line = llm.CHECK_IN
+            s.check_ins += 1
+            ended = s.check_ins > CHECK_INS
+            line = llm.NO_ANSWER if ended else llm.CHECK_IN
         with sessions.lock:
             if guard.latched:
                 line = None
@@ -171,7 +189,7 @@ def create_app(det, tagger=None, recognizer=None, store=None):
                     note(call_id, s, "sys", change)
                 note(call_id, s, "ai", line)
             return {"text": text, "line": line, "change": change, "tone": tone and tone.short, "latched": guard.latched,
-                    "reason": guard.reason}
+                    "ended": ended and line is not None, "reason": guard.reason}
 
     @app.post("/calls/{call_id}/handoff")
     def hand_off(call_id: str, body: Handoff):
@@ -183,16 +201,20 @@ def create_app(det, tagger=None, recognizer=None, store=None):
             store.handed_off(call_id, s.clock(), body.reason)
             note(call_id, s, "sys", f"Locked to a person: {body.reason}")
             note(call_id, s, "ai", llm.HANDOFF)
-        return {"latched": decision.latched, "reason": decision.reason}
+        return {"latched": decision.latched, "reason": decision.reason, "ticket": leave_ticket(call_id, s, "handed_off")}
 
     @app.post("/calls/{call_id}/stop")
     def stop_call(call_id: str):
+        """However the call ended, it leaves a ticket."""
         with sessions.lock:
             s, turn = sessions.get(call_id), sessions.stop(call_id)
+        locked = s.call.guard.latched
         if s.saved:
-            if not s.call.guard.latched:
+            if not locked:
                 note(call_id, s, "sys", "Call ended")
+            elif not s.ticketed:        # it locked, but the screen went away before it could say so
+                store.handed_off(call_id, s.clock(), s.call.guard.reason)
             store.end(call_id)
-        return {"turn": turn}
+        return {"turn": turn, "ticket": leave_ticket(call_id, s, "handed_off" if locked else "no_outcome")}
 
     return app

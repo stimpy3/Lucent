@@ -164,7 +164,7 @@ def never(history, tone=None):
 
 def test_after_the_button_the_model_is_never_asked_again(monkeypatch):
     c, call, _ = live(monkeypatch, Hears("hello"), never)
-    assert c.post(f"/calls/{call}/handoff", json={}).json() == {"latched": True, "reason": "handed off on request"}
+    assert c.post(f"/calls/{call}/handoff", json={}).json()["latched"]
     for _ in range(3):
         records = send(c, call, audio(2) + np.zeros(SR, "<f4").tobytes()).json()["records"]
         assert all(r["latched"] and r["tone"] is None for r in records)
@@ -210,7 +210,10 @@ class Notebook(Store):
     """The real store, writing its SQL into a list."""
 
     def __init__(self):
-        self.written = []
+        self.written, self.made = [], 0
+
+    def ticket(self, *values):
+        self.made += 1
 
     def _write(self, sql, values):
         self.written.append((sql.split()[0:3], values))
@@ -226,7 +229,7 @@ def test_only_a_live_call_is_saved(monkeypatch):
         c.post(f"/calls/{call}/reply")
         c.post(f"/calls/{call}/handoff", json={"reason": "asked for a person"})
         c.post(f"/calls/{call}/stop")
-        assert bool(book.written) == save
+        assert bool(book.written) == save and book.made == save
     said = [v[2:] for (_, _, table), v in book.written if table == "transcript_line"]
     assert said == [("ai", llm.GREETING), ("cust", "hello"), ("ai", "I see."),
                     ("sys", "Locked to a person: asked for a person"), ("ai", llm.HANDOFF)]
@@ -240,5 +243,70 @@ def test_a_stopped_database_does_not_break_a_call(monkeypatch):
     call = start(c, save=True)
     assert len(send(c, call, audio(2) + np.zeros(SR, "<f4").tobytes()).json()["records"]) == 3
     assert c.post(f"/calls/{call}/reply").json()["line"] == "I see."
-    assert c.post(f"/calls/{call}/stop").status_code == 200
+    stopped = c.post(f"/calls/{call}/stop")
+    assert stopped.status_code == 200 and stopped.json()["ticket"] is None
     assert c.get("/calls/latest").json() is None
+
+
+# ---- every way a call can end leaves one ticket ----
+
+DISTRESSED = (0.05, 0.05, 0.9)
+
+
+def saved_call(store, p=(0.9, 0.05, 0.05), text="I will see"):
+    c = TestClient(create_app(detector(p), recognizer=Hears(text), store=store))
+    return c, start(c, save=True)
+
+
+def the_ticket(c):
+    [ticket] = c.get("/tickets").json()
+    return ticket
+
+
+def test_ending_a_call_leaves_a_no_outcome_ticket(store, monkeypatch):
+    monkeypatch.setattr(llm, "reply", lambda history, tone=None: "I see.")
+    c, call = saved_call(store)
+    send(c, call, audio(2) + np.zeros(SR, "<f4").tobytes())
+    c.post(f"/calls/{call}/reply")
+    ticket = c.post(f"/calls/{call}/stop").json()["ticket"]         # a closed tab sends the same request
+    assert (ticket["type"], ticket["status"], ticket["words"], ticket["new"]) == ("no_outcome", "open", "I will see", True)
+    assert the_ticket(c)["number"] == ticket["number"]
+    assert c.get("/calls/latest").json()["ticket"] == ticket
+
+
+def test_the_button_leaves_one_handed_off_ticket_with_the_reason(store):
+    c, call = saved_call(store)
+    ticket = c.post(f"/calls/{call}/handoff", json={"reason": "asked for a person"}).json()["ticket"]
+    assert c.post(f"/calls/{call}/stop").json()["ticket"] == ticket and ticket["status"] == "needs person"
+    assert [(e["what"], e["reason"]) for e in the_ticket(c)["events"]] == [("made", "asked for a person")]
+
+
+def test_a_locked_call_whose_screen_went_away_is_still_handed_off(store):
+    c, call = saved_call(store, DISTRESSED)
+    send(c, call, audio(3))
+    ticket = c.post(f"/calls/{call}/stop").json()["ticket"]
+    assert (ticket["type"], ticket["state"]) == ("handed_off", "distressed")
+    assert the_ticket(c)["events"][0]["reason"] == "distress or unsure in 2 of the last 3 windows"
+    assert c.get("/calls/latest").json()["status"] == "human"
+
+
+def test_no_answer_to_two_check_ins_ends_the_call(store):
+    c, call = saved_call(store)
+    answers = []
+    for _ in range(3):
+        c.post(f"/calls/{call}/asked")
+        send(c, call, np.zeros(8 * SR, "<f4").tobytes())
+        answers.append(c.post(f"/calls/{call}/reply").json())
+    assert [a["line"] for a in answers] == [llm.CHECK_IN, llm.CHECK_IN, llm.NO_ANSWER]
+    assert [a["ended"] for a in answers] == [False, False, True]
+    assert c.post(f"/calls/{call}/stop").json()["ticket"]["type"] == "no_outcome" and the_ticket(c)
+
+
+def test_the_next_call_updates_the_ticket(store):
+    numbers = []
+    for new in (True, False):
+        c, call = saved_call(store)
+        ticket = c.post(f"/calls/{call}/stop").json()["ticket"]
+        numbers.append(ticket["number"])
+        assert ticket["new"] is new
+    assert numbers[0] == numbers[1] and len(the_ticket(c)["events"]) == 2
