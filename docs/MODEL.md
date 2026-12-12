@@ -68,7 +68,7 @@ EfficientAT `mn10_as`. All sounds are display only: the crying red flag is off (
 
 ## Reproducing
 
-Needs the datasets in `backend/data/` ([DATA.md](DATA.md)). Run from `backend/` with `python -I scripts/<name>.py`. Saved outputs are in `backend/results/`.
+Needs the datasets in `backend/data/` ([DATASETS.md](DATASETS.md)). Run from `backend/` with `python -I scripts/<name>.py`. Saved outputs are in `backend/results/`.
 
 | Step | Scripts |
 |---|---|

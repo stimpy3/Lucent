@@ -89,7 +89,7 @@ Two data sources share one record shape and the same components:
 - **Replay:** scripted calls (fictional borrowers), run through `src/lib/guard.ts`, a copy of the latch. Started with **Start scripted calls**.
 - **Live line:** one real call from the backend, which the browser reaches through `/api/lucent`. If the connection drops mid-call, the call is handed to a person. It has no transcript.
 
-Scripted only, not detected by any model: the collector tone flag, transcripts and the matched pair. Commitment credibility shows "not attempted". State is in memory, so a reload resets it. Every widget is described in [FEATURES.md](FEATURES.md). Before a file-mode demo, name the dataset in `AUDIO_CREDIT` (`src/config.ts`).
+Scripted only, not detected by any model: the collector tone flag, transcripts and the matched pair. Commitment credibility shows "not attempted". State is in memory, so a reload resets it. Before a file-mode demo, name the dataset in `AUDIO_CREDIT` (`src/config.ts`).
 
 ## Talking with Ava
 

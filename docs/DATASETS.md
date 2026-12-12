@@ -2,7 +2,7 @@
 
 Last updated 8 Dec 2026. If any other file disagrees about data, **this file wins**.
 Everything about data is here: each dataset and its licence, how emotions map to states, the locked split, and the data rules.
-The submitted Round 1 abstract (`Lucent_Abstract.md`, PDF) is a historical record and is not changed; its data plan is replaced by this file.
+The submitted Round 1 abstract ([PDF](Team_ReBased_Lucent_Round1.pdf)) is a historical record and is not changed; its data plan is replaced by this file.
 
 All data lives in `data/`, which git ignores. Never commit data or model weights trained on it.
 
@@ -14,7 +14,7 @@ All data lives in `data/`, which git ignores. Never commit data or model weights
 | RAVDESS | 1,440 acted English clips, 24 actors, 2 sentences in 8 emotions | Train, tune, test (held-out speakers); matched-text test | Reason | `data/ravdess/audio` | CC BY-NC-SA 4.0 (non-commercial) | Avoid; credit if shown |
 | BhavVani | 7,991 labelled Hindi clips (IIIT Delhi, Interspeech 2024), 7 emotions: Anger, Disgust, Enjoyment, Fear, Neutral, Sadness, Surprise | Train, tune, test (held-out speakers): the Hindi data | Reason | `data/bhavvani/audio` (16 kHz WAVs), `data/bhavvani/labels.csv` | Signed form: non-commercial, no sharing, protect identities (HF card says CC BY-NC 2.0) | **Never** |
 | Hindi SER (Kaggle, ABVV) | 3,200 Hindi clips, 8 speakers (4 F, 4 M, aged 22–24), **same 10 sentences** in 8 emotions (anger, disgust, fear, happy, neutral, sad, sarcastic, surprise) × 5 sessions. Original recordings by Vishal Bhardwaj, Dept. of Computer Science, Atal Bihari Vajpayee Vishwavidyalaya (ABVV) | Second Hindi set with clean speaker IDs, so Hindi can be split by speaker; also a **Hindi same-sentence set**. Train / tune / test by speaker | Reason, test | `data/hindi_kaggle` (`labels.csv`) | ODbL 1.0; contents © original authors | Avoid; credit if shown |
-| Basis Global Emotions (Hindi) | 857 phone-recorded Hindi clips, 47 speakers (25 F, 22 M). Access came 7 Dec | **Training only** (all 47 speakers; see section 4) | Reason | `data/basis/hi-IN` (from `scripts/extract_basis.py hi-IN`) | Basis Data License 1.0 (research and commercial OK, no redistribution) | Short excerpts only (rules in [PLAN.md](../PLAN.md)) |
+| Basis Global Emotions (Hindi) | 857 phone-recorded Hindi clips, 47 speakers (25 F, 22 M). Access came 7 Dec | **Training only** (all 47 speakers; see section 4) | Reason | `data/basis/hi-IN` (from `scripts/extract_basis.py hi-IN`) | Basis Data License 1.0 (research and commercial OK, no redistribution) | Short excerpts only (rules in [DEMO.md](DEMO.md)) |
 | MUSAN (noise only) | 930 noise recordings | Mixed into training and test audio to mimic phone calls; noise tests | Perceive | `data/musan/noise` | CC BY 4.0 | Not needed |
 | Svarah | Calm Indian-English speech from 19 states (AI4Bharat) | Test only: false alarms on Indian accents | Test | `data/svarah` | CC BY 4.0 | Avoid; credit if shown |
 | OMG-Emotion | 3,229 natural English YouTube clips (5.8 h) with human arousal/valence | **Train, tune and test** (changed 6 Dec): the only human-rated arousal/valence data we have. Re-split by YouTube video because the official splits share videos: train 113 videos / 2,354 clips, val 24 / 465, test 24 / 410 (`labels_by_video.csv`, from `scripts/split_omg_by_video.py`; arousal rescaled from 0..1 to −1..+1) | Reason, test | `data/omg_audio` | CC BY-NC-SA 3.0; audio from others' YouTube videos | **Never** |
@@ -26,7 +26,7 @@ All data lives in `data/`, which git ignores. Never commit data or model weights
 | SUBESCO | 7,000 Bengali clips, 20 speakers (SUST, Bangladesh), 10 sentences × 7 emotions | Second Indian-language matched-text set; train/tune/test by speaker | Reason, test | `data/subesco/SUBESCO` | CC BY 4.0 | Yes, with credit |
 | Indian Emotional Speech Corpus (humyn-labs) | 16 Indian-English readings of one paragraph, emotion changes sentence by sentence (happy, sad, surprised, angry); age, gender, 4 regions | Test only: Indian-English emotion and region check. Not a true matched-text set | Test | `data/indian_english_emo` | CC BY 4.0 | Yes, with credit |
 
-No team recordings: the team decided on 6 Dec not to record itself. Demo audio comes from CC BY 4.0 sets above (credited), plus Sohan's own "haan ji" demo recordings (demo only, see [PLAN.md](../PLAN.md)). Synthetic voices were tried and dropped (7 Dec).
+No team recordings: the team decided on 6 Dec not to record itself. Demo audio comes from CC BY 4.0 sets above (credited), plus Sohan's own "haan ji" demo recordings (demo only, see [DEMO.md](DEMO.md)). Synthetic voices were tried and dropped (7 Dec).
 
 **Known gap:** Indian English with the same sentence in different emotions. Status: attempted 7 Dec with Indic Parler-TTS (18 clips: Hindi, English, Marathi; calm, sad, angry); a listener could not tell the emotions apart, so not used. Report it as a gap. The model card says emotion prompts are not extensively tested for English or Hindi.
 
@@ -160,7 +160,7 @@ Rules for every licensed dataset: never put data or weights trained on licensed 
 
 | Dataset | Why not now |
 |---|---|
-| MSP-Podcast | Needs a signature from the college; too slow. Request after finals (draft email in [PLAN.md](../PLAN.md)). One signature can cover IEMOCAP too |
+| MSP-Podcast | Needs a signature from the college; too slow. Request after finals (draft email in `PLAN.md` on `main`). One signature can cover IEMOCAP too |
 | IEMOCAP | College email and possibly a professor's signature, 3–5 days or more. Licence: internal research only, no commercial use, consult SAIL before publishing results |
 | CMU-MOSEI | Official toolkit shares processed features, not raw audio (dropped 5 Dec) |
 | IITKGP-SEHSC (Hindi, named in the brief) | Only "on request" from IIT Kharagpur authors; too slow |

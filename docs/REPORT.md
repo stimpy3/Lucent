@@ -12,7 +12,7 @@ States: calm (includes cooperative), angry, distressed come from the model; stre
 
 ## 2. Data
 
-Public datasets only: CREMA-D, RAVDESS, BhavVani, Hindi SER, Basis, MaSERC, SUBESCO and OMG-Emotion for training and evaluation; Tamil sets and Svarah for testing only; MUSAN noise. Licences and use of each: [DATA.md](DATA.md). Split by speaker, 70/15/15, fixed seed; the test part has not been opened. Training audio is mixed with noise, narrowed to 300–3400 Hz and coded G.711 or AMR-NB.
+Public datasets only: CREMA-D, RAVDESS, BhavVani, Hindi SER, Basis, MaSERC, SUBESCO and OMG-Emotion for training and evaluation; Tamil sets and Svarah for testing only; MUSAN noise. Licences and use of each: [DATASETS.md](DATASETS.md). Split by speaker, 70/15/15, fixed seed; the test part has not been opened. Training audio is mixed with noise, narrowed to 300–3400 Hz and coded G.711 or AMR-NB.
 
 ## 3. Approach
 

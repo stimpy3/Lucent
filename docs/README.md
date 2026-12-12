@@ -4,7 +4,7 @@ Voice-only borrower distress detection for debt-collection calls. Lucent listens
 
 Team ReBased, Perfios × Techfest IIT Bombay, Problem 1. Finals 15–18 Dec 2026.
 
-**New here?** Read this page, then [FEATURES.md](FEATURES.md): every screen, every widget, every term. `dev/soumil` is the latest and most complete version of the product.
+**On `demo/soumil`** the product is being cut down to a small demo: read [SPEC-demo.md](SPEC-demo.md) and [the plan](../tasks/plan.md). Until that is built, the rest of this page describes `main`.
 
 ## What this branch adds since `main`
 
@@ -65,7 +65,7 @@ Team ReBased, Perfios × Techfest IIT Bombay, Problem 1. Finals 15–18 Dec 2026
 | Waiting for data | Retraining, results table, locked test run |
 | Placeholder | Ava's lines in `backend/voice_lines.json`, until the sales team's text arrives |
 
-Everything not built yet: [DELIVERABLES.md](DELIVERABLES.md#features-not-built-yet). Task by task: [PLAN.md](PLAN.md).
+Everything not built yet: [DELIVERABLES.md](DELIVERABLES.md#features-not-built-yet).
 
 ## Docs
 
@@ -74,15 +74,10 @@ Everything not built yet: [DELIVERABLES.md](DELIVERABLES.md#features-not-built-y
 | [HOW_IT_WORKS.md](HOW_IT_WORKS.md) | The whole project in plain English, every decision, challenges (10b), run log (14) |
 | [DATASETS.md](DATASETS.md) | Every dataset, the locked split, licences (wins on data) |
 | [JUDGE_QA.md](JUDGE_QA.md) | Judges' questions, research lessons, sources |
-| [../PLAN.md](../PLAN.md) | Day plan, demo rules, call scripts |
-| [FEATURES.md](FEATURES.md) | Every screen and widget, how it works, and a glossary |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Pipeline, states, actions, safety latch, server contract |
 | [MODEL.md](MODEL.md) | Training, results, limits, how to reproduce them |
-| [DATA.md](DATA.md) | Datasets, licences, the locked split |
 | [DEMO.md](DEMO.md) | What may be played, demo plan, call scripts, open work |
-| [QA.md](QA.md) | Answers for judges, sources |
-| [SPEC.md](SPEC.md) | What is being changed in the backend, and why |
-| [PLAN.md](PLAN.md) | Tasks and their status |
+| [SPEC-demo.md](SPEC-demo.md) | The minimal demo on `demo/soumil`: four screens, matrix, database |
 | [DELIVERABLES.md](DELIVERABLES.md) | What we owe the finals, its status, and what is not built |
 | [REPORT.md](REPORT.md) | Draft of the technical report |
 

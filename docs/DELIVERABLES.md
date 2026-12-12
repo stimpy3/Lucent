@@ -1,6 +1,6 @@
 # Deliverables
 
-What we owe the finals (15–18 Dec 2026), from the [problem statement](Perfios_Problem_Statement.pdf) and what we promised in our [Round 1 abstract](Team_ReBased_Lucent_Round1.pdf). Status at the end of 10 Dec. Task numbers are from [PLAN.md](PLAN.md).
+What we owe the finals (15–18 Dec 2026), from the [problem statement](Perfios_Problem_Statement.pdf) and what we promised in our [Round 1 abstract](Team_ReBased_Lucent_Round1.pdf). Status at the end of 10 Dec. Task numbers are from `docs/PLAN.md` on `main`.
 
 **Done** = works today. **Partly** = something works, not all of it. **No** = not built.
 
@@ -55,7 +55,7 @@ What we owe the finals (15–18 Dec 2026), from the [problem statement](Perfios_
 | At least one Indian language or Indian English | Partly: not yet reported on held-out data |
 | At least one simple baseline | Partly: eGeMAPS on validation only |
 | Annotation protocol and inter-annotator agreement for self-labelled data | No: applies once we record the matched set (T26) |
-| Cite every dataset and respect its licence | Done ([DATA.md](DATA.md)); repeat in the report |
+| Cite every dataset and respect its licence | Done ([DATASETS.md](DATASETS.md)); repeat in the report |
 
 ## Promised in the Round 1 abstract
 

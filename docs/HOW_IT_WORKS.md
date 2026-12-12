@@ -3,7 +3,7 @@
 Read this first if you have been away. It explains the whole project in simple words, and holds every decision (labels, latch rules, training choices, metrics) and every training run.
 
 **Update 10 Dec (branch `dev/soumil`):** notes marked "10 Dec" say where something below has changed; section 15 lists what was built. The code now sits in `backend/` (so `lucent/latch.py` below is `backend/lucent/latch.py`), `frontend/` and `docs/`.
-Only 3 other docs: [DATASETS.md](DATASETS.md) (data, split, licences), [JUDGE_QA.md](JUDGE_QA.md) (judges' questions and the research behind them), [../PLAN.md](../PLAN.md) (day plan and demo). Last updated 8 Dec 2026.
+Only 3 other docs: [DATASETS.md](DATASETS.md) (data, split, licences), [JUDGE_QA.md](JUDGE_QA.md) (judges' questions and the research behind them), [DEMO.md](DEMO.md) (demo rules and scripts). Last updated 8 Dec 2026.
 
 Research question: can borrower distress be detected from voice alone on noisy phone audio, with pressure provably blocked in code once it is detected?
 
@@ -495,10 +495,10 @@ The model is now better at recognising a calm person as calm instead of upset, w
 
 | File | What |
 |---|---|
-| [../PLAN.md](../PLAN.md) | Day-by-day plan and ticks, demo rules (what audio may be played), call scripts |
+| [DEMO.md](DEMO.md) | Demo rules (what audio may be played), call scripts |
 | [DATASETS.md](DATASETS.md) | Every dataset, the locked split, licences (wins over other files on data) |
 | [JUDGE_QA.md](JUDGE_QA.md) | Answers for judges' questions, the 12 research lessons, all sources |
-| [../Lucent_Abstract.md](../Lucent_Abstract.md) | Round 1 abstract as submitted (frozen, not updated) |
+| [Team_ReBased_Lucent_Round1.pdf](Team_ReBased_Lucent_Round1.pdf) | Round 1 abstract as submitted (frozen, not updated) |
 | `scripts/make_splits.py` | Builds the split |
 | `scripts/phone_sim.py` | Phone + noise simulator |
 | `scripts/make_phone_copies.py` | Makes the phone copies of every speech clip once |
@@ -524,7 +524,7 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | `backend/lucent/asr.py`, `dialog.py` | 10 Dec: speech recognition and Ava's fixed-line replies |
 | `backend/scripts/evaluate.py`, `backend/lucent/metrics.py` | 10 Dec: writes the results table |
 | `backend/tests/test_latch_sync.py` | 10 Dec: `latch.py` and `guard.ts` must decide alike |
-| [README.md](README.md), [FEATURES.md](FEATURES.md), [ARCHITECTURE.md](ARCHITECTURE.md), [MODEL.md](MODEL.md), [DATA.md](DATA.md), [DEMO.md](DEMO.md), [QA.md](QA.md), [SPEC.md](SPEC.md), [PLAN.md](PLAN.md), [DELIVERABLES.md](DELIVERABLES.md), [REPORT.md](REPORT.md) | 10 Dec: docs added on `dev/soumil` |
+| [README.md](README.md), [ARCHITECTURE.md](ARCHITECTURE.md), [MODEL.md](MODEL.md), [DEMO.md](DEMO.md), [DELIVERABLES.md](DELIVERABLES.md), [REPORT.md](REPORT.md) | 10 Dec: docs added on `dev/soumil` |
 
 ## 14. Training runs log (full numbers)
 
@@ -1100,4 +1100,4 @@ Notes (from the numbers above):
 | Sound tagger | Shows sounds heard. The plain crying flag stays off; the crying add-on (adult crying only, 11 Dec, section 14) hands off when its model is there |
 | Evaluation | `evaluate.py` writes the results table; test split only with `--final`. Not run on the test split |
 
-Screens and terms: [FEATURES.md](FEATURES.md). Not built yet: [DELIVERABLES.md](DELIVERABLES.md#features-not-built-yet).
+Not built yet: [DELIVERABLES.md](DELIVERABLES.md#features-not-built-yet).

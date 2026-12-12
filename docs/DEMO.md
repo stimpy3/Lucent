@@ -35,7 +35,7 @@ Read this before building, recording or presenting anything.
 - `AUDIO_CREDIT` set in `frontend/src/config.ts`.
 - Backup video on two devices.
 - Consent forms for every recorded voice.
-- Read [QA.md](QA.md).
+- Read [JUDGE_QA.md](JUDGE_QA.md).
 
 ## Call scripts
 
