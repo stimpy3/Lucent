@@ -55,6 +55,7 @@ The numbers are the ones already in `latch.py`, `policy.py`, `brief_states.py` a
 | Stressed | slow down and empathise | slower, reassuring, one question at a time | 0.85 |
 | Angry | slow down and empathise | slower, apologetic, let them finish | 0.85 |
 | Resigned | slow down and empathise | slowest, gentle, no request for money | 0.8 |
+| One distressed or unsure second (a second one hands off) | slow down and empathise | slower, reassuring, no request for money | 0.85 |
 | Any of those three for 20 speaking seconds | offer restructuring | apologetic, offer a later date or smaller instalments | 0.85 |
 | Calm again, under 10 s | stay on the tense row | same as before | same |
 | Calm again, next 60 calm s | continue | warm, no persistence | 1.0 |
@@ -70,7 +71,8 @@ The numbers are the ones already in `latch.py`, `policy.py`, `brief_states.py` a
 | Asked for | The **Talk to a person** button |
 | Error in the guard, or a dropped connection | Fails towards a person |
 
-- `latch.py` and `policy.py` stay as they are and still make every decision. A new `matrix.py` only turns their result into a tone and a speed, and gives the Matrix screen its rows.
+- `latch.py` and `policy.py` stay as they are and still make every decision. `matrix.py` only turns their result into a tone and a speed. Live calls and the Matrix screen run through the same class in it.
+- Poor audio drops the persistent tone at once.
 - "Warn about consequences" is never requested in this version.
 
 **Changed from the PDF, because you asked for no transcript in the decision:**

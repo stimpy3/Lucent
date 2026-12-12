@@ -72,6 +72,12 @@ def test_bad_input_has_one_error_shape(client):
         assert set(response.json()) == {"error"}
 
 
+def test_the_matrix_screen_gets_its_rows_and_can_run_them(client):
+    assert len(client.get("/matrix").json()["tones"]) == 10
+    seconds = client.post("/matrix/run", json={"inputs": ["angry", "distressed", "distressed"]}).json()["seconds"]
+    assert [s["latched"] for s in seconds] == [False, False, True]
+
+
 def test_a_stopped_call_is_gone(client):
     call = start(client)
     client.post(f"/calls/{call}/stop")

@@ -56,17 +56,19 @@ Sizes: S = 1–2 files, M = 3–5. Deleted files are not counted. "Checks pass" 
 
 ## Phase C: decide
 
-- [ ] **7. Matrix rules** (M, needs: 6)
+- [x] **7. Matrix rules** (M, needs: 6)
   - `matrix.py` holds the spec's tone and handoff rows and `tone_for()`. Each call record gains its tone. `GET /matrix` returns the rows and `POST /matrix/run` runs a list of states through the real ladder and latch.
   - Done when: every row gives the tone in the spec, "distressed, distressed" returns a locked handoff, and nothing after it unlocks.
   - Check: one test per row.
   - Files: `lucent/matrix.py`, `lucent/pipeline.py`, `api/app.py`, `tests/test_matrix.py`
+  - Status 13 Dec: done. Added a row the spec missed: one distressed or unsure second. Readings, actions and locks are unchanged on a fixed synthetic clip.
 
-- [ ] **8. Matrix screen** (S, needs: 3, 7)
+- [x] **8. Matrix screen** (S, needs: 3, 7)
   - The table from `GET /matrix`, and a strip of state buttons that shows the tone, action and lock for each second.
   - Done when: clicking angry for 20 s reaches "offer restructuring", and two distressed seconds show the lock. Crying is marked off when its files are missing.
   - Check: by hand in the browser.
   - Files: `app/matrix/page.tsx`, `Matrix/MatrixPage.tsx`, `layout/TopBar.tsx`
+  - Status 13 Dec: done. The button and lost-connection handoff is marked "not built yet"; task 12 turns it on (`rows()` in `matrix.py`).
 
 - [ ] **9. Five scores** (M, needs: 6)
   - The stressed and resigned rules also return a strength from 0 to 1, where 0.5 is where they fire. Records carry all five scores, and Dev shows them.

@@ -18,6 +18,13 @@ def test_unknown_requested_action_is_ignored_not_fatal():
     assert record["ladder"]["proposed"] == "nonsense"
 
 
+def test_each_second_carries_its_tone():
+    call = calm_call()
+    records = call.feed(tone(0.2, 4), requested="push for payment today")
+    assert [r["tone"]["id"] for r in records] == ["calm", "calm", "persistent", "persistent"]
+    assert records[-1]["tone"]["speed"] == 1.1
+
+
 def test_faint_noise_after_silence_is_not_speech():
     call = calm_call()
     call.feed(np.zeros(4 * SR, np.float32))          # digital silence: the noise floor drops very low

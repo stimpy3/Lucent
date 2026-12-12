@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api.sessions import Sessions, samples
-from lucent import llm
+from lucent import llm, matrix
 
 
 class Line(BaseModel):
@@ -23,6 +23,10 @@ class Line(BaseModel):
 class Said(BaseModel):
     audio: str                  # base64 of 16 kHz float32
     history: list[Line] = []
+
+
+class Seconds(BaseModel):
+    inputs: list[Literal[tuple([*matrix.INPUTS, *matrix.SKIPPED])]]
 
 
 def create_app(det, tagger=None, recognizer=None):
@@ -57,6 +61,16 @@ def create_app(det, tagger=None, recognizer=None):
             return {"text": "", "reply": "Sorry, I did not catch that."}
         history = [line.model_dump() for line in body.history]
         return {"text": text, "reply": llm.reply([*history, {"role": "user", "content": text}])}
+
+    # ---- the Matrix screen ----
+
+    @app.get("/matrix")
+    def matrix_rows():
+        return matrix.rows(crying=sessions.cry is not None)
+
+    @app.post("/matrix/run")
+    def matrix_run(body: Seconds):
+        return {"seconds": matrix.run(body.inputs)}
 
     # ---- calls: audio in, one record per second out ----
 

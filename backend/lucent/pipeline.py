@@ -1,7 +1,7 @@
 """Live pipeline for one call: audio in, action out.
 
     borrower audio (16 kHz) -> every 1 s: the emotion model on the last 3 s (lucent/model.py)
-    -> reading -> stressed and resigned rules -> action ladder -> CallGuard -> action
+    -> reading -> stressed and resigned rules -> the matrix (ladder, latch, tone) -> action and tone
 
 Decisions in this file (plain words in docs/ARCHITECTURE.md):
 - Turns: loudness is checked per 0.1 s frame against the call's own noise floor; a quiet run of 0.5 s or
@@ -20,9 +20,8 @@ import numpy as np
 
 from lucent.brief_states import BriefStates
 from lucent.flags import RedFlags, poor_audio
-from lucent.latch import CallGuard
+from lucent.matrix import Matrix
 from lucent.model import MODEL_STATES, SR, Detector, phone_line, rounded
-from lucent.policy import ActionLadder
 
 UPDATE_S = 1.0          # one reading per second
 CONTEXT_S = 3.0         # what the model sees each time
@@ -70,7 +69,7 @@ class Call:
     """One call. feed() audio as it arrives; it returns one record per new second of audio.
 
     Record: t (s), speech, and when speaking: p (raw P calm/angry/distressed), arousal, valence (-1..+1),
-    reading (what the latch got), action, allowed (actions the UI may offer), latched, reason, ms.
+    reading (what the latch got), action, tone (id, tone, speed; None once locked), allowed (actions the UI may offer), latched, reason, ms.
     A turn = a run of speaking seconds; when it ends (a silent second, or finish()), the record also
     carries turn = {start, end, state, confidence}: the state from the turn's averaged, scaled readings."""
 
@@ -82,7 +81,8 @@ class Call:
         if cry is not None and (tagger is None or not hasattr(det, "fx")):
             raise ValueError("the crying add-on needs the sound tagger and an emotion2vec+ engine")
         self.cry_run = 0            # speaking seconds in a row with crying (CRY_CUT or the add-on)
-        self.guard = CallGuard(vulnerable)
+        self.matrix = Matrix(vulnerable)    # proposes, decides and picks the tone
+        self.guard = self.matrix.guard
         self.audio = np.zeros(0, np.float32)
         self.done = 0               # samples already turned into readings
         self.hidden = None
@@ -92,7 +92,6 @@ class Call:
         self.frames_db = deque(maxlen=600)   # loudness of the last 60 s of 0.1 s frames (noise floor)
         self.brief = BriefStates()   # the brief's 5 states: stressed and resigned are rules on top
         self.flags = RedFlags()       # no answer to a question, sudden calm after anger
-        self.ladder = ActionLadder()  # proposes slow down / offer restructuring; the guard decides (9 Dec)
 
     def asked(self):
         """The agent just asked something: a long silence from here is a red flag."""
@@ -168,6 +167,8 @@ class Call:
                 trace.update(p_scaled=rounded(self.det.scaled(p)), m=self.det.m)
         else:
             self._silent(rec)
+        tone = self.matrix.tone
+        rec["tone"] = tone and {"id": tone.id, "tone": tone.tone, "speed": tone.speed}
         if pause or not rec["speech"]:      # the borrower paused or stopped: the turn ends here
             tr = self._close_turn()
             if tr:
@@ -215,13 +216,10 @@ class Call:
         brief = self.brief.step(r["state"], ar, va, speech_db)
         if brief["state"] != r["state"]:     # a rule state: the latch must hear it too
             r = dict(r, state=brief["state"])
-        proposal, why = self.ladder.step(brief["state"], requested)
-        d = self.guard.step(r, proposal)
+        d, ladder = self.matrix.hear(r, requested)
         self.turn.append((self.t, p))
         rec.update(p=[round(float(x), 3) for x in p], tags=tags, arousal=ar, valence=va, reading=r, brief=brief,
-                   # getattr: an unknown requested string passes through; the guard ignores it
-                   ladder={"level": self.ladder.level, "proposed": getattr(proposal, "value", proposal), "why": why},
-                   action=d.action.value, allowed=sorted(a.value for a in d.allowed), latched=d.latched,
+                   ladder=ladder, action=d.action.value, allowed=sorted(a.value for a in d.allowed), latched=d.latched,
                    reason=d.reason)
         return p
 
@@ -239,7 +237,7 @@ class Call:
         if self._crying(tags, crying):
             reading["red_flag"] = "crying"
         rec.update(speech=False, skipped="poor audio", audio_problem=problem)
-        self._skip(rec, self.guard.step(reading))
+        self._skip(rec, self.matrix.skip(reading))
 
     def _silent(self, rec):
         """No speech. The latch is stepped only if the silence itself is a red flag."""
@@ -247,7 +245,7 @@ class Call:
         decision = None
         if flag:
             rec["red_flag"] = flag
-            decision = self.guard.step({"state": None, "red_flag": flag})
+            decision = self.matrix.skip({"state": None, "red_flag": flag})
         self._skip(rec, decision)
 
     def _skip(self, rec, decision):

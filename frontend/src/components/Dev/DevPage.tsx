@@ -262,6 +262,11 @@ function Stages({
       </Stage>
 
       <Stage id="action" step={16}>
+        {record?.tone && (
+          <p className="text-xs">
+            Tone: <strong>{record.tone.tone}</strong> · speed {record.tone.speed}
+          </p>
+        )}
         <ul className="flex flex-col gap-1 text-xs">
           {ACTIONS.map((action) => (
             <li

@@ -1,0 +1,121 @@
+"""The decision matrix: how the voice sounds -> hand off, or the tone the agent takes.
+
+The action ladder (policy.py) proposes, the safety latch (latch.py) decides, and this file turns the
+result into a tone and a speaking speed. A live call and the Matrix screen both go through `Matrix`.
+Words are never an input.
+"""
+from dataclasses import asdict, dataclass
+
+from lucent.flags import NO_RESPONSE_S
+from lucent.latch import (ALERT_NEEDED, ALERT_WINDOWS, BAD_AUDIO_LIMIT, CALM_RUN_FOR_ESCALATION,
+                          ESCALATE_CONFIDENCE, MIN_CONFIDENCE, Action, CallGuard)
+from lucent.policy import CALM_RESET_S, COOL_DOWN_S, TENSE_STEP_S, ActionLadder
+
+PUSH, SLOW = Action.PUSH_PAYMENT_TODAY, Action.SLOW_DOWN_EMPATHISE
+
+
+@dataclass(frozen=True)
+class Tone:
+    id: str
+    voice: str              # what is heard, for the Matrix screen
+    action: str
+    tone: str               # also what the reply model is told
+    speed: float            # of the spoken reply; 1 = normal
+
+
+CALM = Tone("calm", "Calm", "continue", "warm, normal", 1.0)
+PERSISTENT = Tone("persistent", f"Calm at {ESCALATE_CONFIDENCE:.0%} or more for {CALM_RUN_FOR_ESCALATION} s in a row, "
+                  "no flag, not cooling down", PUSH.value, "more persistent, politely ask for a date and amount", 1.1)
+STRESSED = Tone("stressed", "Stressed", SLOW.value, "slower, reassuring, one question at a time", 0.85)
+ANGRY = Tone("angry", "Angry", SLOW.value, "slower, apologetic, let them finish", 0.85)
+RESIGNED = Tone("resigned", "Resigned", SLOW.value, "slowest, gentle, do not ask for money", 0.8)
+UNSURE = Tone("unsure", "One distressed or unsure second", SLOW.value, "slower, reassuring, do not ask for money", 0.85)
+OFFER = Tone("offer", f"Stressed, angry or resigned for {TENSE_STEP_S} speaking seconds", Action.OFFER_RESTRUCTURING.value,
+             "apologetic, offer a later date or smaller instalments", 0.85)
+COOLING = Tone("cooling", f"Calm again, for {COOL_DOWN_S} calm s after that", "continue", "warm, no persistence", 1.0)
+CHECK_IN = Tone("check_in", f"Silent {NO_RESPONSE_S} s after a question, or suddenly quiet after anger", "no pressure",
+                "gentle, check they are still there and all right", 0.85)
+
+TONES = (CALM, PERSISTENT, STRESSED, ANGRY, RESIGNED, UNSURE, OFFER, COOLING, CHECK_IN)
+BY_STATE = {"stressed": STRESSED, "angry": ANGRY, "resigned": RESIGNED}
+
+
+def tone_for(decision, reading, cooling, before):
+    """One speaking second -> its tone, or None once the call is locked. `before` = the last one."""
+    if decision.latched:
+        return None
+    if reading.get("red_flag"):
+        return CHECK_IN
+    if decision.action is PUSH:
+        return PERSISTENT
+    if decision.action is Action.OFFER_RESTRUCTURING:
+        return OFFER
+    if decision.action is SLOW:
+        if reading["state"] == "calm" and before.action == SLOW.value:
+            return before           # calming down: the tone stays until the ladder steps back
+        return BY_STATE.get(reading["state"], UNSURE)
+    return COOLING if cooling else CALM
+
+
+class Matrix:
+    """One per call."""
+
+    def __init__(self, vulnerable=False):
+        self.guard, self.ladder = CallGuard(vulnerable), ActionLadder()
+        self.tone = CALM
+
+    def hear(self, reading, requested=None):
+        """A speaking second -> (the latch's decision, why the ladder proposed what it did)."""
+        proposal, why = self.ladder.step(reading["state"], requested)
+        decision = self.guard.step(reading, proposal)
+        self.tone = tone_for(decision, reading, self.ladder.cool_s > 0, self.tone)
+        return decision, {"level": self.ladder.level, "why": why,
+                          # getattr: an unknown requested string passes through; the guard ignores it
+                          "proposed": getattr(proposal, "value", proposal)}
+
+    def skip(self, reading):
+        """A second with nothing to judge: poor audio, or silence after a question."""
+        decision = self.guard.step(reading)
+        if decision.latched:
+            self.tone = None
+        elif reading.get("red_flag"):
+            self.tone = CHECK_IN
+        elif self.tone is PERSISTENT:       # no pressure on a voice we cannot hear
+            self.tone = CALM
+        return decision
+
+
+# ---- the Matrix screen ----
+
+INPUTS = {state: {"state": state, "confidence": 0.9} for state in ("calm", "stressed", "angry", "distressed", "resigned")}
+INPUTS["unsure"] = {"state": "calm", "confidence": MIN_CONFIDENCE - 0.1}
+SKIPPED = {"poor audio": {"state": None, "audio_ok": False}, "no answer": {"state": None, "red_flag": "no_response"}}
+
+
+def rows(crying):
+    """The whole matrix as shown. crying = whether the crying model is loaded."""
+    hold = {"id": "hold", "voice": f"Calm again, under {CALM_RESET_S} s", "action": "same as before",
+            "tone": "same as before", "speed": None}
+    tones = [asdict(t) for t in TONES]
+    tones.insert(TONES.index(COOLING), hold)
+    return {"inputs": [*INPUTS, *SKIPPED], "tones": tones, "handoffs": [
+        {"trigger": "Distressed or unsure", "off": None,
+         "rule": f"{ALERT_NEEDED} of the last {ALERT_WINDOWS} speaking seconds. Unsure is under {MIN_CONFIDENCE:.0%} confidence"},
+        {"trigger": "Unusable audio", "rule": f"{BAD_AUDIO_LIMIT} poor seconds in a row", "off": None},
+        {"trigger": "Error in the safety code", "rule": "At once", "off": None},
+        {"trigger": "Crying", "rule": "2 speaking seconds in a row", "off": None if crying else "no model files"},
+        {"trigger": "Talk to a person button, or a lost connection", "rule": "At once", "off": "not built yet"}]}
+
+
+def run(seconds):
+    """A list of inputs, one per second -> what a live call would do at each. The agent always wants to
+    ask for payment, as on a live call."""
+    matrix, out = Matrix(), []
+    for name in seconds:
+        if name in SKIPPED:
+            decision = matrix.skip(SKIPPED[name])
+        else:
+            decision, _ = matrix.hear(INPUTS[name], PUSH)
+        out.append({"input": name, "action": None if name in SKIPPED and not decision.latched else decision.action.value,
+                    "tone": matrix.tone and asdict(matrix.tone), "latched": decision.latched, "reason": decision.reason})
+    return out

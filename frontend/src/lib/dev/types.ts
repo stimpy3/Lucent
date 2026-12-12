@@ -62,6 +62,8 @@ export interface DevRecord {
   ladder?: { level: number; proposed: string | null; why: string };
   action: string | null;
   allowed?: string[];
+  /** How the agent should sound now. Null once the call is locked. */
+  tone: { id: string; tone: string; speed: number } | null;
   latched: boolean;
   reason?: string;
   ms?: number;
