@@ -6,7 +6,7 @@ Keep answers short and honest. **Lucent's outputs are estimates from the voice, 
 
 **The brief lists 7 states; why 5?** The brief allows merging with documentation. No public data labels evasive or cooperative. Hesitation is a stress cue, and voice cues for deception are unreliable (Vrij et al. 2019), so evasive counts as stressed. Cooperation shows in how two speakers adapt to each other (Lee et al. 2018), which one voice cannot show, so it counts as calm.
 
-**How do you detect stressed and resigned?** Rules against the borrower's own first seconds, because no dataset labels them. Stress raises pitch and loudness (PLOS ONE 2025 review) and sits at high energy, negative mood (Russell 1980). Resigned speech is lower and quieter (Laukka et al. 2011, real phone calls). Both block pressure; neither locks the call yet (undecided for resigned). The thresholds are not tuned and we claim no accuracy for either.
+**How do you detect stressed and resigned?** Rules against the borrower's own first seconds, because no dataset labels them. Stress raises pitch and loudness (PLOS ONE 2025 review) and sits at high energy, negative mood (Russell 1980). Resigned speech is lower and quieter (Laukka et al. 2011, real phone calls). Both are indicators only: they are shown with their reason and change no action (12 Dec). The thresholds are not tuned and we claim no accuracy for either.
 
 **Angry or distressed?** Anger alone does not hand off; angry people can still be in control. It blocks pressure and slows the bot down.
 

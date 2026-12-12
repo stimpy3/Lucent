@@ -1,0 +1,44 @@
+{
+ "crema-d": {
+  "clips": 747,
+  "sentences": 12,
+  "voice_uar": 0.534,
+  "text_best_uar": 0.353
+ },
+ "ravdess": {
+  "clips": 116,
+  "sentences": 2,
+  "voice_uar": 0.674,
+  "text_best_uar": 0.341
+ },
+ "subesco": {
+  "clips": 750,
+  "sentences": 10,
+  "voice_uar": 0.659,
+  "text_best_uar": 0.333
+ },
+ "maserc": {
+  "clips": 45,
+  "sentences": 1,
+  "voice_uar": 0.556,
+  "text_best_uar": 0.333
+ },
+ "hindi_kaggle": {
+  "clips": 250,
+  "sentences": 10,
+  "voice_uar": 0.397,
+  "text_best_uar": 0.333
+ },
+ "emota": {
+  "clips": 714,
+  "sentences": 19,
+  "voice_uar": 0.349,
+  "text_best_uar": 0.392
+ },
+ "all": {
+  "clips": 2622,
+  "sentences": 54,
+  "voice_uar": 0.512,
+  "text_best_uar": 0.356
+ }
+}

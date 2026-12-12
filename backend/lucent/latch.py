@@ -12,8 +12,10 @@ How it works, in plain words:
 - 2 bad windows out of the last 3 -> the latch closes. A crying red flag closes it at once.
 - Poor audio is skipped, like silence: it is not a bad window, but no pressure is allowed while it
   lasts. BAD_AUDIO_LIMIT poor windows with no good one between them close the latch.
-- Resigned, sudden calm after anger and silence after a question are noted and shown. They block
-  pressure but do not close the latch (whether they should is undecided; see LOCKING_*).
+- Sudden calm after anger is noted and shown. It blocks pressure but never closes the latch
+  (decided 12 Dec). Stressed and resigned are indicators only (12 Dec): the pipeline does not send them.
+- Silence after a question is only recorded (decided 12 Dec): it changes nothing, neither what is
+  allowed nor the count of calm windows.
 - Once closed: hand off to a human, every time, until the call ends. Nothing reopens it.
 - Before closing: escalation ("push for payment today", "warn about consequences") is only
   allowed after 3 calm, confident windows in a row. Angry, stressed or unsure blocks it.
@@ -46,9 +48,8 @@ class Action(str, Enum):
 ESCALATION = frozenset({Action.PUSH_PAYMENT_TODAY, Action.WARN_CONSEQUENCES})
 STATES = ("calm", "stressed", "angry", "distressed", "resigned")
 RED_FLAGS = ("crying", "sudden_calm", "no_response")
-# What closes the latch by itself. "resigned", "sudden_calm" and "no_response" are left out on purpose
-# (10 Dec): they are detected and shown, and whether they lock is undecided. Add them here and in
-# guard.ts to make them lock.
+# What closes the latch by itself. "sudden_calm" and "no_response" are left out on purpose
+# (decided 12 Dec): the first only blocks pressure, and silence does nothing.
 LOCKING_STATES = ("distressed",)
 LOCKING_FLAGS = ("crying",)
 
@@ -69,7 +70,7 @@ class Window:
     red_flag: str | None
     unsure_reason: str | None
     bad_audio: bool = False     # poor audio: skipped
-    silent: bool = False        # silence after a question: noted, nothing was heard to judge
+    silent: bool = False        # silence after a question: recorded, changes nothing
 
 
 @dataclass(frozen=True)
@@ -162,7 +163,8 @@ class CallGuard:
         if not (w.bad_audio or w.silent):       # those two are skipped, not counted as bad
             self._recent.append(w.state in LOCKING_STATES or w.state is None)
         calm = w.state == "calm" and w.confidence >= ESCALATE_CONFIDENCE and not w.red_flag
-        self._calm_run = self._calm_run + 1 if calm else 0
+        if not w.silent:      # silence does nothing: what was open stays open, and the reverse
+            self._calm_run = self._calm_run + 1 if calm else 0
 
         # 1) a locking red flag: close at once
         if w.red_flag in LOCKING_FLAGS:
@@ -182,7 +184,10 @@ class CallGuard:
             allowed |= ESCALATION
         allowed = frozenset(allowed)
 
-        if w.state in ("angry", "stressed", "distressed", "resigned") or w.state is None:
+        if w.silent:
+            default = Action.CONTINUE if self._calm_run else Action.SLOW_DOWN_EMPATHISE
+            why = "silence"
+        elif w.state in ("angry", "stressed", "distressed", "resigned") or w.state is None:
             default, why = Action.SLOW_DOWN_EMPATHISE, f"{w.state or w.unsure_reason}: slow down"
         else:
             default, why = Action.CONTINUE, "calm"

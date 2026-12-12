@@ -11,6 +11,8 @@ export interface DevEngine {
   tagger: boolean;
   /** Name of the speech recogniser, or null when Ava cannot hear words. */
   recognizer: string | null;
+  /** Name of the hosted voice service wording and speaking Ava's replies, or null for the fixed lines. */
+  voice?: string | null;
 }
 
 export interface DevTrace {

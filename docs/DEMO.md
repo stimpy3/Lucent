@@ -66,7 +66,7 @@ Takes B and E–J state the intended behaviour. Resigned and sudden calm are rul
 - [ ] Test the call desk's live line against the real server (mic and file mode)
 - [ ] Get CPU latency under 500 ms (702 ms now; first try int8 emotion2vec+)
 - [ ] Try the mic with 2–3 more people
-- [x] Vulnerable, bad-audio, resigned, silence and sudden-calm rules (the last three shown, not locked)
+- [x] Vulnerable, bad-audio, resigned, silence and sudden-calm rules (the last three shown, not locked; stressed and resigned change no action)
 - [ ] Tune those thresholds on validation and re-measure false handoffs
 - [ ] Replace Ava's placeholder lines with the sales team's
 - [ ] Pass vulnerable and "question asked" to the desk's live line

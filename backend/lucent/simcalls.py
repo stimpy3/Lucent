@@ -78,7 +78,7 @@ def build_pools(split, exclude=frozenset()):
     """speaker -> {state: [clip paths]} for people with >= 6 calm clips and some angry or distressed.
     exclude: clip paths left out (e.g. label-noise check, 8 Dec)."""
     pools = defaultdict(lambda: defaultdict(list))
-    for r in csv.DictReader(open(DATA / "splits.csv", encoding="utf-8")):
+    for r in csv.DictReader(open(DATA / os.environ.get("LUCENT_SPLITS", "splits.csv"), encoding="utf-8")):
         if r["split"] != split or r["dataset"] in SKIP or r["state"] not in STATES:
             continue
         if feat_path("clean", r["path"]).exists() and r["path"] not in exclude:

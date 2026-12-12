@@ -18,6 +18,7 @@ class Session:
         self.call = call
         self.requested = PUSH if pushy else None
         self.dialog = Dialog()
+        self.history = []      # ("ava" | "borrower", words): what the language model is told
         self.audio, self.start_s = np.zeros(0, np.float32), 0.0      # the last KEPT_S seconds
         self.answered = 0                       # turns Ava has replied to
         self.state, self.action, self.allowed = None, None, []      # state, action: last second with speech

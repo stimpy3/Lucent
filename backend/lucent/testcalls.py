@@ -12,6 +12,7 @@ Bias guards (checked by `python -I scripts/check_test_calls.py`):
   - the same clip is never used twice in a row.
 """
 import csv
+import os
 import random
 from collections import defaultdict
 from pathlib import Path
@@ -41,7 +42,7 @@ def people_of_part(part, parts_csv=None):
 def pools_for(split, people=None):
     """speaker -> {state: [clip paths]} for call-eligible people (>= 6 calm, and >= 2 angry or distressed)."""
     pools = defaultdict(lambda: defaultdict(list))
-    for r in csv.DictReader(open(DATA / "splits.csv", encoding="utf-8")):
+    for r in csv.DictReader(open(DATA / os.environ.get("LUCENT_SPLITS", "splits.csv"), encoding="utf-8")):
         if r["split"] != split or r["state"] not in STATES:
             continue
         key = (r["dataset"], r["speaker"])

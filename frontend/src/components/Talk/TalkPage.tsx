@@ -6,13 +6,16 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl/SegmentedCont
 import { StateTag } from '@/components/ui/StateTag/StateTag';
 import { Tag } from '@/components/ui/Tag/Tag';
 import { useDevSession } from '@/lib/dev/use-dev-session';
+import { RESIGNED_REASON } from '@/lib/states';
 
 type Lang = 'hi' | 'en';
 
-interface Line {
-  id: string;
-  text: string;
-  asks: boolean;
+/** What Ava says: the fixed line it is based on, the words, and their audio when the backend made it. */
+interface Spoken {
+  line: string | null;
+  say?: string;
+  audio?: string | null;
+  asks?: boolean;
 }
 
 interface Said {
@@ -25,7 +28,6 @@ interface Said {
 export function TalkPage() {
   const { running, engine, records, error, backlog, speaking, start, stop, say, send } = useDevSession();
   const [lang, setLang] = useState<Lang>('hi');
-  const [lines, setLines] = useState<Line[]>([]);
   const [log, setLog] = useState<Said[]>([]);
   const [pressure, setPressure] = useState(false);
   const [thinking, setThinking] = useState(false);
@@ -36,20 +38,15 @@ export function TalkPage() {
   const waiting = useRef(false);
   const handed = useRef(false);
 
-  useEffect(() => {
-    fetch('/voice/lines.json')
-      .then((response) => (response.ok ? response.json() : []))
-      .then(setLines)
-      .catch(() => setLines([]));
-  }, []);
-
   const speak = useCallback(
-    (id: string, note?: string) => {
-      const line = lines.find((l) => l.id === id);
-      setLog((old) => [...old, { who: 'ava', text: line?.text ?? id, note }]);
-      void say(`/voice/${id}.wav`, id, line?.asks ?? false);
+    (spoken: Spoken, note?: string) => {
+      const id = spoken.line;
+      if (!id) return;
+      setLog((old) => [...old, { who: 'ava', text: spoken.say ?? id, note }]);
+      const url = spoken.audio ? `data:audio/wav;base64,${spoken.audio}` : `/voice/${id}.wav`;
+      void say(url, id, spoken.asks ?? false);
     },
-    [lines, say],
+    [say],
   );
 
   const latest = records.at(-1);
@@ -61,8 +58,10 @@ export function TalkPage() {
   useEffect(() => {
     if (!engine || !running || greeted.current) return;
     greeted.current = true;
-    speak(`open_${lang}`);
-  }, [engine, running, lang, speak]);
+    send<Spoken>(`open?lang=${lang}`)
+      .then((answer) => answer && speak(answer))
+      .catch((e: Error) => setLog((old) => [...old, { who: 'ava', text: e.message }]));
+  }, [engine, running, lang, send, speak]);
 
   // Once the borrower has been quiet for a whole second (a short pause is not the end of a sentence),
   // and when the call locks, ask the backend what she says.
@@ -75,14 +74,14 @@ export function TalkPage() {
     if (handed.current || !(finished || fresh.some((r) => r.latched))) return;
     waiting.current = false;
     setThinking(true);
-    send<{ line: string | null; text?: string; why?: string; refused?: boolean; handoff?: boolean }>(
+    send<Spoken & { text?: string; why?: string; refused?: boolean; handoff?: boolean }>(
       `reply?lang=${lang}`,
     )
       .then((answer) => {
         if (!answer?.line) return;
         handed.current = answer.handoff ?? false;
         if (answer.text) setLog((old) => [...old, { who: 'you', text: answer.text! }]);
-        speak(answer.line, answer.refused ? `pressure refused: ${answer.why}` : answer.why);
+        speak(answer, answer.refused ? `pressure refused: ${answer.why}` : answer.why);
       })
       .catch((e: Error) => setLog((old) => [...old, { who: 'ava', text: e.message }]))
       .finally(() => setThinking(false));
@@ -114,6 +113,7 @@ export function TalkPage() {
         <p className="text-xs text-muted">
           Speak, pause, and she answers. What you say only chooses her line; how you sound decides what she may
           do. Nothing is saved.
+          {engine?.voice && ` Your voice and words are sent to ${engine.voice} to hear and answer you.`}
         </p>
       </header>
 
@@ -159,6 +159,9 @@ export function TalkPage() {
         {backlog > 2 && <Tag tone="alert">{backlog.toFixed(0)} s behind</Tag>}
         {engine && !engine.recognizer && <Tag tone="alert">speech recognition is off</Tag>}
       </p>
+      {heard?.brief?.state === 'resigned' && (
+        <p className="text-2xs text-muted">{RESIGNED_REASON}</p>
+      )}
       {error && <p className="text-xs font-bold text-alert-ink">{error}</p>}
 
       <ul className="flex flex-col gap-2" aria-label="Conversation">

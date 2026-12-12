@@ -69,6 +69,8 @@ class Dialog:
             refused = True
         if heard == "unclear":
             return say("repeat", "nothing could be made out")
+        if state == "angry" and action == "offer restructuring":     # still angry after slowing down
+            return say("restructure", "the action ladder proposes a plan")
         if state != "calm":
             return say("empathise", f"the voice sounds {state or 'unsure'}")
         if heard == "cant_pay":

@@ -5,6 +5,7 @@ Errors always look like {"error": "..."}. Requests are logged with their time. N
 unless the server was started with --save-audio.
 """
 import asyncio
+import base64
 import io
 import json
 import logging
@@ -23,7 +24,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api.live import Hub, Runner
 from api.sessions import PUSH, Sessions
+from lucent import agent
 from lucent.asr import LANGUAGES
+from lucent.dialog import LINES
 from lucent.pipeline import SR, Call
 
 log = logging.getLogger("lucent")
@@ -81,7 +84,7 @@ def as_wav(x):
 
 
 def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio=False, runs_dir=ROOT / "data" / "runs",
-               recognizer=None, store=ROOT / "data" / "promises.json"):
+               recognizer=None, store=ROOT / "data" / "promises.json", voice=None):
     app = FastAPI(title="Lucent", version="1")
     sessions = Sessions(det, tagger)
     hub = Hub()
@@ -126,7 +129,8 @@ def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio
     def health():
         return {"ok": True, "engine": det.name, "encoder": det.encoder, "device": det.dev, "m": det.m,
                 "gru": hasattr(det, "gru"), "tagger": tagger is not None,
-                "recognizer": getattr(recognizer, "name", None)}
+                "recognizer": getattr(recognizer, "name", None),
+                "voice": getattr(voice, "name", None)}
 
     # ---- calls whose audio comes over the API ----
 
@@ -159,11 +163,36 @@ def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio
             sessions.get(call_id).requested = PUSH if body.pressure else None
         return {}
 
+    def check_language(lang):
+        if lang not in LANGUAGES:
+            raise ValueError(f"lang must be one of {', '.join(LANGUAGES)}")
+
+    def spoken(s, line_id, lang):
+        """The words for this line and their audio. audio is None when the desk should play its own file
+        for the fixed line: no voice service, or it failed."""
+        words, how = agent.word(voice, line_id, lang, s.state, s.action, s.history)
+        sound = None
+        if voice is not None:
+            try:
+                sound = base64.b64encode(voice.speech(words, lang, keep=how != "model")).decode()
+            except Exception as e:  # noqa: BLE001 - no internet or no credits must not end the call
+                log.warning("no speech from %s: %s", voice.name, type(e).__name__)
+                words, how = LINES[line_id]["text"], f"fixed line: {type(e).__name__}"
+        s.history.append(("ava", words))
+        return {"line": line_id, "say": words, "audio": sound, "asks": LINES[line_id]["asks"], "worded_by": how}
+
+    @app.post("/calls/{call_id}/open")
+    def opening(call_id: str, lang: str = "hi"):
+        """Greeting, consent notice and first question. Always the fixed line."""
+        check_language(lang)
+        with sessions.lock:
+            s = sessions.get(call_id)
+        return spoken(s, f"open_{lang}", lang)
+
     @app.post("/calls/{call_id}/reply")
     def reply(call_id: str, lang: str = "hi"):
         """What Ava says now: after a finished turn, or once when the call has locked."""
-        if lang not in LANGUAGES:
-            raise ValueError(f"lang must be one of {', '.join(LANGUAGES)}")
+        check_language(lang)
         nothing = {"line": None}
         with sessions.lock:
             s = sessions.get(call_id)
@@ -175,11 +204,16 @@ def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio
         text = ""
         if clip is not None:
             with asr_lock:      # its own lock: recognition never delays the per-second updates
-                text = recognizer.text(clip, lang)
+                try:
+                    text = recognizer.text(clip, lang)
+                except Exception as e:  # noqa: BLE001 - Ava asks them to repeat
+                    log.warning("speech recognition failed: %s", type(e).__name__)
         with sessions.lock:
             answer = s.dialog.reply(text, lang, s.state, s.action, s.allowed, s.call.guard.latched,
                                     s.requested == PUSH)
-        return {**answer, "text": text, "state": s.state}
+        if text:
+            s.history.append(("borrower", text))
+        return {**answer, **spoken(s, answer["line"], lang), "text": text, "state": s.state}
 
     @app.post("/calls/{call_id}/stop")
     def stop_call(call_id: str):

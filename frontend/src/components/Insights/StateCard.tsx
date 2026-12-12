@@ -1,7 +1,13 @@
 import { Card, CardBody, CardHeader } from '@/components/ui/Card/Card';
 import { heardState } from '@/lib/apply-record';
+import { RESIGNED_REASON } from '@/lib/states';
 import { StateTag } from '@/components/ui/StateTag/StateTag';
-import type { DeskCall } from '@/types/desk';
+import type { DeskCall, State } from '@/types/desk';
+
+const RULE_REASONS: Partial<Record<State, string>> = {
+  stressed: 'More energy than at the start of the call',
+  resigned: RESIGNED_REASON,
+};
 
 export function StateCard({ call }: { call: DeskCall }) {
   const heard = call.records.findLast((r) => r.speech);
@@ -10,7 +16,9 @@ export function StateCard({ call }: { call: DeskCall }) {
   const badAudio = last?.speech === false && last.skipped === 'poor audio';
   const state = heard?.speech ? heardState(heard) : null;
   // A state the rules added: the model's confidence is about its own reading, not this.
-  const rule = heard?.speech && state !== heard.reading.state ? heard.brief?.why : undefined;
+  // The reason is said in plain words here; the Dev page shows the rule's numbers (brief.why).
+  const added = heard?.speech && state !== heard.reading.state;
+  const rule = added ? ((state && RULE_REASONS[state]) ?? heard.brief?.why) : undefined;
 
   return (
     <Card>
@@ -24,7 +32,7 @@ export function StateCard({ call }: { call: DeskCall }) {
           <>
             <div className="flex items-center gap-2">
               <StateTag state={state} />
-              <span className="font-mono text-xs text-muted">
+              <span className={rule ? 'text-xs text-muted' : 'font-mono text-xs text-muted'}>
                 {rule ?? `${Math.round(heard.reading.confidence * 100)}% confidence`}
               </span>
             </div>

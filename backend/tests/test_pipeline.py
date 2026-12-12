@@ -56,25 +56,25 @@ CALM, ANGRY = [0.9, 0.05, 0.05], [0.05, 0.9, 0.05]
 PUSH = "push for payment today"
 
 
-def test_resigned_is_shown_and_blocks_pressure_without_locking():
+def test_resigned_is_shown_but_changes_no_action():
     readings = [CALM, (0.3, 0.2)]
     call = voiced_call(readings)
     call.feed(tone(0.2, 15))                       # their normal
     readings[1] = (-0.3, -0.2)                     # now flatter and much quieter
     records = call.feed(tone(0.02, 8), requested="push for payment today")
     resigned = [r for r in records if r["brief"]["state"] == "resigned"]
-    assert resigned and resigned[0]["reading"]["state"] == "resigned"
-    assert not records[-1]["latched"] and records[-1]["action"] != "push for payment today"
+    assert resigned and resigned[0]["reading"]["state"] == "calm"    # the latch hears the model
+    assert not records[-1]["latched"] and records[-1]["action"] == PUSH
 
 
-def test_a_stressed_borrower_cannot_be_pushed():
+def test_stressed_is_shown_but_changes_no_action():
     readings = [CALM, (0.0, 0.2)]
     call = voiced_call(readings)
     call.feed(tone(0.2, 15))
     readings[1] = (0.5, -0.2)
     records = call.feed(tone(0.2, 5), requested="push for payment today")
-    assert records[-1]["reading"]["state"] == "stressed"
-    assert records[-1]["action"] != "push for payment today" and not records[-1]["latched"]
+    assert records[-1]["brief"]["state"] == "stressed" and records[-1]["reading"]["state"] == "calm"
+    assert records[-1]["action"] == PUSH and not records[-1]["latched"]
 
 
 def test_a_short_clipped_patch_is_skipped_but_stops_pressure():
@@ -93,12 +93,12 @@ def test_a_long_clipped_stretch_goes_to_a_person():
     assert not records[-2]["latched"] and records[-1]["latched"] and "poor audio" in records[-1]["reason"]
 
 
-def test_no_answer_to_a_question_is_shown_not_locked():
+def test_no_answer_to_a_question_is_only_recorded():
     call = voiced_call([CALM, (0.0, 0.2)])
-    call.feed(tone(0.2, 4))
+    before = call.feed(tone(0.2, 4))[-1]
     call.asked()
     records = call.feed(np.zeros(12 * SR, np.float32))
-    assert records[-1]["red_flag"] == "no_response" and PUSH not in records[-1]["allowed"]
+    assert records[-1]["red_flag"] == "no_response" and records[-1]["allowed"] == before["allowed"]
     assert not any(r["latched"] for r in records)
 
 

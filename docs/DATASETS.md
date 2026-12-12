@@ -40,6 +40,15 @@ No team recordings: the team decided on 6 Dec not to record itself. Demo audio c
 
 The Kaggle details sheet holds actors' names: never copy them into docs, code or slides.
 
+Added 12 Dec, **test only, after the locked test** (unheard-language checks; results in HOW_IT_WORKS.md section 14). Never trained on.
+
+| Set | What was used | Licence |
+|---|---|---|
+| Kannada emotional speech (Zenodo 6345107) | 216 clips, 6 adults (3 F, 3 M); ages 10–12 excluded | CC BY 4.0 |
+| Basis Global Emotions, Gujarati, Punjabi, Telugu | single clips only: too few per person for calls | Basis Data License 1.0 |
+| EmoDB (German, acted) | 10 actors, 535 clips | listed as CC0 by audeering (v2.0); the original download carries no formal licence |
+| CaFE (Canadian French, acted; Zenodo 1478765) | 11 actors (actor 07, aged 15, excluded) | CC BY-NC-SA 4.0 (non-commercial) |
+
 ## 2. Data rules
 
 - Split by speaker. No speaker appears in two of train, validation and test (section 4).

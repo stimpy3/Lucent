@@ -53,6 +53,12 @@ def test_a_stressed_voice_is_met_with_empathy_whatever_the_words_say():
     assert reply(text="yes sure", state="stressed")["line"] == "empathise_en"
 
 
+def test_an_angry_voice_gets_a_plan_once_the_ladder_reaches_it():
+    assert reply(text="hmm", state="angry", action="slow down and empathise")["line"] == "empathise_en"
+    assert reply(text="hmm", state="angry", action="offer restructuring")["line"] == "restructure_en"
+    assert reply(text="hmm", state=None, action="offer restructuring")["line"] == "empathise_en"   # unsure
+
+
 def test_cannot_pay_gets_a_plan():
     assert reply(text="I have no money", lang="hi")["line"] == "restructure_hi"
 

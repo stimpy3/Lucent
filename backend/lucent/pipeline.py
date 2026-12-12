@@ -19,7 +19,7 @@ Decisions in this file (plain words in docs/ARCHITECTURE.md):
   (docs/MODEL.md); 0.4 for the e2v-gru engine (calls_e2v_s42, decided 9 Dec, HOW_IT_WORKS section 14),
   its default since 11 Dec so the right m is used without typing --m.
 - Only calm / angry / distressed come from the model. Stressed and resigned are rules on top
-  (lucent/brief_states.py). Their state goes to the latch: resigned locks the call, stressed blocks pressure.
+  (lucent/brief_states.py). They are indicators only (12 Dec): they are shown and change no action.
 """
 from __future__ import annotations
 
@@ -427,9 +427,8 @@ class Call:
 
         ar, va = (None, None) if av is None else (round(float(av[0]), 3), round(float(av[1]), 3))
         brief = self.brief.step(r["state"], ar, va, speech_db)
-        if brief["state"] != r["state"]:     # a rule state: the latch must hear it too
-            r = dict(r, state=brief["state"])
-        proposal, why = self.ladder.step(brief["state"], requested)
+        # brief (stressed, resigned) is shown only (12 Dec): the latch and ladder hear the model.
+        proposal, why = self.ladder.step(r["state"], requested)
         d = self.guard.step(r, proposal)
         self.turn.append((self.t, p))
         rec.update(p=[round(float(x), 3) for x in p], tags=tags, arousal=ar, valence=va, reading=r, brief=brief,

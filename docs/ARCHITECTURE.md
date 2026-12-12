@@ -18,7 +18,9 @@ audio (file or mic, 16 kHz)
 | `lucent/flags.py` | Bad-audio check, no-response and sudden-calm flags |
 | `lucent/tagger.py` | Sound tagger (crying, sigh, cough, ...) |
 | `lucent/asr.py` | Whisper: what was said, for Ava's reply only |
-| `lucent/dialog.py` | Which fixed line Ava says next |
+| `lucent/dialog.py` | Which move Ava makes next |
+| `lucent/agent.py` | Words that move with a language model, and checks the sentence |
+| `lucent/sarvam.py` | Sarvam's speech-to-text, chat and text-to-speech |
 | `lucent/metrics.py` | CCC, UAR, recall at a false-alarm rate |
 | `api/` | FastAPI server on 127.0.0.1:8765 (`python -m api`) |
 | `scripts/evaluate.py` | The results table |
@@ -38,7 +40,7 @@ The brief lists seven states and allows merging where public data is too thin. N
 | Stressed (includes evasive) | rule | energy above their own normal, mood neutral or negative |
 | Resigned | rule | quieter and lower in energy than their own normal |
 
-The two rules compare against the borrower's own first 15 speaking seconds (three 5 s parts, the odd one dropped) and only apply while the model says calm. Thresholds are starting values, not tuned, and no labels exist to score them. **Both go to the safety latch:** either one blocks pressure. Neither locks the call; whether resigned should is undecided.
+The two rules compare against the borrower's own first 15 speaking seconds (three 5 s parts, the odd one dropped) and only apply while the model says calm. Thresholds are starting values, not tuned, and no labels exist to score them. **They are indicators only (12 Dec):** they are shown, and neither goes to the safety latch or the action ladder.
 
 ## Actions
 
@@ -49,7 +51,7 @@ The ladder asks for:
 | Borrower | Request |
 |---|---|
 | Calm | whatever the bot script wants |
-| Angry, stressed or resigned | slow down and empathise |
+| Angry | slow down and empathise |
 | Still tense after 20 speaking seconds | offer restructuring |
 | Calm again | steps down after 10 calm seconds; pressure stays off for 60 more |
 
@@ -62,7 +64,7 @@ The promise: no input produces a pressure action once distress is detected.
 - A reading is **bad** if it is distressed or unsure (missing, broken, confidence below 0.5).
 - 2 bad of the last 3 readings closes the latch. A crying red flag closes it at once.
 - Poor audio is skipped (not bad, no pressure meanwhile); 10 s of it in a row closes the latch.
-- Resigned, `sudden_calm` and `no_response` are shown and block pressure but do not close it (`LOCKING_STATES`, `LOCKING_FLAGS`). `frontend/src/lib/guard.ts` is the same latch; `tests/test_latch_sync.py` holds them together.
+- `sudden_calm` is shown and blocks pressure but never closes it; `no_response` is only recorded and changes nothing (decided 12 Dec; `LOCKING_STATES`, `LOCKING_FLAGS`). `frontend/src/lib/guard.ts` is the same latch; `tests/test_latch_sync.py` holds them together.
 - Once closed, only `hand off to a human` is possible until the call ends. Nothing reopens it.
 - Pressure needs 3 calm readings in a row, each at 0.7 or more.
 - A requested handoff, or any error inside the guard, closes it.
@@ -97,10 +99,12 @@ The browser streams the microphone to a call on the API. After the borrower has 
 
 ```
 audio → Call (model, rules, latch)  →  state, allowed actions, locked
-      → Whisper → words → intent    →  dialog.py  →  one fixed line
+      → Sarvam → words → intent     →  dialog.py  →  the move  →  agent.py (Sarvam words it)  →  Sarvam speaks
 ```
 
-**Words never reach the safety path.** The text goes only to `dialog.py`; `tests/test_api.py` checks that the records are the same with recognition on and off. `dialog.py` can only pick a pressure line if the latch's `allowed` list holds it. A request for a person, or to stop calling, hands off for the rest of the call. No language model is used. A phone line could feed the same endpoints later.
+**Words never reach the safety path.** The text goes only to `dialog.py`; `tests/test_api.py` checks that the records are the same with recognition on and off. `dialog.py` can only pick a pressure line if the latch's `allowed` list holds it. A request for a person, or to stop calling, hands off for the rest of the call. A phone line could feed the same endpoints later.
+
+**The language model only words the move (12 Dec).** It is told the move, how the voice sounds, the ladder's action and the last 8 lines of the call. The opening (consent notice) and the handoff are always fixed lines. Its sentence is checked for threats and for urgency outside the push move; a failing sentence, or any error, gives the fixed line. The check is a word list, so it catches plain cases, not every one: the latch's guarantee covers which move is made, not every word the model writes. Without a key, or with `python -m api --offline`, the server uses local Whisper and the fixed lines. With Sarvam on, the borrower's audio and words leave the machine.
 
 ## Server contract
 

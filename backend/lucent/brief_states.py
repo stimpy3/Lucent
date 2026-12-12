@@ -7,8 +7,8 @@ Brief's 7 states -> our 5 (decided 6 Dec, docs/ARCHITECTURE.md):
 
 STATUS: first version, for the dashboard. The thresholds below are starting values from the
 section 4 definitions, NOT tuned on validation data yet, and no human labels exist to score them.
-Both go to the latch (10 Dec): either one blocks pressure. Resigned is shown but does not lock the
-call; whether it should is undecided (lucent/latch.py, LOCKING_STATES). The thresholds are untuned.
+Both go to the latch (10 Dec): either one blocks pressure. Resigned is shown but never locks the
+call (decided 12 Dec; lucent/latch.py, LOCKING_STATES). The thresholds are untuned.
 """
 from collections import deque
 

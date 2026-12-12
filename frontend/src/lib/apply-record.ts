@@ -7,6 +7,10 @@ const withoutPressure = (call: DeskCall, allowed: readonly Action[]) =>
 /** What the borrower sounds like: the rule states where the backend gives them, else the model's. */
 export const heardState = (record: SpeechRecord) => record.brief?.state ?? record.reading.state;
 
+/** What actions go by: the model's reading. Stressed and resigned are shown, never acted on. */
+export const actingState = (call: Pick<DeskCall, 'state'> & Partial<Pick<DeskCall, 'records'>>) =>
+  call.records?.findLast((r) => r.speech)?.reading.state ?? call.state;
+
 type NewCall = Pick<DeskCall, 'id' | 'borrowerId' | 'source' | 'title'> &
   Partial<Pick<DeskCall, 'noPressure' | 'lines'>>;
 

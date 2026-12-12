@@ -12,14 +12,14 @@ const SECTIONS: { title: string; points: string[] }[] = [
       'Before that, pressure opens only after 3 calm, confident readings in a row, and never for a vulnerable borrower.',
       'A missing or unreadable reading counts against the call: two bad readings in the last three, or a dropped connection, and it goes to a person.',
       'Poor audio is skipped, with no pressure while it lasts; about 10 seconds of it goes to a person.',
-      'Resigned, sudden calm after anger and no reply to a question are shown and block pressure, but do not lock the call. Whether they should is undecided.',
+      'Sudden calm after anger is shown and blocks pressure, but never locks the call. No reply to a question is only recorded.',
     ],
   },
   {
     title: 'What a state is',
     points: [
       'An estimate from the sound of a voice. It is not proof of what someone feels.',
-      'Calm, angry and distressed come from the model. Stressed and resigned are rules on the borrower’s own normal, with untuned thresholds.',
+      'Calm, angry and distressed come from the model. Stressed and resigned are untuned rules on the borrower’s own normal. They are shown only and change no action.',
       'Evasive is counted as stressed, and cooperative as calm.',
     ],
   },

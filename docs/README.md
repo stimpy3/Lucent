@@ -30,7 +30,7 @@ Team ReBased, Perfios × Techfest IIT Bombay, Problem 1. Finals 15–18 Dec 2026
 **Safety and input** (10 Dec)
 
 - A borrower marked vulnerable can never get a pressure action.
-- Resigned, sudden calm after anger and no answer to a question are shown and block pressure, but do not lock the call. Stressed blocks pressure.
+- Stressed and resigned are indicators only. Sudden calm after anger is shown and blocks pressure, but does not lock the call. No answer to a question is only recorded.
 - Clipped or dropping audio is skipped with no pressure meanwhile; 10 s of it hands off.
 - A test holds the desk's copy of the latch to the backend's.
 - The model now hears telephone-quality audio, as it was trained.
@@ -85,6 +85,7 @@ Everything not built yet: [DELIVERABLES.md](DELIVERABLES.md#features-not-built-y
 | [PLAN.md](PLAN.md) | Tasks and their status |
 | [DELIVERABLES.md](DELIVERABLES.md) | What we owe the finals, its status, and what is not built |
 | [REPORT.md](REPORT.md) | Draft of the technical report |
+| [RESULTS.md](RESULTS.md) | Final results against the brief's success metrics, for sharing |
 
 PDFs: [problem statement](Perfios_Problem_Statement.pdf), [Round 1 abstract](Team_ReBased_Lucent_Round1.pdf) (as submitted, not updated), [training report](Lucent_training_report.pdf) (graphs, before the 10 Dec changes).
 
@@ -150,7 +151,9 @@ python -m api --engine e2v-base --cpu
 | `--pushy-bot` | Live line: a bot script that keeps asking for payment |
 | `--save-audio` | Keep microphone audio in `backend/data/runs/` (off by default) |
 
-Speech recognition is downloaded once (about 1 GB), from `backend/`:
+**Sarvam (Ava hears, replies and speaks):** copy `.env.example` to `.env` at the repository root and put your key in it. It is a paid API: each reply uses credits, and audio and words leave the laptop. `--offline` turns it off.
+
+For offline use, speech recognition is downloaded once (about 1 GB), from `backend/`:
 
 ```powershell
 python -m lucent.asr small

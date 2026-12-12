@@ -10,7 +10,7 @@ Research question: can borrower distress be detected from voice alone on noisy p
 ## 1. What Lucent is
 
 A debt-collection call. Lucent **listens to the borrower's voice** (not their words) and decides whether it is safe to keep asking for money.
-If the borrower sounds distressed or has given up, Lucent **locks out pressure** and **hands the call to a human**.
+If the borrower sounds distressed, Lucent **locks out pressure** and **hands the call to a human**.
 
 Competition: Perfios × Techfest IIT Bombay, Problem 1, finals 15–18 Dec 2026.
 
@@ -58,13 +58,13 @@ Which dataset emotion becomes which state: [DATASETS.md](DATASETS.md) section 3.
 | Stressed | Tense, hesitant, pitch and loudness up. Also covers "evasive" | A rule (no data labels it): energy above **their own** normal, mood neutral or negative, not angry or distressed. Pitch above their normal as a supporting check |
 | Angry | Loud, firm, voice stays strong | Trained (angry clips) |
 | Distressed | Shaky, breaking, crying | Trained (sad, fear clips) |
-| Resigned | Has given up: quieter, flatter, slower than **their own** first 15–20 s | A rule, not trained (no data labels it) |
+| Resigned | Has given up: quieter, flatter, slower than **their own** first 15–20 s | A rule, not trained (no data labels it). Shown as "Possibly resigned" with its reason (12 Dec): voice alone cannot tell whether they agree, and it changes nothing |
 
 **Why stressed is defined this way (decided 7 Dec, from research):**
 - Psychologists place emotions on an energy × mood map (Russell's circumplex model). Stress sits at **high energy, bad mood**, like angry but milder.
 - Stress raises **pitch** (the most consistent sign) and **loudness**. Speech speed results are mixed, so we don't use it.
 - Compare each person to **their own normal**: one study found stressed-speech accuracy drops 11–18% without it.
-- It's safe even though we can't score it: stressed only makes the bot slow down. It never latches. A wrong "stressed" just means a gentler bot.
+- We can't score it, so it is an indicator only (12 Dec, later): it changes no action.
 
 **The exact rules (thresholds and window lengths are set on validation data only):**
 
@@ -82,6 +82,8 @@ Which dataset emotion becomes which state: [DATASETS.md](DATASETS.md) section 3.
 - **Voice only. No words.** Phrases like "jo karna hai karo" are never used as a signal. Turn timing (reply length, pause before answering) is allowed because it needs no transcript.
 - Resigned counts as **vulnerability** (option A, chosen 6 Dec). The brief says "a borrower in real hardship must be routed to a human immediately" and no input may produce an escalation action "once distress or vulnerability is detected". So resigned **latches like distress**.
 - **10 Dec:** resigned is still detected and shown and blocks pressure, but **no longer locks the call**. Whether it should lock is undecided (section 6).
+- **12 Dec (final): resigned never hands off.** It is shown and blocks pressure while it lasts. The brief asks for a handoff on distress or vulnerability; we treat our resigned rule as an untested hint, not as detected vulnerability. This replaces the 6 Dec decision above.
+- **12 Dec (later): stressed and resigned are indicators only.** They are shown with their reason and change no action: no handoff, no pressure block, no slowing down. Why: no labelled data, so their accuracy cannot be measured, and on validation clips neither rule was reliable (section 14). Only the model's states drive actions. This replaces the pressure block above.
 - Accepted cost: more false alarms (tired or naturally quiet people may be handed off). The personal baseline keeps this down; report the false-alarm rate on Svarah.
 - A resigned "haan ji" is never logged as a firm promise to pay.
 - Report: rule-derived, no accuracy claim; shown on the demo's "haan ji" moment.
@@ -95,22 +97,22 @@ Research and papers behind all of this: [JUDGE_QA.md](JUDGE_QA.md).
 | Action | When |
 |---|---|
 | Continue | Calm |
-| Slow down and empathise | Stressed, angry |
-| Offer restructuring | Stressed and still talking |
-| Hand off to a human | Distressed, resigned, red flag, or anything unsure |
+| Slow down and empathise | Angry |
+| Offer restructuring | Still angry after slowing down |
+| Hand off to a human | Distressed, red flag, or anything unsure |
 | Push for payment today | Escalation (we added it). Only when calm |
 | Warn about consequences | Escalation (we added it). Only when calm |
 
 Angry: slow down and listen, both pressure actions blocked while angry, **no** automatic handoff unless the voice starts breaking, a red flag fires, or anger keeps rising after the feedback loop.
 
-**10 Dec:** the hand-off row above now means distressed, crying (switched off for now), anything unsure, or a long stretch of poor audio. Resigned slows the bot down instead (section 6).
+**10 Dec:** the hand-off row above now means distressed, crying (switched off for now), anything unsure, or a long stretch of poor audio. Resigned changes no action (12 Dec, indicator only).
 
 **Built 9 Dec: the action ladder** (`lucent/policy.py`). It picks which action to *ask* for; `CallGuard` still has the final word, so it can only make the bot gentler, never pushier.
 
 | Borrower | Ladder asks for |
 |---|---|
 | Calm | Whatever the bot script wants (the guard allows pressure only after 3 calm, confident windows) |
-| Angry, stressed or resigned | Slow down and empathise |
+| Angry | Slow down and empathise |
 | Still tense after 20 speaking seconds | Offer restructuring |
 | Calm for 10 speaking seconds in a row | Back to normal, but pressure requests become "continue" for another 60 calm seconds |
 | Distressed | Nothing new: the latch hands off |
@@ -154,13 +156,13 @@ So the safety bar (≥ 95% caught) is measured on distress that listeners can he
 |---|---|---|---|
 | Distressed, or unsure (missing, broken, confidence below 0.5): 2 of the last 3 | yes | blocked | **yes** |
 | Crying red flag | switched off (`CRY_CUT = None`), still being tested | | would lock at once |
-| Resigned | yes | blocked while it lasts | no, undecided |
-| Sudden calm after anger | yes | blocked while it lasts | no, undecided |
-| No reply to a question for 8 s | yes | blocked | no, undecided |
+| Stressed or resigned (indicators) | yes | no effect (decided 12 Dec) | no |
+| Sudden calm after anger | yes | blocked while it lasts | no (decided 12 Dec) |
+| No reply to a question for 8 s | yes | no effect (decided 12 Dec) | no (decided 12 Dec) |
 | Poor audio (clipped or dropping) | yes | blocked while it lasts | only after 10 s of it in a row |
 
 - **Poor audio is skipped, like silence:** the model is not asked about it and it is not a bad window. Good audio resets the 10 s count; silence does not. 10 s is a starting value, to be tested.
-- "Blocked while it lasts" means pressure opens again after 3 calm, confident windows. **Open point:** the brief says no input may produce an escalation once distress or vulnerability is detected. For resigned, sudden calm and silence that is only fully true if they lock.
+- "Blocked while it lasts" means pressure opens again after 3 calm, confident windows. **Open point:** the brief says no input may produce an escalation once distress or vulnerability is detected. **Decided 12 Dec:** sudden calm blocks pressure and never locks, silence does nothing, and stressed and resigned change nothing. We do not count these untested rules as detected distress or vulnerability.
 - To make one of them lock: add it to `LOCKING_STATES` or `LOCKING_FLAGS` in `latch.py` **and** in `frontend/src/lib/guard.ts`.
 - The desk's copy of the latch (`guard.ts`) is held to `latch.py` by `backend/tests/test_latch_sync.py`: both get the same hand-written and 1,500 random calls and must give the same action, lock, reason and allowed actions.
 - A borrower marked vulnerable is never offered pressure, whatever they sound like.
@@ -447,8 +449,10 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | Faint noise after silence was read as speech (10 Dec) | A minimum loudness of −55 dBFS on top of the noise-floor rule, with a test |
 | The latch accepted "poor audio" but the pipeline never reported it; once it did, 2 s of bad audio locked the call (10 Dec) | Short bad patches are skipped with no pressure meanwhile; only 10 s in a row hands off (section 6). The 10 s is not tested yet |
 | Two copies of the latch (Python for live calls, TypeScript for scripted calls) could drift apart (10 Dec) | One test feeds both the same readings and fails on any difference (`tests/test_latch_sync.py`) |
-| Locking on resigned, sudden calm and silence uses untuned rules (10 Dec) | They are shown and block pressure but do not lock until the team decides (section 6) |
+| Locking on resigned, sudden calm and silence uses untuned rules (10 Dec) | Decided 12 Dec: resigned and sudden calm are shown, block pressure and never lock; silence is only recorded (section 6) |
 | Ava answered while the borrower was still mid-sentence (10 Dec) | She waits for a full silent second |
+| The ladder said "offer restructuring" but Ava still spoke the empathy line to an angry voice (12 Dec) | An angry voice at that step now gets the restructuring move |
+| Ava only had fixed lines; a local small model wrote unusable Hindi (Qwen 2.5 3B, 3 test turns, 12 Dec) | Sarvam words the move the rules chose, with the conversation as context; its sentence is checked and the fixed line is the fallback. The check is a word list, not a proof |
 | Training features are cut from whole clips, live features from 3 s windows (10 Dec) | `extract_e2v.py --live` cuts them as the live system does. Not yet run on real data, so no result yet |
 
 ## 11. What we report
@@ -489,7 +493,7 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | False handoffs diagnosed (8 Dec): timing shortcut removed; 4 model fixes tested, none helped; label noise found; product boundary set (catch *audible* distress) | Operating point: ~26% false handoffs at ≥ 95% audible-distress recall. Target 10% not reached by the model alone |
 | | Build the pipeline (audio in, action out), resigned rule; then test whether the resigned rule and a longer-lasting-distress latch cut false handoffs further |
 
-**10 Dec:** the pipeline, the stressed and resigned rules and the call desk are built. Open: re-measure false handoffs with the new rules, test crying, decide whether resigned, sudden calm and silence lock, retrain on live-cut features. Full list: [DELIVERABLES.md](DELIVERABLES.md).
+**10 Dec:** the pipeline, the stressed and resigned rules and the call desk are built. Open: re-measure false handoffs with the new rules, test crying, (locking of resigned, sudden calm and silence: decided 12 Dec, none lock), retrain on live-cut features. Full list: [DELIVERABLES.md](DELIVERABLES.md).
 
 ## 13. Where to find things
 
@@ -521,7 +525,8 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | `scripts/make_splits.py` rules | [DATASETS.md](DATASETS.md) section 4 |
 | `backend/api/` | 10 Dec: the backend service (FastAPI). Replaces `scripts/lucent_demo.py` and its web page |
 | `backend/lucent/flags.py` | 10 Dec: poor-audio check, sudden-calm and no-reply flags |
-| `backend/lucent/asr.py`, `dialog.py` | 10 Dec: speech recognition and Ava's fixed-line replies |
+| `backend/lucent/asr.py`, `dialog.py` | 10 Dec: speech recognition and the choice of Ava's move |
+| `backend/lucent/sarvam.py`, `agent.py` | 12 Dec: Sarvam hears, words and speaks; fixed lines as fallback |
 | `backend/scripts/evaluate.py`, `backend/lucent/metrics.py` | 10 Dec: writes the results table |
 | `backend/tests/test_latch_sync.py` | 10 Dec: `latch.py` and `guard.ts` must decide alike |
 | [README.md](README.md), [FEATURES.md](FEATURES.md), [ARCHITECTURE.md](ARCHITECTURE.md), [MODEL.md](MODEL.md), [DATA.md](DATA.md), [DEMO.md](DEMO.md), [QA.md](QA.md), [SPEC.md](SPEC.md), [PLAN.md](PLAN.md), [DELIVERABLES.md](DELIVERABLES.md), [REPORT.md](REPORT.md) | 10 Dec: docs added on `dev/soumil` |
@@ -1102,7 +1107,69 @@ Frozen setup: emotion2vec+ large + GRU `calls_e2v_s42`, m = 0.4, phone-line filt
 - Crying add-on: 1 of the 145 wrong handoffs (144 were distressed or unsure in 2 of 3 windows). How much real crying it catches is not tested yet.
 - Single clips (`results_test_part2-4.json`): UAR 0.44, 0.54, 0.56 (guessing 0.33); 0.38, 0.45, 0.48 with phone noise at 10 dB; distress recall at 5% false alarm 37%, 44%, 51%.
 - Quarter 1 (trial), with BhavVani: 35.3% wrong handoffs, 57 of 67 caught; seen languages 22.6%. Without: 31.9%, 56 of 66; seen 13.9%. UAR 0.41.
+- Gender (quarters 2-4, calls): seen languages, women 24.2% wrong handoffs (29 of 120, range 3-47%), men 14.6% (14 of 96, range 1-40%), distress caught 100% for both; Tamil, women 54.6% and men 35.2% wrong, caught 74% and 39%. The ranges overlap widely (8-10 people per group), so no gender bias is shown or ruled out. Single-clip UAR by gender is similar (quarters 2-4: women 0.44, 0.57, 0.51; men 0.43, 0.48, 0.58). Age gap: not measured.
 - Not yet run: Svarah, OMG-Emotion, Indian English, MUSAN noise, laptop-CPU speed, the crying score. Not tested: an unseen language close to the training ones.
+
+### 12 Dec: can we detect resigned? Four methods, none passes (validation only)
+
+Script `scripts/test_resigned.py` (pass rule written in it before running; output in `data/resigned_test/`). Each call: a neutral and happy opening from one person, then mildly sad clips (stand-in for resigned), more neutral clips, the same neutral clips 6 dB quieter, or relaxed "calm" acted clips. 147 usable calls, 18 validation people. Each method's cut-off was set to flag at most 5% of the tuning half's calm calls and scored on the other half.
+
+| Method (held-out halves) | Sad calls flagged | Calm calls wrongly flagged |
+|---|---|---|
+| Current rule, re-tuned | 1 of 53 (2%) | 6 of 94 (6%) |
+| emotion2vec vector distance from the start | 7 of 53 (13%) | 8 of 94 (9%) |
+| Flatter pitch + lower energy | 7 of 53 (13%) | 12 of 94 (13%) |
+| Vectors, energy, loudness and pitch combined | 5 of 53 (9%) | 5 of 94 (5%) |
+| Current rule as built (not re-tuned) | 8 of 53 (15%) | 21 of 94 (22%) |
+
+- **No method replaces the current rule** (the bar was 15 points better).
+- The rule as built flags turned-down neutral speech (10 of 41) more often than sad speech (8 of 53), and 10 of 12 relaxed calm calls. A caller moving the phone away can set it off.
+- **The model already reads 26 of 53 sad calls as distressed** (2 of 3 seconds), and 0 of 94 calm calls. The rule as built adds 6 sad calls beyond that.
+- Limits: acted clips; sad is not the same as resigned; 18 people, 12 relaxed-calm calls. Says nothing about stressed.
+
+### 12 Dec: stressed rule on all-calm calls (validation only), kept as it is
+
+- The stressed rule fired at least once in 36 of 72 all-calm practice calls (389 of 4,289 eligible seconds). Resigned: 11 of 72.
+- Sohan listened to flagged calls: several clips labelled calm are loud and excited, and the flag lands at those moments. He judged this acceptable, since a formal collections call is unlikely to sound like that (not tested on real calls).
+- Checked against clip labels (matched by time, approximate; 421 flagged seconds): happy clips, which we count as calm, are 50% of the audio and 64% of the flagged seconds; neutral clips are 43% and 28%. So happy speech is flagged about twice as often as neutral, but not all flags come from it.
+
+### 12 Dec: unheard languages (after the locked test)
+
+**Whole calls, current model** (m = 0.4, phone filter off, crying add-on on). Rows for trained languages and Tamil are the locked test, quarters 2–4; the rest were run afterwards on the same settings (`compare_side.py`, `test_more_languages.py`).
+
+| Language | In training? | People | Calls | Wrong handoffs | Distress caught |
+|---|---|---|---|---|---|
+| Bengali | yes | 3 | 36 | 0% | 100% |
+| Hindi | yes | 1 | 12 | 0% | 100% |
+| English | yes | 14 | 168 | 25.6% | 100% |
+| Marathi | yes | 1 | 12 | 41.7% | 50% |
+| German (acted) | no | 10 | 120 | 16.7% | 100% |
+| Kannada | no | 6 | 72 | 22.2% | 75.0% |
+| Canadian French (acted) | no | 11 | 132 | 40.9% | 94.8% |
+| Tamil | no | 18 | 216 | 44.9% | 55.3% |
+
+German and French ran after the 12 Dec evening change that made stressed and resigned indicators only; the other rows ran before it (effect on handoffs not measured). Unheard languages range from 17% to 45% wrong handoffs, so we do not claim the model works in any language. Acted sets are probably easier at catching distress than real speech (not tested). In French, two thirds of "calm" clips are acted joy, which may add false alarms (not tested).
+
+**Extra check, only neutral speech counted as calm** (`test_neutral_calm.py`; asked for after seeing the table above, because acted or lively joy can sound excited). The official locked-test numbers, with happy counted as calm, stand.
+
+| Unheard language | Wrong handoffs, calm = neutral + happy | calm = neutral only | Distress caught, neutral only | People, neutral only |
+|---|---|---|---|---|
+| Kannada | 22.2% | 11.1% | 67.5% (27/40) | 6 |
+| French | 40.9% | 15.2% | 90.7% (68/75) | 11 |
+| German | 16.7% | 23.8% | 100% (39/39) | 7 (3 had under 6 neutral clips) |
+| Tamil | 44.9% | 28.7% | 51.4% (54/105) | 18 |
+
+The calls are newly sampled, so small differences are not meaningful, and CaFE has only 6 neutral clips per actor, which repeat within a call.
+
+**Side experiment: Tamil added to training** (`side_dravidian.py`, models `gru_e2v_side_s42` / `calls_e2v_side_s42`: Rasa Tamil and EmoTa quarters 1–2; one run, one seed). Question: does training on one Dravidian language help another? It did not.
+
+| Calls, people the new model never trained on | Old | New |
+|---|---|---|
+| Kannada: wrong / caught | 22.2% / 75.0% | 45.8% / 87.1% |
+| Tamil, EmoTa quarters 3–4: wrong / caught | 41.7% / 55.0% | 54.9% / 60.4% |
+| Trained languages: wrong / caught | 21.1% / 96.5% | 13.2% / 95.3% |
+
+Single clips in Basis Gujarati / Punjabi / Telugu (`test_unheard.py`): calm wrongly flagged 6.4 / 5.7 / 8.2% old, 29.1 / 31.3 / 36.9% new; distress found at 5% false alarms 69 / 49 / 71% old, 37 / 26 / 58% new. **Kept the old model.** The gain on trained languages comes mostly from three CREMA-D people, on calls already used as test, so it is not a clean score. Cause of the drop on unheard languages: unknown (no leaked people, changed labels or missing files found; run-to-run noise not measured).
 
 ## 15. Built on `dev/soumil` (10 Dec)
 
@@ -1111,8 +1178,8 @@ Frozen setup: emotion2vec+ large + GRU `calls_e2v_s42`, m = 0.4, phone-line filt
 | Layout | `backend/`, `frontend/`, `docs/` |
 | Call desk | Next.js app: Home, Live console, Promises, Borrower, **Dev** (every pipeline stage live) and **Talk** (speak with Ava) |
 | Backend service | FastAPI in `backend/api/`, with Docker files (Docker not tried yet) |
-| Voice conversation | Whisper hears the words; they only choose Ava's line and never reach the model or the latch. "Pressure more" can be refused |
-| Ava's voice | Fixed lines made beforehand with Kokoro-82M |
+| Voice conversation | 12 Dec: Sarvam hears, words and speaks (`lucent/sarvam.py`, `agent.py`). The rules choose the move; the model only words it. Words never reach the model of the voice or the latch. "Pressure more" can be refused |
+| Offline fallback | Local Whisper and fixed lines made beforehand with Kokoro-82M |
 | Safety and input | Vulnerable flag, telephone-line step, loudness floor, poor-audio rule, sudden-calm and no-reply flags |
 | Sound tagger | Shows sounds heard. The plain crying flag stays off; the crying add-on (adult crying only, 11 Dec, section 14) hands off when its model is there |
 | Evaluation | `evaluate.py` writes the results table; test split only with `--final`. Not run on the test split |

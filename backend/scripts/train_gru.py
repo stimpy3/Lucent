@@ -61,7 +61,7 @@ def load_items(splits):
         p = "omg_audio/" + r["path"].replace("\\", "/")
         omg[p] = (float(r["arousal"]), (float(r["valence"]) + 1) / 2)
     items = []
-    for r in csv.DictReader(open(DATA / "splits.csv", encoding="utf-8")):
+    for r in csv.DictReader(open(DATA / os.environ.get("LUCENT_SPLITS", "splits.csv"), encoding="utf-8")):
         if r["dataset"] in SKIP or r["split"] not in splits:
             continue
         if not feat_path("clean", r["path"]).exists():  # empty audio (19 OMG clips)

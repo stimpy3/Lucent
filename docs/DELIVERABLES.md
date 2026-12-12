@@ -84,7 +84,7 @@ Judges have read this. Each item is either built or stated in the report as not 
 |---|---|---|
 | Proper backend API | Done | T11, T12 |
 | Docker for the backend | Partly: files written, never built | T20 |
-| Ava hears speech and talks back | Done, with fixed lines; tried with synthetic voices only | T21, T23, T24 |
+| Ava hears speech and talks back | Done, with Sarvam and fixed-line fallback; tried with synthetic voices only | T21, T23, T24 |
 | Crying red flag on | Switched off again: still being tested | T22 |
 
 ## Features not built yet
@@ -109,7 +109,7 @@ Judges have read this. Each item is either built or stated in the report as not 
 | Docker image built and run | Docker and WSL are not installed here | Admin rights |
 | Speech recognition on the GPU | CPU-only torch; takes 2–4 s per turn | CUDA build of torch |
 | A real phone line | Out of scope for now; the API takes streamed audio | A telephony provider |
-| Free conversation with a language model | Fixed lines by choice | |
+| Free conversation with a language model | Model words the move the rules chose (12 Dec) | |
 | Separate borrower and collector channels, cue-group detection path | Promised in Round 1, not built. Say so in the report | |
 | Adversarial head against word leakage | Promised in Round 1, not built | Retraining |
 | Skipping sneezes and sniffs, "haan ji" detection | Not measured, or no labels | |

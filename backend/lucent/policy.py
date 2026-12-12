@@ -6,21 +6,20 @@ distress it returns "hand off" whatever is proposed. So nothing here can make th
 
 The ladder, in plain words:
 - Calm: pass on whatever the bot script wants (the guard decides if it is allowed).
-- Angry, stressed or resigned: "slow down and empathise".
+- Angry: "slow down and empathise". Stressed and resigned are indicators only and never get here.
 - Still tense after TENSE_STEP_S speaking seconds of slowing down: "offer restructuring".
 - The ladder steps back down only after CALM_RESET_S calm speaking seconds in a row,
   so one calm second in the middle of an argument does not flip the bot back to normal.
 - After any tension, pushy requests from the bot script ("push for payment today", "warn about
   consequences") are turned into "continue" for COOL_DOWN_S calm speaking seconds. The guard alone
   would allow them after just 3 calm windows; right after an argument that is too soon.
-- It never asks for "hand off" by itself: hand-off comes from the latch (distress, or resigned
-  once its thresholds are set). That keeps the measured false-handoff numbers unchanged.
+- It never asks for "hand off" by itself: hand-off comes from the latch. That keeps the measured false-handoff numbers unchanged.
 
 Starting values, not tuned on data yet.
 """
 from lucent.latch import ESCALATION, Action
 
-TENSE_STATES = ("angry", "stressed", "resigned")
+TENSE_STATES = ("angry",)
 TENSE_STEP_S = 20     # speaking seconds of tension at "slow down" before offering restructuring
 CALM_RESET_S = 10     # calm speaking seconds in a row before the ladder steps back down
 COOL_DOWN_S = 60      # after tension: calm speaking seconds before pushy requests pass again
@@ -36,7 +35,7 @@ class ActionLadder:
         self.cool_s = 0         # calm seconds left before pushy requests pass again
 
     def step(self, state, requested=None):
-        """One speaking second. state = the brief's state. Returns (proposal, why)."""
+        """One speaking second. state = the model's state. Returns (proposal, why)."""
         if state in TENSE_STATES:
             self.calm_s, self.cool_s = 0, COOL_DOWN_S
             if self.level == 0:

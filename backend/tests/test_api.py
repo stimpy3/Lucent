@@ -41,7 +41,7 @@ def send(client, call, body):
 def test_health(client):
     assert client.get("/health").json() == {"ok": True, "engine": "stand-in", "device": "cpu", "m": 1.0,
                                             "encoder": "stand-in", "gru": False, "tagger": False,
-                                            "recognizer": None}
+                                            "recognizer": None, "voice": None}
 
 
 def test_two_calls_do_not_share_a_latch(client):
@@ -182,3 +182,26 @@ def test_bad_audio_takes_pressure_away_from_ava_at_once(tmp_path):
     send(c, call, audio(2, amplitude=1.0))               # clipped: skipped, not locked
     answer = c.post(f"/calls/{call}/reply").json()
     assert not answer.get("handoff") and not (answer.get("line") or "").startswith("push")
+
+
+class Speaks:
+    name = "Stand-in"
+
+    def chat(self, messages):
+        self.sent = messages
+        return "I am sorry to hear that. Would a later date help?"
+
+    def speech(self, text, lang, keep=False):
+        return b"RIFF"
+
+
+def test_ava_words_and_speaks_the_move(tmp_path):
+    voice = Speaks()
+    c = TestClient(create_app(detector(), runs_dir=tmp_path, recognizer=Hears("I have no money"), voice=voice))
+    call = start(c)
+    opening = c.post(f"/calls/{call}/open", params={"lang": "en"}).json()
+    assert opening["line"] == "open_en" and opening["audio"] and opening["worded_by"] == "fixed line"
+    send(c, call, audio(2) + np.zeros(SR, "<f4").tobytes())
+    reply = c.post(f"/calls/{call}/reply", params={"lang": "en"}).json()
+    assert reply["line"] == "restructure_en" and reply["say"].startswith("I am sorry") and reply["audio"]
+    assert voice.sent[-1] == {"role": "user", "content": "I have no money"}

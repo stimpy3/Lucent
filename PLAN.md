@@ -107,7 +107,7 @@ audio (file or mic, 16 kHz) → every 1 s: WavLM on the last 3 s → GRU (memory
 - [ ] Differentiator: "haan ji" detection (call scripts in part 3 reviewed)
 - [x] Differentiator: simple live dashboard (mic demo, engine switch; brief's 5 states panel added 9 Dec)
 - [x] Engine choice: **keep `calls_e2v_s42` with memory, m = 0.4** (9 Dec). No memory doubles long-anger false handoffs (45% vs 23%); the long-anger retrain is no better (23%). Open: long anger still 23% false (HOW_IT_WORKS.md section 14)
-- [ ] Stressed and resigned rules (`lucent/brief_states.py`, live on the dashboard, display only): set thresholds so they rarely fire on calm practice calls; check resigned on the calm-sounding distress calls; then resigned hands off and stressed switches the bot to "slow down"
+- [ ] Stressed and resigned rules (`lucent/brief_states.py`, live on the dashboard, display only): set thresholds so they rarely fire on calm practice calls; check resigned on the calm-sounding distress calls; stressed switches the bot to "slow down" (resigned never hands off, decided 12 Dec)
 - [ ] Vocal event tags (decided 9 Dec: strong tags only, no weak cues):
 
   | Tag | Effect |
@@ -157,7 +157,7 @@ audio (file or mic, 16 kHz) → every 1 s: WavLM on the last 3 s → GRU (memory
 - [x] Pipeline behind a backend API, call desk, Dev and Talk screens, Docker files, results-table script
 - [x] Rules changed: lock only on distress, unsure, crying or 10 s of poor audio; resigned, sudden calm and silence shown, not locked; crying off
 - [ ] Test crying, then switch it on
-- [ ] Decide whether resigned, sudden calm and silence lock
+- [x] Decide whether resigned, sudden calm and silence lock: decided 12 Dec, none do; silence has no effect at all
 - [ ] Test the 10 s poor-audio limit
 - [ ] Re-measure false handoffs (the 11.5% was measured on 9 Dec, before these changes, not re-tested yet)
 - [ ] Rehearse takes F (sudden calm) and G (no response): they now show a note and block pressure, they do not hand off
@@ -193,7 +193,7 @@ Why: the 11.5% on practice calls (seed 2) is optimistic, because m = 0.4 was pic
 **Test in quarters 1-4 (main acted test people only), part 5 whole (decided 11 Dec, replaces halves A and B):**
 - **Separate crying score (decided 11 Dec):** run once, beside the emotion score, never mixed into it. Report two numbers: adult crying caught, and baby crying or calm talk handed off by mistake. Pass bars: caught ≥ ____, wrong handoffs ≤ ____ (fill before running).
   - Test crying: 205 Nonspeech7k test clips from 38 recordings; by file-name IDs none of those recordings is in train or val. Never play them in the demo.
-  - [ ] Mark each clip adult or child by ear, without seeing any model output (`data/listen_crying_test/mark.html`, git-ignored; F adult, K child, U unsure, N not crying). U and N are left out of the score.
+  - [x] Mark each clip adult or child by ear, without seeing any model output (`data/listen_crying_test/mark.html`, git-ignored; F adult, K child, U unsure, N not crying). U and N are left out of the score. Done: 80 F, 99 K, 26 U (`labels.csv`).
   - [ ] Build the crying test calls (as for the validation crying calls, with test speakers and test crying) and their scoring script; check it on validation first.
 - Done 12 Dec, before opening anything (replaces the 11 Dec split, never used): the 51 test people who can make practice calls, and everyone else, were dealt to quarters 1-4 by `backend/scripts/make_test_parts.py` (seed 20261212; uses only IDs, genders and clip counts). EmoTa and Rasa Tamil are spread over all quarters, so every quarter has every language that has enough people. File `data/test_parts.csv` (git-ignored), SHA-256 `93fcf37fee695d73608f1aa948dedff1030b0a7483d4c81aebc68b76c7fe512b`. Svarah, MUSAN and Nonspeech7k are not made of people: they run whole, once, at the end.
 - Calls: test calls are built from the audio files (`backend/lucent/testcalls.py`; the test set has no saved features), 12 per person, same recipe as validation: varied timing (opening 5-60 s), 5 storylines with the first one shifted per person, one clip never twice in a row. Balance report per quarter: `python -I scripts/check_test_calls.py`.
@@ -229,7 +229,7 @@ Why: the 11.5% on practice calls (seed 2) is optimistic, because m = 0.4 was pic
 
 Cut 7 Dec: commitment credibility prototype; "can't pay vs won't pay" mock; adversarial head; recording Hindi tired/distracted calls.
 
-Two modes (decided 6 Dec): **Mode A**: the bot talks first; Lucent picks its actions and hands off on distress or resigned (brief's must-haves). **Mode B**: after handoff, Lucent helps the human agent with live state and tips (extra, built after the detector works). Not doing: LLM-written suggestions; claims that it raises repayment (needs a lender pilot).
+Two modes (decided 6 Dec): **Mode A**: the bot talks first; Lucent picks its actions and hands off on distress (brief's must-haves; resigned no longer hands off, decided 12 Dec). **Mode B**: after handoff, Lucent helps the human agent with live state and tips (extra, built after the detector works). Not doing: LLM-written suggestions; claims that it raises repayment (needs a lender pilot).
 
 Always keep: the safety latch, "haan ji" detection, the collector tone monitor and the feedback loop.
 
@@ -237,6 +237,21 @@ What the brief requires vs extras (6 Dec): the brief's minimum is a detector plu
 Never cut the Hindi + Indian English matched-text recordings: the brief makes them a core requirement, not a stretch goal.
 
 ## Open items
+
+### Still left, required by the brief (listed 12 Dec)
+- [ ] Matched-text pair in the live demo (the "haan ji" recording would do)
+- [ ] Content-invariance test against a text-only model
+- [ ] Arousal/valence accuracy (CCC) on held-out data
+- [ ] Fairness by gender, age and region (gender partly done, HOW_IT_WORKS.md section 14; age not measured)
+- [ ] Latency under 500 ms per update on a laptop CPU (our model: 702 ms, 9 Dec)
+- [ ] Technical report, 6 pages at most
+- [ ] Results summary table, one row per metric ("not attempted" where skipped)
+- [ ] README: how to reproduce every reported number
+- [ ] Backup demo video, 3 minutes at most
+- [ ] Slides and rehearsal
+
+### Other open items
+- [ ] **Answer delay (optional extra, decided 12 Dec, not built):** in the after-call analysis, show the caller's average delay before answering, and the question that took longest, with its delay. Count from when Ava finishes the question to the caller's first speech. Display only: no "evasive" label, no effect on pressure or handoff. Store it or show it as a metric.
 - [ ] **Bot demo (later, not built yet):** a voice bot that talks to the borrower, so Mode A can be shown live. When building it: keep the bot's voice and the borrower's voice on **separate channels**, and feed Lucent only the borrower's. Today the demo averages a stereo file into one channel (`scripts/phone_sim.py`, `_load`), which would mix the bot into the borrower; add a channel choice then (added 10 Dec).
 - Architecture diagram doesn't yet show: crying/sigh audio tagger, low-confidence → human handoff. (Adversarial head was cut; remove it if drawn.)
 - Finals rules still unknown: demo format, time limit details, internet access.
@@ -244,21 +259,21 @@ Never cut the Hindi + Indian English matched-text recordings: the brief makes th
 
 ### From Soumil's PR review (10 Dec, PR #1 `dev/soumil` → `main`, not merged)
 Undecided (decide on the next team call):
-- [ ] **Resigned:** lock the call, or only show it on screen? Decided 6 Dec that it latches like distress (HOW_IT_WORKS.md section 4), but only after its thresholds are set on validation calls. The PR locks on it with untuned values (0.15 arousal drop, 4 dB quieter, over 5 s); asked to switch the lock off until we decide.
-- [ ] **Sudden calm after anger** (PR's rule: 3 angry seconds, then 3 calm seconds each ≥ 8 dB quieter): lock or only show? Leaning: show only, since calming down is often the call going well and it overlaps with resigned.
+- [x] **Resigned:** decided 12 Dec: **never hands off**. It is shown only and changes no action (stressed too). Reason: the brief only requires this for distress or vulnerability, and our resigned rule is an untested hint, not a detection. (Replaces the 6 Dec decision that it latches like distress.)
+- [x] **Sudden calm after anger:** decided 12 Dec: blocks pressure only, never locks.
 - [ ] **Bad audio** (PR detects clipping and dropouts; the latch counts it as unsure, so 2 bad seconds out of 3 hand off). Leaning: skip short bad patches like silence, block pressure while audio is bad, hand off only after a long bad stretch (~10 s, untested).
-- [ ] **Silence after a question** (PR's rule: 8 s of no reply after the agent asks something locks the call, whatever the mood before): lock or only show? Cannot be scored yet: practice calls have no bot questions, so no number exists for it. Asked to switch the lock off until we decide.
+- [x] **Silence after a question:** decided 12 Dec: no lock and no effect on pressure. It is only recorded, for the answer-delay feature.
 
 Being tested (Sohan):
 - [ ] **Crying red flag:** stays off (`CRY_CUT = None`) until the crying tests finish. The PR turned it on (0.001, set on clean audio, no phone check); asked to switch it back off.
 - [ ] **Phone filter on live audio** (PR passes mic/file audio through `phone_line` before the model): does it help or hurt? Hypothesis, not measured: it may hurt the downloaded emotion2vec+ engine, which was not trained on phone audio.
 
 To do:
-- [ ] PR docs: Soumil restores the 4 docs, CLAUDE.md, Lucent_Abstract.md and the report figures, and adds his changes into them (his branch has no challenges table or run log).
-- [ ] Test that `frontend/src/lib/guard.ts` (TypeScript rewrite of the latch for scripted desk calls) and `latch.py` decide the same on the same readings, including random sequences.
+- [x] PR docs: Soumil restores the 4 docs, CLAUDE.md, Lucent_Abstract.md and the report figures, and adds his changes into them (commits `a082a02`, `f7f6b1c`).
+- [x] Test that `frontend/src/lib/guard.ts` (TypeScript rewrite of the latch for scripted desk calls) and `latch.py` decide the same on the same readings, including random sequences (`backend/tests/test_latch_sync.py`; 89 backend tests passed 12 Dec).
 - [ ] Mark 11.5% false handoffs everywhere as "9 Dec, before the 10 Dec rule changes, not re-tested". Re-measure once the rules above are settled, on validation only.
 - [ ] Push unpushed local work: `e2v-pca-simple` (PCA baseline, overnight comparison) and the crying work on `tagger-crying`.
-- [ ] JUDGE_QA wording, after Soumil's 10 Dec fixes ("How do you prove no pressure after distress?"; we fix it ourselves): (1) the first sentence still says "once distressed or resigned, only handoff is allowed": drop "or resigned", since only distressed locks now; (2) the 10 Dec note says "it can reopen after 3 calm readings": reword to "pressure is allowed again after 3 calm readings", because the lock itself never reopens.
+- [x] JUDGE_QA wording, after Soumil's 10 Dec fixes ("How do you prove no pressure after distress?"; we fix it ourselves): (1) the first sentence still says "once distressed or resigned, only handoff is allowed": drop "or resigned", since only distressed locks now; (2) the 10 Dec note says "it can reopen after 3 calm readings": reword to "pressure is allowed again after 3 calm readings", because the lock itself never reopens. Done 12 Dec.
 
 ## Research habits
 - Tune on validation data only; use the test set late.
