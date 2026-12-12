@@ -310,6 +310,23 @@ def test_a_yes_in_a_low_voice_is_noted_and_changes_nothing_else():
     assert "distressed" in s.words_and_voice(True) and s.mismatch and s.dialog.handed is False
 
 
+def test_a_yes_to_the_gentle_question_is_read_by_the_model(tmp_path):
+    turn = closing_call(tmp_path, "yes", vulnerable=True)       # "words": no keyword says yes
+    assert turn()["line"] == "gentle_en"
+    second = turn()
+    assert second["line"] == "refused_en" and second["handoff"]
+
+
+def test_talk_after_a_softer_question_is_neither_a_refusal_nor_a_dodge():
+    s = Session(None, False, {}, False)
+    s.asked_line("empathise_en", "What happened?", "model")
+    assert s.question == "What happened?" and s.soft == ("date", "later")
+    s.asked_line("repeat_en", "Say that again?", "model")       # the question stays open
+    assert s.soft == ("date", "later")
+    s.asked_line("ask_date_en", "When can you pay?", "model")
+    assert s.soft is None
+
+
 def test_a_vulnerable_borrower_gets_the_gentle_line(tmp_path):
     reply = closing_call(tmp_path, "yes", vulnerable=True)()
     assert reply["line"] == "gentle_en" and "24" not in reply["say"] and not reply["ended"]

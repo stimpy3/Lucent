@@ -4,7 +4,7 @@ import threading
 
 import numpy as np
 
-from lucent.agent import ANSWERS, ASKS, PAYMENT_MOVES, TOPICS
+from lucent.agent import ANSWERS, ASKS, PAYMENT_MOVES, SOFT_MOVES, TOPICS
 from lucent import closing
 from lucent.dialog import Dialog
 from lucent.pipeline import SR, Call, make_cry_addon
@@ -31,7 +31,8 @@ class Session:
         self.audio, self.start_s = np.zeros(0, np.float32), 0.0      # the last KEPT_S seconds
         self.answered = 0                       # turns Ava has replied to
         self.step, self.stuck = 1, 0            # the opening asks for a date; replies since the last new step
-        self.question, self.asking = None, None    # payment question awaiting a reply: Ava's words, and in short
+        self.question, self.asking = None, None    # question awaiting a reply: Ava's words, and in short
+        self.soft = None                        # for a softer question: the labels that count
         self.dodges, self.avoided = [], None       # why each reply was a dodge; the question they dodged
         self.explained, self.pending = [], None    # checklist: questions Ava has answered; one she owes
         self.state, self.action, self.allowed = None, None, []      # state, action: last second with speech
@@ -65,7 +66,8 @@ class Session:
             self.explained.append(self.pending)
         self.pending = None
         if move != "repeat":
-            self.question = words if move in PAYMENT_MOVES else None
+            self.question = words if move in PAYMENT_MOVES or move in SOFT_MOVES else None
+            self.soft = SOFT_MOVES.get(move)
             self.asking = ASKS.get(move)
 
     def judged(self, label):

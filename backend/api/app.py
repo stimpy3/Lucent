@@ -223,6 +223,8 @@ def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio
                 except Exception as e:  # noqa: BLE001 - Ava asks them to repeat
                     log.warning("speech recognition failed: %s", type(e).__name__)
         label = agent.judge(voice, s.question, text)      # words: never reach the voice state or latch
+        if s.soft and label not in s.soft:
+            label = None
         day = agent.pay_date(voice, text, today()) if label == "date" else None
         with sessions.lock:
             s.judged(label)

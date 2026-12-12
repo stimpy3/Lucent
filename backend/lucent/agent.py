@@ -64,7 +64,10 @@ def safe(text, move):
 
 # Moves that ask the borrower about payment: only replies to these are judged.
 PAYMENT_MOVES = ("open", "ask_date", "push", "restructure", "lastdate")
-# What each of those asks, in words for the screen.
+# Softer questions, and the only labels that mean anything as a reply to each. The rest of a reply to these is
+# just talk: it is not a refusal, and not a dodge.
+SOFT_MOVES = {"gentle": ("yes",), "empathise": ("date", "later")}
+# What each payment question asks, in words for the screen.
 ASKS = {"open": "when they will pay (by Friday?)", "ask_date": "when they will pay (by Friday?)",
         "push": "whether they can pay today",
         "restructure": "whether a later date or smaller instalments would help",
@@ -77,7 +80,7 @@ UNANSWERED_FLAG = 3         # dodges, with no answer between them, before the fl
 
 JUDGE = """A lender's caller said this to a borrower: "{question}"
 Classify the borrower's reply into exactly one label:
-yes - agrees to pay, or says it is already paid
+yes - agrees to what was asked, or says it is already paid
 no - says no, cannot or will not
 date - offers a day or time when they will pay
 later - asks for more time without naming a day
