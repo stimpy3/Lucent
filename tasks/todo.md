@@ -176,11 +176,12 @@ Spec: [SPEC-demo.md, Tickets](../docs/SPEC-demo.md#tickets-proposed-13-dec-not-b
   - Files: `app/tickets/page.tsx`, `Tickets/TicketsPage.tsx`, `Tickets/TicketTable.tsx`, `Tickets/TicketDetail.tsx`, `layout/TopBar.tsx`, `lib/tickets.ts`, `ui/Facts/Facts.tsx`
   - Status 13 Dec: done. Closed tickets are listed last. The status column already shows the board's five groups; a late ticket is also marked "late", so one that needs a person is not missed. A ticket cannot be reopened from the page.
 
-- [ ] **21. Board view** (S, needs: 20)
+- [x] **21. Board view** (S, needs: 20)
   - A **Table / Board** switch. Columns: Needs a person, Overdue, Due today, Upcoming, Closed.
   - Done when: both views show the same tickets, each ticket is in one column, and overdue ones stand out in both.
   - Check: by hand, with a ticket in every column.
   - Files: `Tickets/TicketBoard.tsx`, `Tickets/TicketsPage.tsx`, `ui/SegmentedControl/SegmentedControl.tsx`
+  - Status 13 Dec: done. Checked that both views list the same tickets, dates and statuses, with one in every column. The page opens on the table each time. Tickets are not dragged between columns: the status comes from the date and the Close button.
 
 - [ ] **22. Docs and full run** (S, needs: 19, 21)
   - README, ARCHITECTURE, DEMO, JUDGE_QA ("do words decide now?", and the RBI hours) and HOW_IT_WORKS. Check the spec's five points.

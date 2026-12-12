@@ -1,17 +1,26 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { SegmentedControl } from '@/components/ui/SegmentedControl/SegmentedControl';
 import { get, post } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import type { TicketWithHistory } from '@/lib/tickets';
+import { TicketBoard } from './TicketBoard';
 import { TicketDetail } from './TicketDetail';
 import { TicketTable } from './TicketTable';
 
 const STOPPED = 'No tickets: the database is not running. Start it with docker compose up -d.';
 
+type View = 'table' | 'board';
+const VIEWS: { id: View; label: string }[] = [
+  { id: 'table', label: 'Table' },
+  { id: 'board', label: 'Board' },
+];
+
 /** Every ticket, and the chosen one's details beside them. */
 export function TicketsPage() {
   const [tickets, setTickets] = useState<TicketWithHistory[]>([]);
+  const [view, setView] = useState<View>('table');
   const [chosen, setChosen] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>('Loading…');
 
@@ -46,6 +55,7 @@ export function TicketsPage() {
     ...tickets.filter((t) => t.status !== 'closed'),
     ...tickets.filter((t) => t.status === 'closed'),
   ];
+  const List = view === 'table' ? TicketTable : TicketBoard;
   const ticket = tickets.find((t) => t.number === chosen);
 
   return (
@@ -56,16 +66,19 @@ export function TicketsPage() {
       )}
     >
       <section className="flex min-h-0 flex-col gap-3 rounded-card border border-line bg-surface p-3">
-        <div className="leading-tight">
-          <h1 className="text-lg font-extrabold">Tickets</h1>
-          <p className="text-xs text-muted">What each call ended in, the soonest to close first.</p>
+        <div className="flex items-center justify-between gap-3">
+          <div className="leading-tight">
+            <h1 className="text-lg font-extrabold">Tickets</h1>
+            <p className="text-xs text-muted">What each call ended in, the soonest to close first.</p>
+          </div>
+          <SegmentedControl label="View" options={VIEWS} value={view} onChange={setView} />
         </div>
         {message && (
           <p role="status" className="rounded-control bg-surface-sunken px-3 py-2 text-xs font-semibold">
             {message}
           </p>
         )}
-        {sorted.length > 0 && <TicketTable tickets={sorted} chosen={chosen} onChoose={setChosen} />}
+        {sorted.length > 0 && <List tickets={sorted} chosen={chosen} onChoose={setChosen} />}
       </section>
       {ticket && (
         <TicketDetail ticket={ticket} onClose={() => close(ticket.number)} onHide={() => setChosen(null)} />
