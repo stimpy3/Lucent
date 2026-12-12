@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Card } from '@/components/ui/Card/Card';
+import { Facts } from '@/components/ui/Facts/Facts';
 import { ScoreBars, type Scores } from '@/components/ui/ScoreBars/ScoreBars';
 import { StateTag } from '@/components/ui/StateTag/StateTag';
 import type { State } from '@/types/desk';
@@ -23,23 +24,6 @@ export interface Voice {
 const NO_SCORES: Scores = { calm: null, stressed: null, angry: null, distressed: null, resigned: null };
 
 const signed = (v?: number | null) => (v == null ? undefined : `${v >= 0 ? '+' : ''}${v.toFixed(2)}`);
-
-/** Names and values in two columns. An empty value shows as a dash. */
-export function Facts({ facts }: { facts: [string, string | null | undefined][] }) {
-  return (
-    <dl className="grid grid-cols-[3.5rem_1fr] gap-x-2 gap-y-1.5 text-xs">
-      {facts.map(([name, value]) => (
-        <div key={name} className="contents">
-          <dt className="text-muted">{name}</dt>
-          {/* Keyed, because Chrome does not restyle the first letter when a dash turns into a word. */}
-          <dd key={value} className="font-semibold first-letter:uppercase">
-            {value || '–'}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
 
 /** The column of cards beside a conversation. `children` go on top. */
 export function RightPane({

@@ -169,11 +169,12 @@ Spec: [SPEC-demo.md, Tickets](../docs/SPEC-demo.md#tickets-proposed-13-dec-not-b
 
 ## Phase H: page
 
-- [ ] **20. Tickets page, table** (M, needs: 17)
+- [x] **20. Tickets page, table** (M, needs: 17)
   - `/tickets` in the top bar: the table, sorted by closing date, and the chosen ticket's details, history and **Close** button on the right.
   - Done when: a ticket from a live call is there after a reload, samples are marked, and closing one moves it to closed.
   - Check: checks pass; by hand.
-  - Files: `app/tickets/page.tsx`, `Tickets/TicketsPage.tsx`, `Tickets/TicketTable.tsx`, `Tickets/TicketDetail.tsx`, `layout/TopBar.tsx`
+  - Files: `app/tickets/page.tsx`, `Tickets/TicketsPage.tsx`, `Tickets/TicketTable.tsx`, `Tickets/TicketDetail.tsx`, `layout/TopBar.tsx`, `lib/tickets.ts`, `ui/Facts/Facts.tsx`
+  - Status 13 Dec: done. Closed tickets are listed last. The status column already shows the board's five groups; a late ticket is also marked "late", so one that needs a person is not missed. A ticket cannot be reopened from the page.
 
 - [ ] **21. Board view** (S, needs: 20)
   - A **Table / Board** switch. Columns: Needs a person, Overdue, Due today, Upcoming, Closed.

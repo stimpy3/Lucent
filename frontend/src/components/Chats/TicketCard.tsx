@@ -1,7 +1,7 @@
 import { Card } from '@/components/ui/Card/Card';
+import { Facts } from '@/components/ui/Facts/Facts';
 import { Tag } from '@/components/ui/Tag/Tag';
-import { closeBy, type Ticket } from '@/lib/tickets';
-import { Facts } from './RightPane';
+import { day, type Ticket } from '@/lib/tickets';
 
 /** What the call ended in. `ticket`: undefined = not ended yet, null = it could not be saved. */
 export function TicketCard({ ticket }: { ticket?: Ticket | null }) {
@@ -30,7 +30,7 @@ export function TicketCard({ ticket }: { ticket?: Ticket | null }) {
       </div>
       <Facts
         facts={[
-          ['Close by', closeBy(ticket)],
+          ['Close by', day(ticket.close_by)],
           ['Next', ticket.next],
           ['They said', ticket.words && `“${ticket.words}”`],
         ]}
