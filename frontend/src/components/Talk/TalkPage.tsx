@@ -18,6 +18,23 @@ interface Spoken {
   asks?: boolean;
 }
 
+interface Evading {
+  question: string;
+  why: string[];
+}
+
+interface Report {
+  customer: string;
+  amount: number;
+  latest_date: string | null;
+  agreed_date: string | null;
+  outcome: string;
+  voice_states: (string | null)[];
+  evading: string[];
+  answered: string[];
+  conversation: { who: string; text: string }[];
+}
+
 interface Said {
   who: 'ava' | 'you';
   text: string;
@@ -31,6 +48,14 @@ export function TalkPage() {
   const [log, setLog] = useState<Said[]>([]);
   const [pressure, setPressure] = useState(false);
   const [thinking, setThinking] = useState(false);
+  /** The payment question they keep dodging and why we say so; null until it is worth showing. */
+  const [evading, setEvading] = useState<Evading | null>(null);
+  /** Their questions Ava has already answered: asking one again is a dodge. */
+  const [explained, setExplained] = useState<string[]>([]);
+  /** What the call has come to so far; shown once it is over. */
+  const [report, setReport] = useState<Report | null>(null);
+  /** Ava has confirmed a date: hang up when her line has played. */
+  const [ending, setEnding] = useState(false);
   /** The last second already checked for a finished turn. */
   const seen = useRef(0);
   const greeted = useRef(false);
@@ -74,12 +99,25 @@ export function TalkPage() {
     if (handed.current || !(finished || fresh.some((r) => r.latched))) return;
     waiting.current = false;
     setThinking(true);
-    send<Spoken & { text?: string; why?: string; refused?: boolean; handoff?: boolean }>(
-      `reply?lang=${lang}`,
-    )
+    send<
+      Spoken & {
+        text?: string;
+        why?: string;
+        refused?: boolean;
+        handoff?: boolean;
+        evading?: Evading | null;
+        explained?: string[];
+        ended?: boolean;
+        report?: Report;
+      }
+    >(`reply?lang=${lang}`)
       .then((answer) => {
         if (!answer?.line) return;
-        handed.current = answer.handoff ?? false;
+        handed.current = (answer.handoff || answer.ended) ?? false;
+        setReport(answer.report ?? null);
+        setEnding(answer.ended ?? false);
+        setEvading(answer.evading ?? null);
+        setExplained(answer.explained ?? []);
         if (answer.text) setLog((old) => [...old, { who: 'you', text: answer.text! }]);
         speak(answer, answer.refused ? `pressure refused: ${answer.why}` : answer.why);
       })
@@ -87,12 +125,20 @@ export function TalkPage() {
       .finally(() => setThinking(false));
   }, [records, lang, send, speak]);
 
+  useEffect(() => {
+    if (ending && running && !speaking) stop();
+  }, [ending, running, speaking, stop]);
+
   const begin = () => {
+    setReport(null);
+    setEnding(false);
     seen.current = 0;
     greeted.current = false;
     handed.current = false;
     waiting.current = false;
     setLog([]);
+    setEvading(null);
+    setExplained([]);
     setPressure(false);
     void start(false, false);
   };
@@ -152,6 +198,7 @@ export function TalkPage() {
       <p className="flex flex-wrap items-center gap-1.5 text-xs" aria-live="polite">
         {heard?.reading && <StateTag state={heard.brief?.state ?? heard.reading.state} />}
         {locked && <Tag tone="alert">locked: a person takes over</Tag>}
+        {evading && <Tag>possibly evading</Tag>}
         {pressure && !allowsPressure && <Tag>pressure asked for, not allowed</Tag>}
         {pressure && allowsPressure && <Tag tone="accent">pressure allowed</Tag>}
         {speaking && <Tag>Ava is speaking: you are not heard</Tag>}
@@ -161,6 +208,34 @@ export function TalkPage() {
       </p>
       {heard?.brief?.state === 'resigned' && (
         <p className="text-2xs text-muted">{RESIGNED_REASON}</p>
+      )}
+      {evading && (
+        <div className="text-2xs text-muted">
+          <p>Not answering: {evading.question}</p>
+          <ol className="list-inside list-decimal">
+            {evading.why.map((reason, i) => (
+              <li key={i}>{reason}</li>
+            ))}
+          </ol>
+          <p>From the words, not the voice. It changes nothing in the call.</p>
+        </div>
+      )}
+      {explained.length > 0 && (
+        <p className="text-2xs text-muted">Ava has already answered: {explained.join(', ')}.</p>
+      )}
+      {report && (!running || handed.current) && (
+        <section className="rounded-card border border-line bg-surface p-2.5 text-xs">
+          <h2 className="font-bold">Call report</h2>
+          <p>
+            {report.customer}, amount {report.amount}, latest date allowed {report.latest_date ?? 'none'}
+          </p>
+          <p>Outcome: {report.outcome}</p>
+          <p>Agreed date: {report.agreed_date ?? 'none'}</p>
+          <p>Voice at each reply: {report.voice_states.map((s) => s ?? 'unsure').join(', ')}</p>
+          {report.evading.length > 0 && <p>Dodged: {report.evading.join('; ')}</p>}
+          {report.answered.length > 0 && <p>Ava answered: {report.answered.join(', ')}</p>}
+          <p className="text-muted">The full conversation is below. Nothing is saved.</p>
+        </section>
       )}
       {error && <p className="text-xs font-bold text-alert-ink">{error}</p>}
 

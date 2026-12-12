@@ -12,6 +12,7 @@ import logging
 import queue
 import threading
 import time
+from datetime import date
 from pathlib import Path
 from typing import Literal
 
@@ -24,7 +25,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api.live import Hub, Runner
 from api.sessions import PUSH, Sessions
-from lucent import agent
+from lucent import agent, closing
 from lucent.asr import LANGUAGES
 from lucent.dialog import LINES
 from lucent.pipeline import SR, Call
@@ -84,9 +85,10 @@ def as_wav(x):
 
 
 def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio=False, runs_dir=ROOT / "data" / "runs",
-               recognizer=None, store=ROOT / "data" / "promises.json", voice=None):
+               recognizer=None, store=ROOT / "data" / "promises.json", voice=None,
+               customers=closing.CUSTOMERS, today=date.today):
     app = FastAPI(title="Lucent", version="1")
-    sessions = Sessions(det, tagger)
+    sessions = Sessions(det, tagger, customers)
     hub = Hub()
     runner = Runner(det, hub, Path(runs_dir), tagger=tagger, wav=wav, mic=mic, requested=requested,
                     save_audio=save_audio, model_lock=sessions.lock)
@@ -167,19 +169,31 @@ def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio
         if lang not in LANGUAGES:
             raise ValueError(f"lang must be one of {', '.join(LANGUAGES)}")
 
-    def spoken(s, line_id, lang):
+    def spoken(s, line_id, lang, day=None):
         """The words for this line and their audio. audio is None when the desk should play its own file
         for the fixed line: no voice service, or it failed."""
-        words, how = agent.word(voice, line_id, lang, s.state, s.action, s.history)
+        move = line_id.rsplit("_", 1)[0]
+        closes = line_id in closing.TEXT
+        if closes:
+            words, how = closing.TEXT[line_id].format(date=day and closing.spoken_date(day, lang)), "fixed line"
+        else:
+            words, how = agent.word(voice, line_id, lang, s.state, s.action, s.history)
         sound = None
         if voice is not None:
             try:
                 sound = base64.b64encode(voice.speech(words, lang, keep=how != "model")).decode()
             except Exception as e:  # noqa: BLE001 - no internet or no credits must not end the call
                 log.warning("no speech from %s: %s", voice.name, type(e).__name__)
-                words, how = LINES[line_id]["text"], f"fixed line: {type(e).__name__}"
+                how = f"fixed line: {type(e).__name__}"
+                words = words if closes else LINES[line_id]["text"]
         s.history.append(("ava", words))
-        return {"line": line_id, "say": words, "audio": sound, "asks": LINES[line_id]["asks"], "worded_by": how}
+        s.asked_line(line_id, words, how)
+        if move != "repeat":
+            s.proposed = closing.proposed(move, today(), s.record["latest_date"])
+        s.offered = s.offered or move == "lastdate"
+        s.gentle_said = s.gentle_said or move == "gentle"
+        asks = move in closing.ASKING if closes else LINES[line_id]["asks"]
+        return {"line": line_id, "say": words, "audio": sound, "asks": asks, "worded_by": how}
 
     @app.post("/calls/{call_id}/open")
     def opening(call_id: str, lang: str = "hi"):
@@ -199,7 +213,7 @@ def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio
             if recognizer is None:
                 raise HTTPException(503, "speech recognition is not set up: run python -m lucent.asr small")
             clip = s.unanswered()
-            if clip is None and (not s.call.guard.latched or s.dialog.handed):
+            if s.ended or (clip is None and (not s.call.guard.latched or s.dialog.handed)):
                 return nothing
         text = ""
         if clip is not None:
@@ -208,12 +222,34 @@ def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio
                     text = recognizer.text(clip, lang)
                 except Exception as e:  # noqa: BLE001 - Ava asks them to repeat
                     log.warning("speech recognition failed: %s", type(e).__name__)
+        label = agent.judge(voice, s.question, text)      # words: never reach the voice state or latch
+        day = agent.pay_date(voice, text, today()) if label == "date" else None
         with sessions.lock:
+            s.judged(label)
             answer = s.dialog.reply(text, lang, s.state, s.action, s.allowed, s.call.guard.latched,
                                     s.requested == PUSH)
+            if not answer["handoff"]:
+                move = closing.decide(label, day, state=s.state, vulnerable=s.vulnerable, asked=s.proposed,
+                                      offered=s.offered, gentle_said=s.gentle_said,
+                                      agreed_words=answer["intent"] == "yes", today=today(),
+                                      latest=s.record["latest_date"])
+                if move:
+                    name, day, why = move
+                    answer.update(line=f"{name}_{lang}", why=why)
+                    if name == "refused":
+                        answer["handoff"] = s.dialog.handed = True
+                    elif name == "confirm":
+                        s.agreed, s.ended, s.outcome = day, True, "agreed to pay"
+            if answer["handoff"]:
+                s.outcome = f"handed to a person: {answer['why']}"
         if text:
             s.history.append(("borrower", text))
-        return {**answer, **spoken(s, answer["line"], lang), "text": text, "state": s.state}
+        said = spoken(s, answer["line"], lang, day)
+        s.states.append(s.state)
+        return {**answer, **said, "text": text, "state": s.state, "ended": s.ended, "report": s.report(),
+                "evading": {"question": s.avoided, "why": s.dodges}
+                           if len(s.dodges) >= agent.UNANSWERED_FLAG else None,
+                "explained": s.checklist()}
 
     @app.post("/calls/{call_id}/stop")
     def stop_call(call_id: str):

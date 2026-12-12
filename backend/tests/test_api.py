@@ -205,3 +205,84 @@ def test_ava_words_and_speaks_the_move(tmp_path):
     reply = c.post(f"/calls/{call}/reply", params={"lang": "en"}).json()
     assert reply["line"] == "restructure_en" and reply["say"].startswith("I am sorry") and reply["audio"]
     assert voice.sent[-1] == {"role": "user", "content": "I have no money"}
+
+
+class Judges(Speaks):
+    """Judges every reply with `label`; words Ava's lines as Speaks does."""
+    label = "off_topic"
+
+    def chat(self, messages):
+        if messages[0]["content"].startswith("A lender's caller"):
+            return self.label
+        return super().chat(messages)
+
+
+def test_dodges_show_the_flag_and_change_nothing_else(tmp_path):
+    voice = Judges()
+    c = TestClient(create_app(detector(), runs_dir=tmp_path, recognizer=Hears("nice weather"), voice=voice))
+    call = start(c)
+    c.post(f"/calls/{call}/open", params={"lang": "en"})
+
+    def turn(label):
+        voice.label = label
+        send(c, call, audio(2) + np.zeros(SR, "<f4").tobytes())
+        return c.post(f"/calls/{call}/reply", params={"lang": "en"}).json()
+
+    first = turn("question_amount")              # a first question is not a dodge, and is ticked off
+    assert first["evading"] is None and first["explained"] == ["the amount"]
+    assert turn("repeat")["evading"] is None    # one request to repeat does not raise the flag
+    assert turn("off_topic")["evading"] is None
+    third = turn("question_amount")              # asked again after Ava answered it
+    assert third["evading"] == {"question": "when they will pay (by Friday?)", "why": [
+        "asked Ava to say it again", "talked about something else",
+        "asked the amount again, after Ava had answered"]}
+    assert third["line"] == "ask_date_en" and not third["handoff"]
+    assert len(turn("question_caller")["evading"]["why"]) == 3     # a new question neither counts nor clears
+    cleared = turn("date")
+    assert cleared["evading"] is None and cleared["explained"] == ["the amount", "who is calling"]
+
+
+def closing_call(tmp_path, label, day="none", **params):
+    """A call whose replies are all judged `label`; returns a function that takes one borrower turn."""
+    from datetime import date
+
+    class Dates(Judges):
+        def chat(self, messages):
+            if messages[0]["content"].startswith("Today is"):
+                return day
+            return super().chat(messages)
+
+    voice = Dates()
+    voice.label = label
+    c = TestClient(create_app(detector(), runs_dir=tmp_path, recognizer=Hears("words"), voice=voice,
+                              today=lambda: date(2026, 12, 13)))
+    call = start(c, **params)
+    c.post(f"/calls/{call}/open", params={"lang": "en"})
+
+    def turn():
+        send(c, call, audio(2) + np.zeros(SR, "<f4").tobytes())
+        return c.post(f"/calls/{call}/reply", params={"lang": "en"}).json()
+
+    return turn
+
+
+def test_an_agreed_date_ends_the_call_with_a_report(tmp_path):
+    turn = closing_call(tmp_path, "date", "2026-12-20")
+    last = turn()
+    assert last["line"] == "confirm_en" and "20 December" in last["say"] and last["ended"]
+    assert last["report"]["agreed_date"] == "2026-12-20" and last["report"]["outcome"] == "agreed to pay"
+    assert turn()["line"] is None                       # nothing more is said
+
+
+def test_a_date_past_the_limit_gets_the_latest_date_then_a_person(tmp_path):
+    turn = closing_call(tmp_path, "date", "2027-01-15")
+    first = turn()
+    assert first["line"] == "lastdate_en" and "24 December" in first["say"] and not first["handoff"]
+    second = turn()
+    assert second["line"] == "refused_en" and second["handoff"]
+    assert second["report"]["agreed_date"] is None and "refused" in second["report"]["outcome"]
+
+
+def test_a_vulnerable_borrower_gets_the_gentle_line(tmp_path):
+    reply = closing_call(tmp_path, "yes", vulnerable=True)()
+    assert reply["line"] == "gentle_en" and "24" not in reply["say"] and not reply["ended"]

@@ -44,3 +44,14 @@ def test_today_is_said_only_on_the_push_move():
     llm = Model("Can you make the payment today?")
     assert word(llm, "push_en")[1] == "model"
     assert word(llm, "ask_date_en")[0] == LINES["ask_date_en"]["text"]
+
+
+@pytest.mark.parametrize("answer, label", [("off_topic", "off_topic"), (" Question_Amount.", "question_amount"),
+                                           ("I think so", None), (TimeoutError(), None)])
+def test_judge_gives_a_label_or_nothing(answer, label):
+    assert agent.judge(Model(answer), "Will it be paid by Friday?", "hmm") == label
+
+
+def test_judge_asks_nothing_without_a_question_or_words():
+    llm = Model("yes")
+    assert agent.judge(llm, None, "yes") is None and agent.judge(llm, "Paid?", "") is None and llm.sent is None

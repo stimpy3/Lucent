@@ -1171,6 +1171,10 @@ The calls are newly sampled, so small differences are not meaningful, and CaFE h
 
 Single clips in Basis Gujarati / Punjabi / Telugu (`test_unheard.py`): calm wrongly flagged 6.4 / 5.7 / 8.2% old, 29.1 / 31.3 / 36.9% new; distress found at 5% false alarms 69 / 49 / 71% old, 37 / 26 / 58% new. **Kept the old model.** The gain on trained languages comes mostly from three CREMA-D people, on calls already used as test, so it is not a clean score. Cause of the drop on unheard languages: unknown (no leaked people, changed labels or missing files found; run-to-run noise not measured).
 
+### 13 Dec: same test calls, scored every second
+
+`test_final.py` re-ran the 444 locked-test calls with the phone filter off and on; `final_tables.py` prints the tables in [RESULTS.md](RESULTS.md). Filter off, the handoffs match the locked run on all 444 calls. Per-second UAR on trained languages: 0.825 off, 0.734 on; unheard Tamil 0.479 / 0.457. Single clips score lower than calls (the model is trained on calls), so calls are what we report; clips only for the text-only comparison.
+
 ## 15. Built on `dev/soumil` (10 Dec)
 
 | What | Details |
@@ -1179,6 +1183,8 @@ Single clips in Basis Gujarati / Punjabi / Telugu (`test_unheard.py`): calm wron
 | Call desk | Next.js app: Home, Live console, Promises, Borrower, **Dev** (every pipeline stage live) and **Talk** (speak with Ava) |
 | Backend service | FastAPI in `backend/api/`, with Docker files (Docker not tried yet) |
 | Voice conversation | 12 Dec: Sarvam hears, words and speaks (`lucent/sarvam.py`, `agent.py`). The rules choose the move; the model only words it. Words never reach the model of the voice or the latch. "Pressure more" can be refused |
+| Possibly evading | 13 Dec: Sarvam labels each reply to a payment question, with examples in the prompt (`agent.judge`). Checklist of questions Ava has answered (amount, loan, caller). Dodge = off topic, asked to repeat, or asked a ticked question again; 3 with no answer between them show on the Talk screen with the avoided question and reasons. Uses words, so it is not a voice state and changes no action. 26 made-up typed replies, none in the prompt: 25 right ("what is this about?" read as another question). Not tested on recognised speech |
+| Call ending | 13 Dec: `lucent/closing.py`, record in `backend/customers.json` (made-up demo customer). Agreed date within the lender's latest date: fixed confirm line, call ends. More time wanted or a later date: latest date offered once; refused: a person. Only on a calm voice; a vulnerable borrower gets a gentle line with no date. Report on the Talk screen, not saved. Sarvam read 13 of 14 made-up dates right (it gave today for "thoda time do", which is only asked about when a reply is labelled a date). Not tested on recognised speech |
 | Offline fallback | Local Whisper and fixed lines made beforehand with Kokoro-82M |
 | Safety and input | Vulnerable flag, telephone-line step, loudness floor, poor-audio rule, sudden-calm and no-reply flags |
 | Sound tagger | Shows sounds heard. The plain crying flag stays off; the crying add-on (adult crying only, 11 Dec, section 14) hands off when its model is there |

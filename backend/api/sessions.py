@@ -4,6 +4,8 @@ import threading
 
 import numpy as np
 
+from lucent.agent import ANSWERS, ASKS, PAYMENT_MOVES, TOPICS
+from lucent import closing
 from lucent.dialog import Dialog
 from lucent.pipeline import SR, Call, make_cry_addon
 
@@ -14,13 +16,20 @@ KEPT_S = 60                       # audio kept in memory per call, for speech re
 
 
 class Session:
-    def __init__(self, call, pushy):
+    def __init__(self, call, pushy, record, vulnerable=False):
         self.call = call
+        self.record, self.vulnerable = record, vulnerable      # the customer's stored details
+        self.proposed, self.offered, self.gentle_said = None, False, False
+        self.agreed, self.ended, self.outcome = None, False, None
+        self.states = []                        # the voice state at each of Ava's replies
         self.requested = PUSH if pushy else None
         self.dialog = Dialog()
         self.history = []      # ("ava" | "borrower", words): what the language model is told
         self.audio, self.start_s = np.zeros(0, np.float32), 0.0      # the last KEPT_S seconds
         self.answered = 0                       # turns Ava has replied to
+        self.question, self.asking = None, None    # payment question awaiting a reply: Ava's words, and in short
+        self.dodges, self.avoided = [], None       # why each reply was a dodge; the question they dodged
+        self.explained, self.pending = [], None    # checklist: questions Ava has answered; one she owes
         self.state, self.action, self.allowed = None, None, []      # state, action: last second with speech
 
     def feed(self, body):
@@ -36,6 +45,52 @@ class Session:
             if "allowed" in r:      # also on skipped seconds: poor audio takes pressure away at once
                 self.allowed = r["allowed"]
         return records
+
+    def asked_line(self, line_id, words, how):
+        """Ava said a line. It answers the question they just asked if the model worded it (it is told
+        to answer), or if it is the fixed date question, which names the amount and the instalment.
+        "repeat" leaves the payment question open."""
+        move = line_id.rsplit("_", 1)[0]
+        fixed_covers = move in ("open", "ask_date") and self.pending in ("question_amount", "question_loan")
+        if self.pending and move != "handoff" and (how == "model" or fixed_covers):
+            self.explained.append(self.pending)
+        self.pending = None
+        if move != "repeat":
+            self.question = words if move in PAYMENT_MOVES else None
+            self.asking = ASKS.get(move)
+
+    def judged(self, label):
+        """label: agent.judge on a reply to the payment question. An answer clears the count. A dodge is
+        off-topic talk, asking to repeat, or asking something on the checklist again. A first question,
+        another question, or None counts for nothing."""
+        if label in ANSWERS:
+            self.dodges = []
+            return
+        if label == "off_topic":
+            why = "talked about something else"
+        elif label == "repeat":
+            why = "asked Ava to say it again"
+        elif label in self.explained:
+            why = f"asked {TOPICS[label]} again, after Ava had answered"
+        else:
+            if label in TOPICS:
+                self.pending = label
+            return
+        self.dodges.append(why)
+        self.avoided = self.asking
+
+    def report(self):
+        """What the call came to, for the screen. Not written to disk."""
+        latest = self.record["latest_date"]
+        return {"customer": self.record["name"], "amount": self.record["amount"],
+                "latest_date": latest.isoformat() if latest else None,
+                "agreed_date": self.agreed.isoformat() if self.agreed else None,
+                "outcome": self.outcome or "not completed: no date agreed",
+                "voice_states": self.states, "evading": self.dodges, "answered": self.checklist(),
+                "conversation": [{"who": who, "text": text} for who, text in self.history]}
+
+    def checklist(self):
+        return [TOPICS[t] for t in self.explained]
 
     def unanswered(self):
         """The audio of the borrower's turns since Ava last replied, or None."""
@@ -58,7 +113,8 @@ def samples(body):
 
 
 class Sessions:
-    def __init__(self, det, tagger=None):
+    def __init__(self, det, tagger=None, customers=closing.CUSTOMERS):
+        self.customers = customers
         self.det, self.tagger = det, tagger
         self.cry = make_cry_addon(det, tagger)
         self.open = {}
@@ -68,7 +124,8 @@ class Sessions:
     def start(self, vulnerable=False, pushy=False):
         with self.lock:
             sid = f"C-{next(self.ids)}"
-            self.open[sid] = Session(Call(self.det, self.tagger, trace=True, vulnerable=vulnerable, cry=self.cry), pushy)
+            self.open[sid] = Session(Call(self.det, self.tagger, trace=True, vulnerable=vulnerable, cry=self.cry), pushy,
+                                     closing.customer(path=self.customers), vulnerable)
             while len(self.open) > MAX_CALLS:
                 del self.open[next(iter(self.open))]
         return sid
