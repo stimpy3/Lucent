@@ -189,3 +189,52 @@ Spec: [SPEC-demo.md, Tickets](../docs/SPEC-demo.md#tickets). Plan: [plan.md](pla
   - Check: a fresh database and one call of each ending.
   - Files: the docs named above, `Chats/LiveCall.tsx`, `lucent/matrix.py`, `tests/test_matrix.py`
   - Status 13 Dec: done on a separate, throwaway database, so the real calls were kept. All five points met; misses are in the spec. Also cut the one indirect link from the words to the matrix: silence now counts after every line of Ava's, not only after a "?".
+
+# Part 3: the call flow as a graph
+
+Spec: [SPEC-demo.md](../docs/SPEC-demo.md#call-flow-as-a-graph-approved-and-built-13-dec). Plan: [plan.md](plan.md#part-3-the-call-flow-as-a-graph).
+
+## Phase I: move
+
+- [x] **23. Exhaustive latch test** (S, needs: nothing)
+  - Take `tests/test_latch_proof.py` from `origin/langgraph-flow`, without its note about `guard.ts`. `latch.py` is not edited.
+  - Done when: it passes, and it fails if the latch is deliberately broken once (then undone).
+  - Check: `python -m pytest tests/test_latch_proof.py`
+  - Files: `backend/tests/test_latch_proof.py`
+  - Status 13 Dec: done. Passes on this branch's latch, and failed when crying was taken out of the locking flags.
+
+- [x] **24. The graph, same behaviour** (M, needs: nothing)
+  - Add `langgraph==1.3.3`. `Closing` moves to `lucent/flow.py` as a graph: listen, then agreed, read_again, not_noted or sort, then talk, ask_day or read_back. Tracing is switched off there.
+  - Done when: a live call says the same lines as before; the ticket and API tests pass with only their import changed; a test lists the graph's edges.
+  - Check: `python -m pytest tests`, then `python -m api` starts.
+  - Files: `requirements.txt`, `lucent/flow.py`, `lucent/tickets.py`, `api/sessions.py`, `tests/test_flow.py`, `tests/test_tickets.py`
+  - Status 13 Dec: done. 206 backend tests pass; in `test_tickets.py` only the import changed. Tried three turns with the real Ollama model. The API code loads, but the backend was not restarted.
+
+**Checkpoint I:** all tests pass and the calls behave as before. Commit here.
+
+## Phase J: new rules
+
+- [x] **25. Latest date** (M, needs: 24)
+  - `LATEST_DAYS = 10` next to `OVERDUE`. The `last_date` box offers it once as a fixed line, as a pay-by offer. A later date or "more time" goes there; "no" to it, a later date again, or an action that says slow down reads back an extension.
+  - Done when: each of these has a test; `app.py` allows the offer only on "continue" or "push for payment today"; after a lock the graph does not run.
+  - Check: `python -m pytest tests`. One old test changes: its "end of this month" (31 Dec) is now past the latest date.
+  - Files: `lucent/llm.py`, `lucent/flow.py`, `api/app.py`, `tests/test_flow.py`, `tests/test_tickets.py`
+  - Status 13 Dec: done. 217 backend tests pass. Typed to the real Ollama model, 5 of 6 ways of wanting longer heard the latest date; "I can only pay next month" was sorted as smaller instalments and went to a person instead. "Give me one more week" is read back as a pay date. Not tried by voice.
+
+- [x] **26. Going in circles** (S, needs: 25)
+  - A new step is asking the day, offering the latest date or reading a ticket back, each the first time. The 4th reply in a row without one offers a call from a person, once, with its own line: "Someone from our team can call you by {day} to talk this through. Shall I note that?"
+  - Done when: four replies of small talk get that line, a yes saves a "call from a person" ticket, a no drops it, and it is not offered again. Nothing hands off.
+  - Check: `python -m pytest tests`
+  - Files: `lucent/flow.py`, `lucent/tickets.py`, `tests/test_flow.py`
+  - Status 13 Dec: done. 222 backend tests pass. With the real Ollama model, three questions and a "hmm" got the offer, and "yes" saved a call-from-a-person ticket. Typed, not voice.
+
+**Checkpoint J:** the spec's six points, apart from the live call.
+
+## Phase K: finish
+
+- [x] **27. Docs and live run** (S, needs: 26, you on the mic)
+  - The graph in `ARCHITECTURE.md`; `HOW_IT_WORKS.md`; `JUDGE_QA.md` ("can a model make Ava do something you did not draw?"); results in the spec.
+  - Done when: "I can pay next month" hears the latest date and "yes" leaves a pay-by ticket for it, on a live call.
+  - Check: one call by voice; with no person available, a computer voice, written down as such.
+  - Files: `docs/ARCHITECTURE.md`, `docs/HOW_IT_WORKS.md`, `docs/JUDGE_QA.md`, `docs/SPEC-demo.md`
+  - Status 13 Dec: docs done. The call was run with computer voices through the API, not in the browser or by a person, and it found one sorting miss, now fixed. 230 backend tests pass. **Still open: one call with your own voice.**

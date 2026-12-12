@@ -71,6 +71,13 @@ SHAPE = {"type": "object", "required": ["type", "when"], "properties": {
     "type": {"type": "string", "enum": list(SPOKEN)}, "when": {"type": "string"}}}
 
 
+# The small model sometimes calls "I can pay next month" smaller instalments or a call back (13 Dec), and then
+# the latest date is never offered. A plain "I can/will pay" with a day is a promise when it answers one of
+# those, unless they also speak of less than the whole amount.
+PAYS = re.compile(r"\b(?:i|we)(?: will| can| shall|'ll)(?: only| definitely)? pay\b")
+PART = re.compile(r"\b(not|part|parts|instal\w*|half|some|less|little|emi|rupees|thousand|hundred|\d{3,})\b")
+
+
 def sort(said, asked=""):
     """The borrower's words, and Ava's line before them -> (type or "none", their words for a day or time)."""
     content = f'Ava asked: "{asked}"\nThe borrower answered: "{said}"' if asked else f'"{said}"'
@@ -79,6 +86,10 @@ def sort(said, asked=""):
         kind, words = answer["type"], answer["when"].strip(" .\"'")
     except (ValueError, KeyError):      # cut off half-way: nothing was sorted
         return NONE, ""
+    plain = said.lower().replace("\u2019", "'")
+    if kind in ("smaller_instalments", "call_back", "extension") and "?" not in said \
+            and PAYS.search(plain) and not PART.search(plain) and when(said, datetime.now()):
+        return "promise", said.strip(" .!")
     if said.rstrip().endswith("?") and kind not in REQUESTS:
         return NONE, ""         # "who is this?" is a question, not a wrong number
     return kind, words if words.lower() in said.lower() else ""     # never a day they did not say
@@ -197,7 +208,9 @@ def needs_person(kind, state, red_flag=None):
 # Fixed lines: the reply model never writes about a ticket.
 SHALL_I = "Shall I note that?"
 WHICH_DAY = "Thank you. Which day will you pay?"
+LATEST = "The latest date I can offer is {day}. You would pay {amount:,} rupees by then. " + SHALL_I
 NOT_NOTED = "All right, I have not noted that. What would suit you instead?"
+CIRCLING = "Someone from our team can call you by {day} to talk this through. " + SHALL_I
 
 YES = {"yes", "yeah", "yep", "yup", "ok", "okay", "sure", "correct", "fine", "alright", "right", "agreed", "absolutely",
        "definitely", "perfect"}
@@ -212,6 +225,7 @@ class Offer:
     said: str               # the borrower's words it came from
     close_by: datetime
     line: str               # what Ava reads back
+    latest: bool = False    # Ava offered the lender's latest date: a "no" asks for an extension
 
 
 def spoken(moment, now):
@@ -236,42 +250,6 @@ def says_yes(said, offer, now):
 def says_no(said):
     words = re.findall(r"[a-z']+", said.lower())
     return len(words) <= 4 and bool(NO & set(words))
-
-
-class Closing:
-    """One per call. Turns what the borrower says into a ticket they agreed to."""
-
-    def __init__(self):
-        self.offer = None           # read back, not answered yet
-        self.wants_day = False      # they will pay, but have not said when
-
-    def hear(self, said, asked, may_ask, now):
-        """asked: Ava's last line. may_ask: False when the tone says not to ask for money.
-        -> (her next line, or None to let the reply model talk; the offer they just agreed to, or None)"""
-        offer, wants_day = self.offer, self.wants_day
-        self.offer, self.wants_day = None, False
-        if offer and says_yes(said, offer, now):
-            if asked == offer.line:
-                return None, offer
-            self.offer = offer      # a yes to something else, such as "are you still there?": read it again
-            return offer.line, None
-        if offer and says_no(said) and when(said, now) is None:
-            return NOT_NOTED, None
-
-        kind, words = sort(said, "" if offer else asked)
-        if when(said, now):         # only another day: it belongs to what was being discussed
-            if offer and kind == NONE:
-                kind, words = offer.kind, said
-            elif wants_day and kind in (NONE, "extension"):
-                kind, words = "promise", said
-        if kind == NONE:
-            return None, None
-        close = close_by(kind, words, now)
-        if close is None:
-            self.wants_day = may_ask
-            return (WHICH_DAY if may_ask else None), None
-        self.offer = Offer(kind, said, close, read_back(kind, close, now))
-        return self.offer.line, None
 
 
 def goodbye(ticket):

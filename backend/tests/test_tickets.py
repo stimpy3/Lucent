@@ -8,7 +8,8 @@ from fastapi.testclient import TestClient
 from api.app import create_app
 from lucent.store import Store
 from lucent import llm, tickets
-from lucent.tickets import (NONE, NOT_NOTED, SPOKEN, TYPES, WHICH_DAY, Closing, close_by, goodbye, greeting,
+from lucent.flow import Closing
+from lucent.tickets import (NONE, NOT_NOTED, SPOKEN, TYPES, WHICH_DAY, close_by, goodbye, greeting,
                             needs_person, read_back, samples, sort, when)
 
 MONDAY = datetime(2026, 12, 14, 10, 0)
@@ -102,6 +103,16 @@ def test_a_question_is_only_a_ticket_if_it_asks_for_something(monkeypatch, said,
     assert sort(said)[0] == expected
 
 
+@pytest.mark.parametrize("said, kind", [
+    ("I can pay next month.", "promise"), ("I can only pay on Friday", "promise"), ("I\u2019ll pay tomorrow", "promise"),
+    ("I can pay half next month", "smaller_instalments"), ("I can pay 2000 on Friday", "smaller_instalments"),
+    ("I will not pay on Friday", "smaller_instalments"), ("I can pay in parts from next month", "smaller_instalments"),
+    ("I can pay", "smaller_instalments")])
+def test_a_plain_i_can_pay_with_a_day_is_a_promise_whatever_the_model_says(monkeypatch, said, kind):
+    monkeypatch.setattr(llm, "ask", lambda *a, **k: '{"type": "smaller_instalments", "when": ""}')
+    assert sort(said)[0] == kind
+
+
 def test_the_model_cannot_choose_the_types_that_only_code_sets():
     assert not {"handed_off", "no_outcome"} & set(SPOKEN)
 
@@ -124,7 +135,7 @@ def talk(monkeypatch, sorted_as, *said, may_ask=True, asked=None):
     monkeypatch.setattr(tickets, "sort", lambda text, asked="": sorted_as.get(text, (NONE, "")))
     closing, lines, line, agreed = Closing(), [], "Hello?", None
     for text in said:
-        line, agreed = closing.hear(text, asked or line, may_ask, MONDAY)
+        line, agreed = closing.hear(text, asked or line, may_ask, MONDAY, may_offer_date=may_ask)
         lines.append(line)
     return lines, agreed
 
@@ -165,7 +176,8 @@ def test_a_yes_to_another_question_reads_it_back_again(monkeypatch):
 def test_a_missing_day_is_asked_for(monkeypatch):
     lines, _ = talk(monkeypatch, PAY | {"By the end of this month": ("extension", "the end of this month")},
                     "I will pay", "By the end of this month")
-    assert lines == [WHICH_DAY, "You will pay 5,000 rupees by Thursday 31 December. Shall I note that?"]
+    assert lines[0] == WHICH_DAY       # 31 December is past the latest date
+    assert lines[1] == tickets.LATEST.format(day="Thursday 24 December", amount=5000)
 
 
 def test_the_day_is_not_asked_for_when_the_voice_says_not_to_ask_for_money(monkeypatch):

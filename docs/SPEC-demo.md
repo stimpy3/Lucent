@@ -153,6 +153,105 @@ Misses: amounts are not heard, so a promise is always for the full 5,000. No per
 
 Not included: really calling back, reminders, editing tickets by hand, filters, and tickets on Talk or Dev.
 
+## Call flow as a graph (approved and built 13 Dec)
+
+Sohan's branch `origin/langgraph-flow` ends a call with a LangGraph graph (`lucent/closing.py`): each box lists the only boxes it may go to, our rules choose every edge, and the latch stays outside. This brings that idea into the ticket flow above. Everything not listed here stays as in this spec.
+
+### Objective
+
+Ava's turn on a live call runs through one graph, so judges can be shown every step she can take and that there is no other. It also adds two rules from the branch: a latest payment date the lender allows, offered once, and an ending for a call that goes in circles.
+
+### Port by hand, do not merge
+
+The two branches split before the demo cut. A git merge would bring back the files this version removed (`dialog.py`, the fixed voice lines, the old console and more).
+
+| On the branch | Here |
+|---|---|
+| The graph in `closing.py` | **Take the shape**, as `lucent/flow.py`. It replaces `Closing.hear` in `tickets.py`; types, dates and fixed lines stay in `tickets.py` |
+| Its ends: agreed date, latest date, person | **Become tickets**: pay by date, extension, call from a person |
+| Latest date from `customers.json` | **Take the rule**, as one setting next to `OVERDUE` in `llm.py` (there is one made-up borrower) |
+| Hand-off when the latest date is refused, or after 4 replies with no new step | **Change:** a ticket for a person, never a live hand-off. Here words do not reach the hand-off |
+| `test_latch_proof.py` | **Take as it is**, minus its note about `guard.ts`. Tried 13 Dec on this branch's latch: passes (466 states, 469,728 steps) |
+| Sarvam, Groq, `agent.py` | Leave: Ollama stays, and nothing leaves the laptop |
+| `jsonstub.py` | Leave: only for a Windows laptop that blocks a DLL |
+| Hindi lines, gentle line for a vulnerable borrower, "possibly evading", "words say yes, voice does not", hand-off card | Later |
+
+### The graph
+
+One run for each thing the borrower says. A locked call never enters it, and the lock is checked again before anything is spoken, as today.
+
+```
+listen ─┬─> agreed      yes to the read-back: save the ticket, goodbye
+        ├─> read_again  yes, but to something else
+        ├─> not_noted   no
+        └─> sort ─┬─> talk       nothing to note: the reply model answers
+                  ├─> ask_day    will pay, no day
+                  ├─> last_date  wants longer than the lender allows
+                  ├─> read_back  a ticket, waiting for a yes
+                  └─> offer_person  the call is going in circles
+```
+
+`tickets.sort()` still names the type, so the model's answer is an input to the edge after `sort`. Code chooses the edge.
+
+| Borrower | Ava |
+|---|---|
+| A pay date within the latest date | reads it back |
+| More time, up to a day within it ("one more week") | reads it back as a pay date, unless the action says slow down |
+| A later pay date, or asks for more time, first time | "The latest date I can offer is … . You would pay 5,000 rupees by then. Shall I note that?" A yes saves a pay-by ticket |
+| The same while the action is "slow down" or "offer restructuring" | no date offered (a deadline is pressure): reads back an extension request |
+| "No" to the latest date, or a later date again | reads back an extension request, for a person to decide |
+| 4 replies in a row that reach no new step | reads back "call from a person" once |
+| Anything else (call back, dispute, wrong person, and so on) | as today |
+
+A "new step" is asking the day, offering the latest date or reading a ticket back, each counted the first time. The offer of a person only takes the place of the reply model, or of asking the day again: a ticket being read back or a "no" is never replaced.
+
+### Commands, structure, style
+
+```
+cd backend && pip install -r requirements.txt     # new: langgraph==1.3.3
+cd backend && python -m pytest tests
+```
+
+```
+backend/lucent/flow.py             the graph: boxes, edges, the rule for each edge
+backend/tests/test_flow.py         new
+backend/tests/test_latch_proof.py  from the branch
+```
+
+Style as on the branch: each edge is a small function of the turn's facts, with no web or database code.
+
+```python
+def from_more_time(t):
+    return "read_back" if t["offered"] or not t["may_offer_date"] else "last_date"
+```
+
+**The new dependency.** `langgraph` brings `langchain-core`, `langsmith`, `langgraph-sdk` and `meteorjson`. `meteorjson` is Trail of Bits' fork of `orjson`, on PyPI since 9 Dec; `langsmith` moved to it because of unfixed flaws in `orjson`. It is new, and its makers promise security fixes only until 31 May 2027. `LANGSMITH_TRACING` stays unset: tracing would send the borrower's words off the laptop.
+
+### Done when
+
+1. The compiled graph has exactly the edges drawn above (a test lists them).
+2. Every row of the table has a test, and the ticket tests that exist today still pass. One changes: its pay date of 31 December is now past the latest date.
+3. After a lock the graph does not run.
+4. No path through the graph hands off, and the latch gives the same decisions with recognition on or off.
+5. No latest date is offered while the action is "slow down and empathise" or "offer restructuring".
+6. One live call: "I can pay next month" hears the latest date, "yes" leaves a pay-by ticket for that date.
+
+**Checked 13 Dec:** 1 to 5 met by tests. 6 met **with a computer voice through the API**, not in the browser and not by a person: one calm voice got the date and the ticket; one read as angry was offered no date; one was misheard ([HOW_IT_WORKS.md](HOW_IT_WORKS.md), section 14). The first run failed because of how "I can pay next month" was sorted; fixed the same day. Then four calls in the browser, also with a computer voice: yes to the latest date (pay-by ticket), no to it (extension), "ten more days" (pay-by ticket, as it falls on the latest date) and a call going in circles (call from a person).
+
+### Boundaries
+
+- **Always:** fixed lines for anything about a ticket or a date; the date limit comes from code.
+- **Ask first:** changing `latch.py`, `policy.py` or a threshold.
+- **Never:** let the graph or a language model cause or stop a hand-off; push the branch or merge it whole.
+
+### Decided
+
+Approved 13 Dec with the defaults: the first choice in each.
+
+1. **The latest date** is 10 days from the day of the call.
+2. **Going in circles** gives a "call from a person" ticket, not a live hand-off.
+3. **This branch keeps its safety rules.** The 12 Dec rules of `origin/langgraph-flow` (stressed, resigned and silence change nothing) would be a separate change.
+
 ## The five scores
 
 The GRU gives only three probabilities: calm, angry, distressed. Stressed and resigned are rules that compare the voice with the borrower's own first 15 speaking seconds.

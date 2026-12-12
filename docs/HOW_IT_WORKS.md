@@ -456,6 +456,7 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | The small reply model ignored the tone it was given (13 Dec) | The instruction now says the next reply must show the tone. Better in a six-tone side-by-side, not reliable; speed and handoff do not depend on it |
 | The reply model said "Mr. [Borrower's Name]" aloud or made up a name (13 Dec) | Telling it not to did not help (3 of 60 replies before, 4 of 60 after), so names are removed in code: 0 of 60. It can still thank someone for a payment they only promised (1 of 60) |
 | A neutral computer voice reads as angry for many seconds (13 Dec) | **Open.** Cause not checked, and not yet tried with people on this version (section 14) |
+| "I can pay next month" was sorted as smaller instalments or a call back after the app's real greeting, so the latest date was never offered (13 Dec) | A plain "I can/will pay" with a day is now a promise in code when the model says one of those, or "extension". Found only by running a whole call: the typed test had used another greeting |
 
 ## 11. What we report
 
@@ -1114,6 +1115,20 @@ Notes (from the numbers above):
 - Added later that day, after "Hello, who is this?" was read back as a wrong number in a test call: a question only becomes a ticket if it asks for something (a callback, a person, more time, smaller instalments). The same 40 then gave 34, but they are no longer unseen for this rule, so **33 is the number to quote**.
 - **Limits:** we wrote the sentences ourselves, in English, and typed them. Real speech through Whisper, and Hindi, will do worse. 40 sentences is a small sample: the true figure could be roughly 68% to 91%.
 
+### 13 Dec: the call flow graph, whole calls with computer voices (no training)
+The real GRU, Whisper `base` and Ollama, with the Mac's voices as the borrower, run through the API (not the browser or a mic). Each said "I can pay next month".
+
+| Voice | Heard as | Read as | What Ava did |
+|---|---|---|---|
+| Samantha | correct | calm | Offered the latest date; "yes" saved a pay-by ticket for it; "no" read back an extension |
+| Daniel | correct | angry | Offered no date; read back an extension |
+| Aman | "I can **feel** next month" | calm | Read back a call back; the read-back is what catches this |
+
+- One run, three computer voices: this shows the path works, not how often.
+- The rule for "I can pay" (challenges table) left the 40-sentence score unchanged: 34 of 40, dates 12 of 12.
+- Twice a whole "yes" gave Ava no line to say (Whisper heard nothing, or no turn was picked up). Cause not checked. It did not happen in four calls in the browser the same day.
+- In the browser, the reply model answered three different questions with the same line. It is not the graph: the model is never shown the greeting. With the greeting in its history, repeats went from 3 to 0 in 12 replies. Not changed yet.
+
 ## 15. Built on `dev/soumil` (10 Dec)
 
 | What | Details |
@@ -1144,4 +1159,5 @@ A small version that shows one idea: the voice alone changes the agent's tone, o
 | Failures | A lost connection or a failed reply model hands the call to a person |
 | Saving | Postgres in Docker, five tables, live calls and tickets only, never audio |
 | Tickets | Every call ends in one, new or updated. Ava reads it back, waits for a plain yes, gives its number and ends the call, so fewer calls need a person. The latch was not loosened for this |
+| Turn flow | 13 Dec: a LangGraph graph (`lucent/flow.py`), taken in shape from `origin/langgraph-flow`. A latest pay date is offered once, and a call going in circles gets a ticket for a person, never a handoff |
 | What the words are for | Ava's replies and the tickets. Nothing else: the emotion model and the matrix never get them. One indirect link was found and cut on 13 Dec: silence was counted only after a line of Ava's with a "?" in it, and her line depends on the words. It now counts after every line |

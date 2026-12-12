@@ -7,7 +7,7 @@ import numpy as np
 
 from lucent.model import SR
 from lucent.pipeline import Call, make_cry_addon
-from lucent.tickets import Closing
+from lucent.flow import Closing
 
 MAX_CHUNK_BYTES = SR * 4 * 30     # at most 30 s of float32 audio in one request
 MAX_CALLS = 8                     # old ones are dropped; this is a demo server

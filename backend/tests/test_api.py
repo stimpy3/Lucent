@@ -376,6 +376,15 @@ def test_a_lock_during_the_read_back_wins(store):
     assert the_ticket(c)["type"] == "handed_off"
 
 
+@pytest.mark.parametrize("p, offered", [((0.9, 0.05, 0.05), True), ((0.05, 0.9, 0.05), False)])
+def test_the_latest_date_is_offered_to_a_calm_voice_only(monkeypatch, p, offered):
+    monkeypatch.setattr(tickets, "sort", lambda said, asked="": ("promise", "next month"))
+    c = TestClient(create_app(detector(p), recognizer=Says("I can pay next month"), store=None))
+    _, answer = said(c, start(c))
+    assert answer["line"].startswith("The latest date I can offer is" if offered else "You are asking for more time")
+    assert not answer["latched"]
+
+
 def test_a_handoff_gets_its_own_ticket_even_just_after_a_yes(store):
     c, call = agreeing(store, "I will pay on Friday", "Yes")
     said(c, call), said(c, call)

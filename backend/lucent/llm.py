@@ -11,6 +11,7 @@ import httpx
 URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
 MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:1.5b")
 BORROWER, OVERDUE = "Demo borrower", 5000        # fictional
+LATEST_DAYS = 10        # the latest pay date the lender allows, counted from the day of the call
 KEPT_LINES = 12         # older lines are dropped: the model is small
 
 PROMPT = f"""You are Ava, a polite phone agent for a lender, calling a borrower about a late loan instalment

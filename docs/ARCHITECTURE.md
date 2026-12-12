@@ -100,6 +100,25 @@ Proof: unit and property tests in `tests/test_latch.py`. The 100,000-call fuzz t
 
 Types, closing dates and their reasons: [SPEC-demo.md](SPEC-demo.md#tickets).
 
+### The turn, as a graph
+
+Each thing the borrower says goes once through a LangGraph graph (`lucent/flow.py`). Each box lists the only boxes it may go to, every edge is a rule in code, and there is no box for a handoff.
+
+```
+listen ─┬─> agreed        yes to the read-back: save the ticket, goodbye
+        ├─> read_again    yes, but to something else
+        ├─> not_noted     no
+        └─> sort ─┬─> talk          nothing to note: the reply model answers
+                  ├─> ask_day       will pay, no day
+                  ├─> last_date     wants longer than the lender allows
+                  ├─> read_back     a ticket, waiting for a yes
+                  └─> offer_person  the call is going in circles
+```
+
+- **Latest date:** 10 days from the call (`LATEST_DAYS` in `lucent/llm.py`), offered once, and only while the action is "continue" or "push for payment today". A "no" to it asks for an extension, for a person to decide.
+- **Going in circles:** after four replies that reach no new step (asking the day, offering the latest date, reading a ticket back), Ava offers a call from a person, once. It is a ticket, not a handoff.
+- **Memory and privacy:** LangGraph keeps nothing between turns, and its tracing is forced off so the words stay on the laptop.
+
 Limits: the reply model is small, so its wording does not always match the tone, and an instruction not to push is not a guarantee. The speed and the handoff do not depend on it.
 
 ## Endpoints

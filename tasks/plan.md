@@ -135,3 +135,41 @@ Each has a default I will use unless you say otherwise.
 1. **Borrower asks for a person:** make a "call from a person" ticket (default), or hand off live? Today saying it does nothing; only the button works.
 2. **After a yes, the call ends by itself** (default), or waits for **End call**?
 3. **The closing dates** in the types table are my choices. Change any.
+
+# Part 3: the call flow as a graph
+
+Spec: [SPEC-demo.md, Call flow as a graph](../docs/SPEC-demo.md#call-flow-as-a-graph-approved-and-built-13-dec). Approved 13 Dec with its three defaults: the latest date is 10 days from the call, a call going in circles gets a ticket for a person, and this branch keeps its own safety rules.
+
+## Overview
+
+Ava's turn on a live call moves into one LangGraph graph, taken in shape from `origin/langgraph-flow`, then gains a latest payment date and an ending for a call that goes in circles.
+
+## Decisions
+
+- **Same behaviour first, new rules after.** The graph replaces `Closing.hear` with the ticket tests unchanged, so a later failure belongs to a rule, not to the move.
+- **`Closing` moves to `lucent/flow.py`.** It holds what the call remembers; `tickets.py` keeps types, dates and fixed lines. LangGraph keeps nothing between turns.
+- **The graph has no hand-off box.** `api/app.py` checks the latch before and after it, as today.
+- **The action decides whether a date may be offered**, not the tone's wording: only "continue" or "push for payment today".
+- **Tracing is switched off in code**, so an environment variable on the laptop cannot send the borrower's words out.
+
+## Order
+
+```
+23 latch test (on its own)
+24 graph, same behaviour ─> 25 latest date ─> 26 going in circles ─> 27 docs, live run
+```
+
+Tasks 25 and 26 both edit `flow.py`, so they run one after the other.
+
+## Risks
+
+| Risk | Impact | What we do |
+|---|---|---|
+| Finals start on 15 Dec, and real voices are still untested | High | The graph changes nothing a judge sees until task 25. If time runs out, stop after 24, or leave the branch as it was before it |
+| `langgraph` fails to install or import on this Mac | Medium | Find out first in task 24. If it does, keep the `if`/`else` and tell you |
+| The small model calls "next month" something other than a pay date or more time, so no date is offered | Medium | Try it by voice in task 27; the reply model talks as today |
+| Four replies of small talk offer a person too soon | Medium | It is only a read-back, and a "no" drops it. Raise the count if rehearsals show it |
+
+## Not in this part
+
+Sarvam, Groq, Hindi, the vulnerable-borrower line, "possibly evading", "words say yes, voice does not", the hand-off card, and the 12 Dec safety rules. Tasks 21 (board) and 22 (docs) from part 2 are still open.

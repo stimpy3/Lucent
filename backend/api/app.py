@@ -17,6 +17,7 @@ from lucent import llm, matrix
 from lucent.tickets import TYPES, close_by, goodbye, greeting, needs_person
 
 CHECK_INS = 2                   # unanswered, before the agent says goodbye
+CARRY_ON = ("continue", matrix.PUSH.value)        # the actions on which a latest date may be offered
 
 
 class Line(BaseModel):
@@ -181,7 +182,8 @@ def create_app(det, tagger=None, recognizer=None, store=None):
             if not text:
                 line = llm.NOT_HEARD
             elif not guard.latched:
-                line, agreed = s.closing.hear(text, asked, "do not ask for money" not in tone.tone, datetime.now())
+                line, agreed = s.closing.hear(text, asked, "do not ask for money" not in tone.tone, datetime.now(),
+                                              may_offer_date=tone.action in CARRY_ON)
                 if agreed and not guard.latched:
                     line, ended = goodbye(leave_ticket(call_id, s, agreed.kind, agreed)), True
                 elif line is None and not guard.latched:
