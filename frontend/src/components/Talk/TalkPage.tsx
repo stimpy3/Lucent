@@ -50,6 +50,7 @@ export function TalkPage() {
   const [thinking, setThinking] = useState(false);
   /** The payment question they keep dodging and why we say so; null until it is worth showing. */
   const [evading, setEvading] = useState<Evading | null>(null);
+  const [mismatch, setMismatch] = useState<string | null>(null);
   /** Their questions Ava has already answered: asking one again is a dodge. */
   const [explained, setExplained] = useState<string[]>([]);
   /** What the call has come to so far; shown once it is over. */
@@ -106,6 +107,7 @@ export function TalkPage() {
         refused?: boolean;
         handoff?: boolean;
         evading?: Evading | null;
+        mismatch?: string | null;
         explained?: string[];
         ended?: boolean;
         report?: Report;
@@ -117,6 +119,7 @@ export function TalkPage() {
         setReport(answer.report ?? null);
         setEnding(answer.ended ?? false);
         setEvading(answer.evading ?? null);
+        if (answer.mismatch) setMismatch(answer.mismatch);
         setExplained(answer.explained ?? []);
         if (answer.text) setLog((old) => [...old, { who: 'you', text: answer.text! }]);
         speak(answer, answer.refused ? `pressure refused: ${answer.why}` : answer.why);
@@ -138,6 +141,7 @@ export function TalkPage() {
     waiting.current = false;
     setLog([]);
     setEvading(null);
+    setMismatch(null);
     setExplained([]);
     setPressure(false);
     void start(false, false);
@@ -199,6 +203,7 @@ export function TalkPage() {
         {heard?.reading && <StateTag state={heard.brief?.state ?? heard.reading.state} />}
         {locked && <Tag tone="alert">locked: a person takes over</Tag>}
         {evading && <Tag>possibly evading</Tag>}
+        {mismatch && <Tag tone="alert">words say yes, voice does not</Tag>}
         {pressure && !allowsPressure && <Tag>pressure asked for, not allowed</Tag>}
         {pressure && allowsPressure && <Tag tone="accent">pressure allowed</Tag>}
         {speaking && <Tag>Ava is speaking: you are not heard</Tag>}
@@ -209,6 +214,8 @@ export function TalkPage() {
       {heard?.brief?.state === 'resigned' && (
         <p className="text-2xs text-muted">{RESIGNED_REASON}</p>
       )}
+      {mismatch && <p className="text-body">They {mismatch}.</p>}
+
       {evading && (
         <div className="text-2xs text-muted">
           <p>Not answering: {evading.question}</p>

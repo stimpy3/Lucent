@@ -243,6 +243,9 @@ def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio
                 if not answer["handoff"] and s.going_nowhere(answer["line"]):
                     answer.update(line=f"handoff_{lang}", why=f"{s.stuck} replies in a row moved nothing forward")
                     answer["handoff"] = s.dialog.handed = True
+            agreed = label == "yes" or (label == "date" and day is not None) or (
+                label in (None, "off_topic") and answer["intent"] == "yes")     # Sarvam calls a bare "okay" off topic
+            mismatch = s.words_and_voice(agreed)
             if answer["handoff"]:
                 s.outcome = f"handed to a person: {answer['why']}"
         if text:
@@ -252,7 +255,7 @@ def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio
         return {**answer, **said, "text": text, "state": s.state, "ended": s.ended, "report": s.report(),
                 "evading": {"question": s.avoided, "why": s.dodges}
                            if len(s.dodges) >= agent.UNANSWERED_FLAG else None,
-                "explained": s.checklist()}
+                "explained": s.checklist(), "mismatch": mismatch}
 
     @app.post("/calls/{call_id}/stop")
     def stop_call(call_id: str):

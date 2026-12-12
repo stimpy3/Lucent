@@ -3,6 +3,7 @@ import io
 
 import numpy as np
 import pytest
+from api.sessions import Session
 import soundfile as sf
 from fastapi.testclient import TestClient
 
@@ -298,6 +299,15 @@ def test_a_new_step_starts_the_count_again(tmp_path):
     assert turn()["line"] == "lastdate_en"
     turn.voice.label = "question_other"
     assert [turn()["handoff"] for _ in range(4)] == [False, False, False, True]
+
+
+def test_a_yes_in_a_low_voice_is_noted_and_changes_nothing_else():
+    s = Session(None, False, {}, False)
+    assert s.words_and_voice(True) is None              # sounded fine
+    s.low = "possibly resigned"
+    assert s.words_and_voice(False) is None and s.words_and_voice(True) is None      # no yes, and it is used up
+    s.low = "distressed"
+    assert "distressed" in s.words_and_voice(True) and s.mismatch and s.dialog.handed is False
 
 
 def test_a_vulnerable_borrower_gets_the_gentle_line(tmp_path):

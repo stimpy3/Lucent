@@ -35,6 +35,7 @@ class Session:
         self.dodges, self.avoided = [], None       # why each reply was a dodge; the question they dodged
         self.explained, self.pending = [], None    # checklist: questions Ava has answered; one she owes
         self.state, self.action, self.allowed = None, None, []      # state, action: last second with speech
+        self.low, self.mismatch = None, None    # how they sounded low since Ava last replied; a yes said that way
 
     def feed(self, body):
         x = np.clip(samples(body), -1, 1)
@@ -46,6 +47,10 @@ class Session:
         for r in records:
             if r["speech"]:
                 self.state, self.action = r["reading"]["state"], r["action"]
+                if self.state == "distressed":
+                    self.low = "distressed"
+                elif r.get("brief", {}).get("state") == "resigned":
+                    self.low = self.low or "possibly resigned"
             if "allowed" in r:      # also on skipped seconds: poor audio takes pressure away at once
                 self.allowed = r["allowed"]
         return records
@@ -83,6 +88,15 @@ class Session:
         self.dodges.append(why)
         self.avoided = self.asking
 
+    def words_and_voice(self, agreed):
+        """agreed: their words said yes, to this reply's turn. Returns a note for the screen if the voice did not
+        sound like it. Shown only: it changes no line and no action."""
+        low, self.low = self.low, None
+        if not (agreed and low):
+            return None
+        self.mismatch = f"agreed in words, but the voice sounded {low}: a person should check"
+        return self.mismatch
+
     def going_nowhere(self, line_id):
         """line_id: the line Ava is about to say in reply. True on the STUCK_LIMIT-th reply in a row that
         reaches no new step. It goes by Ava's own lines, so a wrong label cannot reset it."""
@@ -100,7 +114,7 @@ class Session:
                 "latest_date": latest.isoformat() if latest else None,
                 "agreed_date": self.agreed.isoformat() if self.agreed else None,
                 "outcome": self.outcome or "not completed: no date agreed",
-                "voice_states": self.states, "evading": self.dodges, "answered": self.checklist(),
+                "voice_states": self.states, "check": self.mismatch, "evading": self.dodges, "answered": self.checklist(),
                 "conversation": [{"who": who, "text": text} for who, text in self.history]}
 
     def checklist(self):
