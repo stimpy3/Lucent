@@ -34,4 +34,4 @@ def test_live_calls_test_quarter_refuses_without_part_and_final(tmp_path):
     for args in (["--split", "test"], ["--split", "test", "--part", "1"], ["--split", "test", "--final"],
                  ["--split", "test", "--part", "1", "--final", "--n", "10"], ["--part", "1"], ["--final"]):
         r = subprocess.run([sys.executable, "-I", str(script), *args], capture_output=True, text=True)
-        assert r.returncode != 0 and ("Nothing was run" in r.stderr + r.stdout or "test only" in r.stderr + r.stdout), args
+        assert r.returncode != 0 and any(w in r.stderr + r.stdout for w in ("Nothing was run", "already ran", "test only")), args

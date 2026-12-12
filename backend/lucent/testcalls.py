@@ -26,10 +26,16 @@ if not (DATA / "splits.csv").exists():
     DATA = ROOT / "data"
 
 
+# Datasets dropped from the locked test on 12 Dec, after quarter 1 (see PLAN.md and DATASETS.md section 9):
+# BhavVani test clips have wrong labels (movie clips, sound effects, cut words, one word labelled distressed).
+EXCLUDED_FROM_TEST = {"bhavvani"}
+
+
 def people_of_part(part, parts_csv=None):
     """(dataset, speaker) of the people who make calls in quarter `part` (data/test_parts.csv)."""
     rows = csv.DictReader(open(parts_csv or DATA / "test_parts.csv", encoding="utf-8"))
-    return {(r["dataset"], r["speaker"]) for r in rows if r["part"] == str(part) and r["calls"] == "1"}
+    return {(r["dataset"], r["speaker"]) for r in rows
+            if r["part"] == str(part) and r["calls"] == "1" and r["dataset"] not in EXCLUDED_FROM_TEST}
 
 
 def pools_for(split, people=None):

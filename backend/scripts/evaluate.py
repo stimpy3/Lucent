@@ -51,7 +51,9 @@ def people_in_part(data, part):
     rows = read(data / "test_parts.csv")
     if not rows:
         sys.exit("data/test_parts.csv is missing: run scripts/make_test_parts.py once.")
-    return {(r["dataset"], r["speaker"]) for r in rows if r["part"] == str(part)}
+    from lucent.testcalls import EXCLUDED_FROM_TEST      # BhavVani dropped from the test on 12 Dec
+    return {(r["dataset"], r["speaker"]) for r in rows
+            if r["part"] == str(part) and r["dataset"] not in EXCLUDED_FROM_TEST}
 
 
 def evaluate(det, data, split, limit=0, copy=None, part=None):

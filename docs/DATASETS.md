@@ -199,6 +199,7 @@ Every data problem we hit, what we did, and whether it is fixed. Numbers are mea
 | Acted emotion is stronger than real emotion | | Test on natural speech at the locked test (OMG-Emotion, Svarah for false alarms) | Partly |
 | Studio audio, but real calls are phone audio | | Phone simulation (8 kHz, phone band, G.711/AMR-NB codec, noise from the clip's own split) | Fixed (simulated, not real phone lines) |
 | Each recording set sounds different (studio, microphone) | | Not measured on its own. Possible that some of the language gap is a studio gap | Open, hypothesis |
+| **BhavVani test labels are unreliable** | 12 Dec, after test quarter 1. Sohan listened to `b4`'s clips: movie-clip style, loud and over-acted, random music and sound effects, clips cut mid-word, a single word labelled distressed. Of `b4`'s 570 "calm" clips, 410 are original label "enjoyment" (happy), only 160 neutral, and we file enjoyment under calm | **Dropped from the locked test entirely (both test people).** Decided after seeing quarter 1, for data quality, not for the score: quarter 1 shown with and without it (PLAN.md). Not yet checked: whether the same labels hurt training (BhavVani is in training) | Open |
 
 ### Practice calls (made from clips)
 | Challenge | What we did | Status |
