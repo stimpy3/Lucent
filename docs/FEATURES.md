@@ -136,7 +136,7 @@ Some cards are empty with `e2v-base` or `e2v-large`: they have no GRU of ours, a
 
 ## Talk to Ava (`/talk`)
 
-A spoken call. With `SARVAM_API_KEY` in `.env`, Sarvam hears, words and speaks each reply, and your voice and words are sent to it. Without it (or with `--offline`) it needs speech recognition (`python -m lucent.asr small`) and Ava's audio files. The call is not saved; only the audio of the fixed lines is cached.
+A spoken call. With `SARVAM_API_KEY` in `.env`, Sarvam hears, words and speaks each reply, and your voice and words are sent to it. With `GROQ_API_KEY` too, Groq reads what each reply means, and gets its words. Without it (or with `--offline`) it needs speech recognition (`python -m lucent.asr small`) and Ava's audio files. The call is not saved; only the audio of the fixed lines is cached.
 
 | Widget | How it works |
 |---|---|

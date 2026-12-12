@@ -85,7 +85,7 @@ def as_wav(x):
 
 
 def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio=False, runs_dir=ROOT / "data" / "runs",
-               recognizer=None, store=ROOT / "data" / "promises.json", voice=None,
+               recognizer=None, store=ROOT / "data" / "promises.json", voice=None, judge=None,
                customers=closing.CUSTOMERS, today=date.today):
     app = FastAPI(title="Lucent", version="1")
     sessions = Sessions(det, tagger, customers)
@@ -222,7 +222,7 @@ def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio
                     text = recognizer.text(clip, lang)
                 except Exception as e:  # noqa: BLE001 - Ava asks them to repeat
                     log.warning("speech recognition failed: %s", type(e).__name__)
-        label = agent.judge(voice, s.question, text)      # words: never reach the voice state or latch
+        label = agent.judge(judge or voice, s.question, text)      # words: never reach the voice state or latch
         if s.soft and label not in s.soft:
             label = None
         day = agent.pay_date(voice, text, today()) if label == "date" else None

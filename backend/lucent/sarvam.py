@@ -27,14 +27,14 @@ CODES = {"hi": "hi-IN", "en": "en-IN"}
 ENV_FILE = Path(__file__).resolve().parent.parent.parent / ".env"
 
 
-def load_key(env_file=ENV_FILE):
+def load_key(env_file=ENV_FILE, name="SARVAM_API_KEY"):
     """The API key, or None."""
-    if os.environ.get("SARVAM_API_KEY"):
-        return os.environ["SARVAM_API_KEY"]
+    if os.environ.get(name):
+        return os.environ[name]
     if Path(env_file).exists():
         for line in Path(env_file).read_text(encoding="utf-8-sig").splitlines():
-            name, _, value = line.partition("=")
-            if name.strip() == "SARVAM_API_KEY":
+            found, _, value = line.partition("=")
+            if found.strip() == name:
                 return value.strip().strip("\"'") or None
     return None
 

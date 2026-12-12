@@ -55,3 +55,18 @@ def test_judge_gives_a_label_or_nothing(answer, label):
 def test_judge_asks_nothing_without_a_question_or_words():
     llm = Model("yes")
     assert agent.judge(llm, None, "yes") is None and agent.judge(llm, "Paid?", "") is None and llm.sent is None
+
+
+def test_groq_hands_the_reply_to_the_fallback_on_any_error(monkeypatch):
+    from lucent import groq
+
+    def refuse(*args, **kwargs):
+        raise OSError("429 Too Many Requests")
+
+    class Backup:
+        def chat(self, messages):
+            return "yes"
+
+    monkeypatch.setattr(groq.urllib.request, "urlopen", refuse)
+    assert groq.Groq("key", fallback=Backup()).chat([]) == "yes"
+    assert agent.judge(groq.Groq("key"), "Will you pay?", "ok") is None

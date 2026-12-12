@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from api.app import create_app, decode  # noqa: E402
 from api.sessions import PUSH  # noqa: E402
 from lucent.asr import make_recognizer  # noqa: E402
+from lucent.groq import Groq  # noqa: E402
 from lucent.pipeline import make_detector, make_tagger  # noqa: E402
 from lucent.sarvam import Sarvam, load_key  # noqa: E402
 
@@ -48,12 +49,16 @@ def main():
     key = None if a.offline else load_key()
     voice = Sarvam(key, fallback=recognizer) if key else None
     recognizer = voice or recognizer
+    groq_key = None if a.offline else load_key(name="GROQ_API_KEY")
+    judge = Groq(groq_key, fallback=voice) if groq_key else None
     print("Ava: Sarvam hears, words and speaks (audio and words leave this machine)" if voice
           else "Ava: fixed lines", flush=True)
+    if judge:
+        print("replies are read by Groq (words leave this machine)", flush=True)
     print(f"speech recognition: {recognizer.name}" if recognizer else "speech recognition off: Ava cannot hear words",
           flush=True)
     app = create_app(det, tagger, wav=wav, mic=a.mic, requested=PUSH if a.pushy_bot else None, save_audio=a.save_audio,
-                     recognizer=recognizer, voice=voice)
+                     recognizer=recognizer, voice=voice, judge=judge)
     print(f"API on http://{a.host}:{a.port} (engine: {det.name}, device: {det.dev}). Ctrl+C to stop.", flush=True)
     uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
 
