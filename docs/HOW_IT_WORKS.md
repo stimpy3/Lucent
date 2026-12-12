@@ -195,6 +195,8 @@ Run them yourself:
 - `python -m pytest tests -q` (15 tests incl. Hypothesis property tests, about 1 minute)
 - `python -I scripts/fuzz_latch.py` (100,000 calls, about 6.5 minutes)
 
+**Exhaustive check (13 Dec, `tests/test_latch_proof.py`).** Instead of random calls, walk every state the latch can reach (466) with every kind of reading (126) and every request: 469,728 steps, a few seconds. No state and no input reopens the latch, pressures a vulnerable borrower, or allows pressure without 3 calm windows, so this holds for calls of any length. 5 deliberately broken latches were all caught. It covers `latch.py` only: not the model, and not whether distress is heard.
+
 ## 8. The data
 
 | Pile | Used for |

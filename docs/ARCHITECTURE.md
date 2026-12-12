@@ -73,7 +73,7 @@ Red flags are `crying`, `sudden_calm` and `no_response`. The live pipeline raise
 
 A call started for a **vulnerable** borrower (`CallGuard(vulnerable=True)`) never allows a pressure action.
 
-Proof: unit and property tests (`tests/test_latch.py`) and a fuzz test (100,000 calls up to 3 hours, 31.7 million readings, 0 rule breaks). Five deliberately broken latches were all caught.
+Proof: unit and property tests (`tests/test_latch.py`) and a fuzz test (100,000 calls up to 3 hours, 31.7 million readings, 0 rule breaks). Five deliberately broken latches were all caught. `tests/test_latch_proof.py` (13 Dec) also walks every reachable latch state against every kind of input, so these rules hold for calls of any length.
 
 ## Call desk (`frontend/`)
 
