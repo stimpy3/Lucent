@@ -7,9 +7,8 @@ import { Tag } from '@/components/ui/Tag/Tag';
 import { cn } from '@/lib/cn';
 import type { DevEngine, DevRecord } from '@/lib/dev/types';
 import { useDevSession } from '@/lib/dev/use-dev-session';
-import { ALL_ACTIONS } from '@/lib/guard';
 import { LATENCY_BUDGET_MS, summarise } from '@/lib/latency';
-import { AgentVoice } from './AgentVoice';
+import { ACTIONS } from '@/types/desk';
 import { Bars, Heatmap, LoudnessBars, Spectrum, Waveform } from './plots';
 import { Stage } from './Stage';
 
@@ -264,7 +263,7 @@ function Stages({
 
       <Stage id="action" step={16}>
         <ul className="flex flex-col gap-1 text-xs">
-          {ALL_ACTIONS.map((action) => (
+          {ACTIONS.map((action) => (
             <li
               key={action}
               className={cn(
@@ -283,7 +282,7 @@ function Stages({
 }
 
 export function DevPage() {
-  const { running, engine, records, error, backlog, wave, speaking, start, stop, say } = useDevSession();
+  const { running, engine, records, error, backlog, wave, start, stop } = useDevSession();
   const [pushy, setPushy] = useState(false);
   const [vulnerable, setVulnerable] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
@@ -355,13 +354,6 @@ export function DevPage() {
             )}
           </div>
         )}
-
-        <AgentVoice
-          record={records.findLast((r) => r.speech || r.latched || r.allowed)}
-          running={running}
-          speaking={speaking}
-          onSay={say}
-        />
 
         <div className="grid grid-cols-2 items-start gap-3">
           <Stage id="mic" step={1} className="col-span-2" note={running ? 'live · last 5 s' : 'stopped'}>

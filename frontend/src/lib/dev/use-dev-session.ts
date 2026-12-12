@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LIVE_API } from '@/lib/sources/live';
+import { API } from '@/config';
 import { concat, openMic, SAMPLE_RATE } from './mic';
 import type { DevEngine, DevRecord } from './types';
 
@@ -14,7 +14,7 @@ const KEPT_RECORDS = 300;
 
 async function post<T>(path: string, body?: Float32Array<ArrayBuffer> | object): Promise<T> {
   const json = body !== undefined && !ArrayBuffer.isView(body);
-  const response = await fetch(`${LIVE_API}/${path}`, {
+  const response = await fetch(`${API}/${path}`, {
     method: 'POST',
     headers: json ? { 'Content-Type': 'application/json' } : undefined,
     body: json ? JSON.stringify(body) : (body as Float32Array<ArrayBuffer> | undefined),
@@ -84,7 +84,10 @@ export function useDevSession() {
         pending = rest.length ? [rest] : [];
         queued = rest.length;
         try {
-          const reply = await post<{ records: DevRecord[] }>(`calls/${callId.current}/audio`, all.slice(0, MAX_SEND_SAMPLES));
+          const reply = await post<{ records: DevRecord[] }>(
+            `calls/${callId.current}/audio`,
+            all.slice(0, MAX_SEND_SAMPLES),
+          );
           if (id !== run.current) return;
           if (reply.records.length) setRecords((old) => [...old, ...reply.records].slice(-KEPT_RECORDS));
           setBacklog(queued / SAMPLE_RATE);
@@ -147,7 +150,8 @@ export function useDevSession() {
     };
     audio.onended = () => {
       done();
-      if (asks && callId.current) post(`calls/${callId.current}/asked`).catch((e: Error) => setError(e.message));
+      if (asks && callId.current)
+        post(`calls/${callId.current}/asked`).catch((e: Error) => setError(e.message));
     };
     try {
       await audio.play();
@@ -159,7 +163,7 @@ export function useDevSession() {
 
   /** A request about this session's call, such as `reply` or `mode`. Null when there is none. */
   const send = useCallback(
-    <T,>(path: string, body?: object) =>
+    <T>(path: string, body?: object) =>
       callId.current ? post<T>(`calls/${callId.current}/${path}`, body) : Promise.resolve(null as T | null),
     [],
   );

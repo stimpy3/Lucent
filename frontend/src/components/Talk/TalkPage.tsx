@@ -111,8 +111,8 @@ export function TalkPage() {
       <header className="flex flex-col gap-1">
         <h1 className="text-lg font-extrabold">Talk to Ava</h1>
         <p className="text-xs text-muted">
-          Speak, pause, and she answers. What you say only chooses her line; how you sound decides what she may
-          do. Nothing is saved.
+          Speak, pause, and she answers. What you say only chooses her line; how you sound decides what she
+          may do. Nothing is saved.
         </p>
       </header>
 

@@ -24,11 +24,12 @@ Sizes: S = 1–2 files, M = 3–5. Deleted files are not counted. "Checks pass" 
 
 ## Phase B: small
 
-- [ ] **3. Cut the frontend to Dev and Talk** (M, needs: nothing)
+- [x] **3. Cut the frontend to Dev and Talk** (M, needs: nothing)
   - Delete home, console, promises, account, scripted calls, `guard.ts`, stores, the agent-voice panel and the frontend tests. Add a plain top bar. Remove `zustand` and `vitest`.
   - Done when: only `/dev` and `/talk` remain, with no unused components. `test_latch_sync.py` is deleted with `guard.ts`.
   - Check: checks pass; both pages open with no console errors.
-  - Files: `app/layout.tsx`, `layout/Header/Header.tsx`, `Dev/DevPage.tsx`, `types/desk.ts`, `package.json`
+  - Files: `app/layout.tsx`, `layout/TopBar.tsx`, `Dev/DevPage.tsx`, `types/desk.ts`, `package.json`
+  - Status 13 Dec: done. Talk still shows its old controls and cannot speak, because its recorded lines are missing here; task 4 replaces it. The live readings on Dev were checked through the API with a synthetic voice, not with a microphone.
 
 - [ ] **4. Talk to the Ollama model** (M, needs: 1, 3)
   - `llm.py` holds one `reply(history, tone=None)`. `POST /talk` takes audio and history, and returns the words heard and the reply. The page is tap to speak, tap to send, and the browser speaks the answer.
@@ -62,7 +63,7 @@ Sizes: S = 1–2 files, M = 3–5. Deleted files are not counted. "Checks pass" 
   - The table from `GET /matrix`, and a strip of state buttons that shows the tone, action and lock for each second.
   - Done when: clicking angry for 20 s reaches "offer restructuring", and two distressed seconds show the lock. Crying is marked off when its files are missing.
   - Check: by hand in the browser.
-  - Files: `app/matrix/page.tsx`, `Matrix/MatrixPage.tsx`, `layout/Header/Header.tsx`
+  - Files: `app/matrix/page.tsx`, `Matrix/MatrixPage.tsx`, `layout/TopBar.tsx`
 
 - [ ] **9. Five scores** (M, needs: 6)
   - The stressed and resigned rules also return a strength from 0 to 1, where 0.5 is where they fire. Records carry all five scores, and Dev shows them.
@@ -78,7 +79,7 @@ Sizes: S = 1–2 files, M = 3–5. Deleted files are not counted. "Checks pass" 
   - The homepage: three chats, two fixed samples, and a third with **Start talking live** (not wired yet).
   - Done when: both samples open, are labelled "sample", and one of them ends in a handoff.
   - Check: by hand.
-  - Files: `app/page.tsx`, `Chats/ChatsPage.tsx`, `Chats/samples.ts`, `layout/Header/Header.tsx`
+  - Files: `app/page.tsx`, `Chats/ChatsPage.tsx`, `Chats/samples.ts`, `layout/TopBar.tsx`
 
 - [ ] **11. Live call with tone** (M, needs: 4, 7, 9, 10)
   - The button starts a call. The agent greets, listens, and replies after one quiet second using the current tone and speed. The side panel shows scores, arousal and valence, tone, action and reason.

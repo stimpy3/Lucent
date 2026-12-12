@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
-import { START_PATH } from '@/config';
 
+/** Until the Chats page exists. */
 export default function RootPage() {
-  redirect(START_PATH);
+  redirect('/talk');
 }
