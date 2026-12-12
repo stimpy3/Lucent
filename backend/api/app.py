@@ -240,6 +240,9 @@ def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio
                         answer["handoff"] = s.dialog.handed = True
                     elif name == "confirm":
                         s.agreed, s.ended, s.outcome = day, True, "agreed to pay"
+                if not answer["handoff"] and s.going_nowhere(answer["line"]):
+                    answer.update(line=f"handoff_{lang}", why=f"{s.stuck} replies in a row moved nothing forward")
+                    answer["handoff"] = s.dialog.handed = True
             if answer["handoff"]:
                 s.outcome = f"handed to a person: {answer['why']}"
         if text:

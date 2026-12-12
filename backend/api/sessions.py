@@ -9,6 +9,9 @@ from lucent import closing
 from lucent.dialog import Dialog
 from lucent.pipeline import SR, Call, make_cry_addon
 
+# How far each of Ava's lines takes the call. Only a step not reached before counts as moving forward.
+STEPS = {"open": 1, "ask_date": 1, "restructure": 2, "gentle": 2, "lastdate": 3, "confirm": 4}
+STUCK_LIMIT = 4             # replies in a row that move nothing forward before a person takes over
 MAX_CHUNK_BYTES = SR * 4 * 30     # at most 30 s of float32 audio in one request
 MAX_CALLS = 8                     # old ones are dropped; this is a demo server
 PUSH = "push for payment today"
@@ -27,6 +30,7 @@ class Session:
         self.history = []      # ("ava" | "borrower", words): what the language model is told
         self.audio, self.start_s = np.zeros(0, np.float32), 0.0      # the last KEPT_S seconds
         self.answered = 0                       # turns Ava has replied to
+        self.step, self.stuck = 1, 0            # the opening asks for a date; replies since the last new step
         self.question, self.asking = None, None    # payment question awaiting a reply: Ava's words, and in short
         self.dodges, self.avoided = [], None       # why each reply was a dodge; the question they dodged
         self.explained, self.pending = [], None    # checklist: questions Ava has answered; one she owes
@@ -78,6 +82,16 @@ class Session:
             return
         self.dodges.append(why)
         self.avoided = self.asking
+
+    def going_nowhere(self, line_id):
+        """line_id: the line Ava is about to say in reply. True on the STUCK_LIMIT-th reply in a row that
+        reaches no new step. It goes by Ava's own lines, so a wrong label cannot reset it."""
+        step = STEPS.get(line_id.rsplit("_", 1)[0], 0)
+        if step > self.step:
+            self.step, self.stuck = step, 0
+        else:
+            self.stuck += 1
+        return self.stuck >= STUCK_LIMIT
 
     def report(self):
         """What the call came to, for the screen. Not written to disk."""

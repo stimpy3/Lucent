@@ -232,14 +232,11 @@ def test_dodges_show_the_flag_and_change_nothing_else(tmp_path):
     assert first["evading"] is None and first["explained"] == ["the amount"]
     assert turn("repeat")["evading"] is None    # one request to repeat does not raise the flag
     assert turn("off_topic")["evading"] is None
-    third = turn("question_amount")              # asked again after Ava answered it
+    third = turn("question_amount")              # asked again after Ava answered it: the 4th stuck reply: the 4th stuck reply
     assert third["evading"] == {"question": "when they will pay (by Friday?)", "why": [
         "asked Ava to say it again", "talked about something else",
         "asked the amount again, after Ava had answered"]}
-    assert third["line"] == "ask_date_en" and not third["handoff"]
-    assert len(turn("question_caller")["evading"]["why"]) == 3     # a new question neither counts nor clears
-    cleared = turn("date")
-    assert cleared["evading"] is None and cleared["explained"] == ["the amount", "who is calling"]
+    assert third["line"] == "handoff_en" and third["handoff"]
 
 
 def closing_call(tmp_path, label, day="none", **params):
@@ -263,6 +260,7 @@ def closing_call(tmp_path, label, day="none", **params):
         send(c, call, audio(2) + np.zeros(SR, "<f4").tobytes())
         return c.post(f"/calls/{call}/reply", params={"lang": "en"}).json()
 
+    turn.voice = voice
     return turn
 
 
@@ -281,6 +279,25 @@ def test_a_date_past_the_limit_gets_the_latest_date_then_a_person(tmp_path):
     second = turn()
     assert second["line"] == "refused_en" and second["handoff"]
     assert second["report"]["agreed_date"] is None and "refused" in second["report"]["outcome"]
+
+
+@pytest.mark.parametrize("label", ["question_other", "date", "question_amount"])
+def test_four_replies_that_go_nowhere_hand_off(tmp_path, label):
+    turn = closing_call(tmp_path, label)                # "date" with no day in it: "at what date?"
+    for _ in range(3):
+        assert not turn()["handoff"]
+    fourth = turn()
+    assert fourth["line"] == "handoff_en" and fourth["handoff"]
+    assert "4 replies" in fourth["report"]["outcome"]
+
+
+def test_a_new_step_starts_the_count_again(tmp_path):
+    turn = closing_call(tmp_path, "question_other")
+    assert not any(turn()["handoff"] for _ in range(3))
+    turn.voice.label = "later"                          # moves on to the latest date
+    assert turn()["line"] == "lastdate_en"
+    turn.voice.label = "question_other"
+    assert [turn()["handoff"] for _ in range(4)] == [False, False, False, True]
 
 
 def test_a_vulnerable_borrower_gets_the_gentle_line(tmp_path):
