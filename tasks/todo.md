@@ -133,11 +133,12 @@ Spec: [SPEC-demo.md, Tickets](../docs/SPEC-demo.md#tickets-proposed-13-dec-not-b
   - Files: `Chats/RightPane.tsx`, `ui/Card/Card.tsx`, `Chats/LiveCall.tsx`, `Chats/ChatsPage.tsx`, `Chats/samples.ts`
   - Status 13 Dec: done. It is also there before a call starts. The samples show their state, action and tone, but no scores, because nothing was measured. Below 1200 px wide it narrows to 272 px. Checked with a test voice, not a person.
 
-- [ ] **16. Sort words into tickets** (M, needs: nothing)
+- [x] **16. Sort words into tickets** (M, needs: nothing)
   - `tickets.py` holds the types table, `sort(text)` (Ollama, fixed JSON shape), `when(words, now)` for the dates, and `close_by()`. No database, no routes.
   - Done when: each type gets its closing date; "in 30 minutes", "Friday", "tomorrow at eleven", "the twentieth" and "ten more days" give the right time, and an unknown phrase gives none. The score on 40 new sentences, written before the prompt is tuned, is in `HOW_IT_WORKS.md` section 14. Under 80%: switch to word rules.
   - Check: tests for dates and types; the 40-sentence run.
-  - Files: `lucent/tickets.py`, `lucent/llm.py`, `tests/test_tickets.py`, `docs/HOW_IT_WORKS.md`
+  - Files: `lucent/tickets.py`, `lucent/llm.py`, `tests/test_tickets.py`, `tests/ticket_sentences.py`, `docs/HOW_IT_WORKS.md`
+  - Status 13 Dec: done. Type right in 33 of 40, date right in 12 of 12, so the model stays. Two questions were taken as tickets and two promises as extensions, so task 19's read-back matters. Amounts are not read: a promise is always for the full 5,000.
 
 - [ ] **17. Save tickets** (M, needs: 16)
   - The two tables, sample tickets, "update the open ticket of that type, or make a new one", and the routes `GET /tickets` and `POST /tickets/{number}/close`. Needs one flush.

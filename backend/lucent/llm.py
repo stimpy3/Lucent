@@ -48,19 +48,24 @@ def warm():
         return "start Ollama with: ollama serve"
 
 
-def reply(history, tone=None):
-    """history: [{"role": "user" or "assistant", "content": ...}] -> the agent's next line."""
-    prompt = PROMPT
-    if tone:
-        prompt += f"\n\nThe borrower's voice calls for this tone, and your next reply must show it: {tone}."
+def ask(prompt, messages, temperature, shape=None):
+    """One answer from the model. shape: a JSON schema it has to follow."""
     try:
         r = httpx.post(f"{URL}/api/chat", timeout=60, json={
-            "model": MODEL, "stream": False, "keep_alive": "30m",
-            "options": {"temperature": 0.4, "num_predict": 80},
-            "messages": [{"role": "system", "content": prompt}, *history[-KEPT_LINES:]]})
+            "model": MODEL, "stream": False, "keep_alive": "30m", **({"format": shape} if shape else {}),
+            "options": {"temperature": temperature, "num_predict": 80},
+            "messages": [{"role": "system", "content": prompt}, *messages]})
     except httpx.TransportError as e:
         raise ReplyError("Ollama is not answering. Start it with: ollama serve") from e
     if r.status_code == 404:
         raise ReplyError(f"Ollama does not have {MODEL}. Get it with: ollama pull {MODEL}")
     r.raise_for_status()
-    return NAMES.sub("", r.json()["message"]["content"]).strip()
+    return r.json()["message"]["content"]
+
+
+def reply(history, tone=None):
+    """history: [{"role": "user" or "assistant", "content": ...}] -> the agent's next line."""
+    prompt = PROMPT
+    if tone:
+        prompt += f"\n\nThe borrower's voice calls for this tone, and your next reply must show it: {tone}."
+    return NAMES.sub("", ask(prompt, history[-KEPT_LINES:], temperature=0.4)).strip()

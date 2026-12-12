@@ -1099,6 +1099,20 @@ Notes (from the numbers above):
 - Ava starts to answer about 1 to 2 s after the borrower stops.
 - **Warning, macOS computer voice, not a person:** neutral sentences read as calm at first, then often as angry, up to 0.94. A quiet, flat ending read as angry, not resigned. Two recordings of one sentence gave 0.66 and 0.14 for angry in the same second. No computer voice read as distressed, so that handoff was tested with a stand-in model only.
 
+### 13 Dec: sorting words into tickets (no training)
+`qwen2.5:1.5b` names the ticket type and copies the words for a day; `lucent/tickets.py` turns them into a date. This never touches the scores, the tone or the handoff.
+
+| 40 new sentences, run once | Result |
+|---|---|
+| Type right | **33 of 40 (82.5%)**; our bar was 80%, so the model stays instead of word rules |
+| Closing date right (pay by date, call back) | 12 of 12 |
+| Time | 0.27 s each on this Mac |
+
+- The prompt was settled on 29 other sentences (26 right). The 40 were written before the prompt and not used to change it. Run again with `python -m tests.ticket_sentences` in `backend/`; write new sentences before changing the prompt.
+- The 7 misses: two promises taken as extensions ("tonight once I get home", "by the end of this month"), two questions taken as tickets ("Who am I speaking to?", "What happens if I am late?"), "anybody from the bank I can talk to" as wrong person, a closed shop as a dispute, and "I did the transfer two days ago" as a promise.
+- That is why Ava reads the ticket back and waits for a yes before saving it.
+- **Limits:** we wrote the sentences ourselves, in English, and typed them. Real speech through Whisper, and Hindi, will do worse. 40 sentences is a small sample: the true figure could be roughly 68% to 91%.
+
 ## 15. Built on `dev/soumil` (10 Dec)
 
 | What | Details |
