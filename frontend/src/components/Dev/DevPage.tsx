@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button/Button';
+import { ScoreBars } from '@/components/ui/ScoreBars/ScoreBars';
 import { StateTag } from '@/components/ui/StateTag/StateTag';
 import { Tag } from '@/components/ui/Tag/Tag';
 import { cn } from '@/lib/cn';
@@ -217,11 +218,14 @@ function Stages({
       </Stage>
 
       <Stage id="brief" step={13}>
-        {record?.brief ? (
-          <p className="flex flex-wrap items-center gap-2 text-xs">
-            <StateTag state={record.brief.state} />
-            <span className="text-muted">{record.brief.why}</span>
-          </p>
+        {record?.brief && record.scores ? (
+          <>
+            <ScoreBars scores={record.scores} active={record.brief.state} />
+            <p className="flex flex-wrap items-center gap-2 text-xs">
+              <StateTag state={record.brief.state} />
+              <span className="text-muted">{record.brief.why}</span>
+            </p>
+          </>
         ) : (
           <Empty>{waiting}</Empty>
         )}

@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button/Button';
+import { ChatLine } from '@/components/ui/ChatLine/ChatLine';
 import { post } from '@/lib/api';
-import { cn } from '@/lib/cn';
 import { concat, openMic, SAMPLE_RATE } from '@/lib/dev/mic';
 import { hush, speak } from '@/lib/speak';
 
@@ -95,18 +95,13 @@ export function TalkPage() {
       >
         {lines.length === 0 && <li className="text-xs text-muted">Nothing said yet.</li>}
         {lines.map(({ role, content }, i) => (
-          <li
+          <ChatLine
             key={i}
-            className={cn(
-              'max-w-[85%] rounded-card p-2.5 text-sm',
-              role === 'user' ? 'self-end bg-accent-soft' : 'self-start bg-surface-sunken',
-            )}
+            from={role === 'user' ? 'borrower' : 'agent'}
+            label={role === 'user' ? 'You (as heard)' : 'Ava'}
           >
-            <span className="block text-2xs font-bold text-muted">
-              {role === 'user' ? 'You (as heard)' : 'Ava'}
-            </span>
             {content}
-          </li>
+          </ChatLine>
         ))}
       </ul>
 

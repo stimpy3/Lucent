@@ -49,8 +49,8 @@ export const STAGES = {
     info: 'The top state, its confidence, whether the audio was usable and any red flag. Clipping or a dropping line marks the audio poor, which the latch counts as unsure.',
   },
   brief: {
-    title: 'Rules for stressed and resigned',
-    info: 'Compares energy, mood and loudness with this speaker’s own first 15 speaking seconds. Resigned and stressed block pressure; neither locks the call. The thresholds are not tuned yet.',
+    title: 'Five scores: rules add stressed and resigned',
+    info: 'Each rule scores 0 to 1 and fires at 0.5, only while the model says calm. These two are not probabilities. The rules compare energy, mood and loudness with this speaker’s own first 15 speaking seconds. Resigned and stressed block pressure; neither locks the call. The thresholds are not tuned yet.',
   },
   ladder: {
     title: 'Action ladder',

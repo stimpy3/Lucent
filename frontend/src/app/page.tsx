@@ -1,6 +1,5 @@
-import { redirect } from 'next/navigation';
+import { ChatsPage } from '@/components/Chats/ChatsPage';
 
-/** Until the Chats page exists. */
-export default function RootPage() {
-  redirect('/talk');
+export default function Page() {
+  return <ChatsPage />;
 }

@@ -68,7 +68,8 @@ def _tags(tagger, sc):
 class Call:
     """One call. feed() audio as it arrives; it returns one record per new second of audio.
 
-    Record: t (s), speech, and when speaking: p (raw P calm/angry/distressed), arousal, valence (-1..+1),
+    Record: t (s), speech, and when speaking: p (raw P calm/angry/distressed), scores (all five states,
+    0 to 1: the model's three as the latch weighs them, and the two rules' strengths), arousal, valence (-1..+1),
     reading (what the latch got), action, tone (id, tone, speed; None once locked), allowed (actions the UI may offer), latched, reason, ms.
     A turn = a run of speaking seconds; when it ends (a silent second, or finish()), the record also
     carries turn = {start, end, state, confidence}: the state from the turn's averaged, scaled readings."""
@@ -218,7 +219,8 @@ class Call:
             r = dict(r, state=brief["state"])
         d, ladder = self.matrix.hear(r, requested)
         self.turn.append((self.t, p))
-        rec.update(p=[round(float(x), 3) for x in p], tags=tags, arousal=ar, valence=va, reading=r, brief=brief,
+        scores = {**dict(zip(MODEL_STATES, rounded(self.det.scaled(p)))), **self.brief.strengths()}
+        rec.update(p=[round(float(x), 3) for x in p], scores=scores, tags=tags, arousal=ar, valence=va, reading=r, brief=brief,
                    ladder=ladder, action=d.action.value, allowed=sorted(a.value for a in d.allowed), latched=d.latched,
                    reason=d.reason)
         return p

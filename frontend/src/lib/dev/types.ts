@@ -1,4 +1,5 @@
 // What the backend's /dev endpoints send: one record per second, with every stage's values.
+import type { Scores } from '@/components/ui/ScoreBars/ScoreBars';
 import type { State } from '@/types/desk';
 
 export interface DevEngine {
@@ -48,6 +49,8 @@ export interface DevRecord {
   skipped?: string;
   red_flag?: string;
   p?: number[];
+  /** All five states as the decision sees them; stressed and resigned are rule strengths. */
+  scores?: Scores;
   tags?: (Record<string, number> & { heard?: string[] }) | null;
   arousal?: number | null;
   valence?: number | null;

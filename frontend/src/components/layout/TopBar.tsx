@@ -6,6 +6,7 @@ import { BRAND } from '@/config';
 import { cn } from '@/lib/cn';
 
 const PAGES = [
+  { href: '/', label: 'Chats' },
   { href: '/talk', label: 'Talk' },
   { href: '/matrix', label: 'Matrix' },
   { href: '/dev', label: 'Dev' },

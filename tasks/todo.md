@@ -70,21 +70,23 @@ Sizes: S = 1–2 files, M = 3–5. Deleted files are not counted. "Checks pass" 
   - Files: `app/matrix/page.tsx`, `Matrix/MatrixPage.tsx`, `layout/TopBar.tsx`
   - Status 13 Dec: done. The button and lost-connection handoff is marked "not built yet"; task 12 turns it on (`rows()` in `matrix.py`).
 
-- [ ] **9. Five scores** (M, needs: 6)
+- [x] **9. Five scores** (M, needs: 6)
   - The stressed and resigned rules also return a strength from 0 to 1, where 0.5 is where they fire. Records carry all five scores, and Dev shows them.
   - Done when: no state or handoff changes, and the two rule scores are marked "rule".
   - Check: a test that 0.5 and the rule firing agree; existing tests unchanged.
-  - Files: `lucent/brief_states.py`, `lucent/pipeline.py`, `ScoreBars.tsx`, `Dev/DevPage.tsx`, `tests/test_pipeline.py`
+  - Files: `lucent/brief_states.py`, `lucent/pipeline.py`, `ScoreBars.tsx`, `Dev/DevPage.tsx`, `tests/test_brief_states.py`
+  - Status 13 Dec: done. On Dev, a 28 s computer voice that should sound neutral read as angry for many seconds, up to 0.94, and a quiet, flat ending read as angry, not resigned. Check with real voices before the live call is judged.
 
 **Checkpoint C:** you try the Matrix screen and correct any row.
 
 ## Phase D: live call
 
-- [ ] **10. Chats page** (S, needs: 3, 9)
+- [x] **10. Chats page** (S, needs: 3, 9)
   - The homepage: three chats, two fixed samples, and a third with **Start talking live** (not wired yet).
   - Done when: both samples open, are labelled "sample", and one of them ends in a handoff.
   - Check: by hand.
   - Files: `app/page.tsx`, `Chats/ChatsPage.tsx`, `Chats/samples.ts`, `layout/TopBar.tsx`
+  - Status 13 Dec: done. The **Start talking live** button is shown but disabled until task 11.
 
 - [ ] **11. Live call with tone** (M, needs: 4, 7, 9, 10)
   - The button starts a call. The agent greets, listens, and replies after one quiet second using the current tone and speed. The side panel shows scores, arousal and valence, tone, action and reason.
