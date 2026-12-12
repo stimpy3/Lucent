@@ -44,3 +44,16 @@ def test_no_date_on_record_means_no_offer_and_unknown_replies_change_nothing():
 def test_the_fixed_lines_read_the_date_out():
     assert closing.spoken_date(LATEST, "en") == "24 December" and closing.spoken_date(LATEST, "hi") == "24 दिसंबर"
     assert closing.proposed("ask_date", TODAY, LATEST) == date(2026, 12, 18)
+
+
+def test_no_deadline_while_the_action_ladder_says_slow_down():
+    for action in ("slow down and empathise", "offer restructuring"):
+        assert decide("later", action=action) is None
+    assert decide("later", action="continue")[0] == "lastdate"
+
+
+def test_the_graph_has_only_these_steps_and_a_handoff_goes_nowhere_else():
+    edges = {(e.source, e.target) for e in closing.GRAPH.get_graph().edges}
+    assert {t for s, t in edges if s == "hand_off"} == {"__end__"}
+    assert {s for s, t in edges if t == "last_date"} == {"more_time"}
+    assert decide("yes", handoff=True) is None

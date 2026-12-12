@@ -230,7 +230,7 @@ def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio
                                     s.requested == PUSH)
             if not answer["handoff"]:
                 move = closing.decide(label, day, state=s.state, vulnerable=s.vulnerable, asked=s.proposed,
-                                      offered=s.offered, gentle_said=s.gentle_said,
+                                      offered=s.offered, gentle_said=s.gentle_said, action=s.action,
                                       agreed_words=answer["intent"] == "yes", today=today(),
                                       latest=s.record["latest_date"])
                 if move:

@@ -21,6 +21,9 @@ hypothesis==6.130.0
 sounddevice==0.5.2  # live microphone (python -m api --mic)
 funasr==1.4.29  # emotion2vec+ trial engine. Do NOT install librosa: its soxr DLL is blocked by Smart App Control and breaks WavLM
 
+# The call flow (lucent/closing.py)
+langgraph==1.3.3
+
 # Backend API (api/)
 fastapi==0.166.0
 uvicorn==0.56.0
