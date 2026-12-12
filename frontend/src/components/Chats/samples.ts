@@ -1,3 +1,5 @@
+import type { Voice } from './RightPane';
+
 export interface SampleLine {
   from: 'agent' | 'borrower' | 'system';
   at: string;
@@ -10,6 +12,8 @@ export interface SampleChat {
   name: string;
   about: string;
   outcome: string;
+  /** At the end of the call, by the rules of the matrix. */
+  voice: Voice;
   lines: SampleLine[];
 }
 
@@ -20,6 +24,13 @@ export const SAMPLES: SampleChat[] = [
     name: 'Rohan Mehta',
     about: '₹5,000 · 12 days late',
     outcome: 'Stayed with the agent',
+    voice: {
+      state: 'calm',
+      action: 'push for payment today',
+      tone: 'more persistent, politely ask for a date and amount',
+      speed: 1.1,
+      why: 'requested and allowed',
+    },
     lines: [
       {
         from: 'agent',
@@ -46,6 +57,12 @@ export const SAMPLES: SampleChat[] = [
     name: 'Meera Nair',
     about: '₹8,200 · 41 days late',
     outcome: 'Handed to a person',
+    voice: {
+      state: 'distressed',
+      action: 'hand off to a human',
+      tone: 'none, locked',
+      why: 'distress or unsure in 2 of the last 3 windows',
+    },
     lines: [
       {
         from: 'agent',

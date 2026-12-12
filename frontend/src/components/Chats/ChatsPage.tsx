@@ -5,6 +5,7 @@ import { ChatLine } from '@/components/ui/ChatLine/ChatLine';
 import { Tag } from '@/components/ui/Tag/Tag';
 import { cn } from '@/lib/cn';
 import { LiveCall } from './LiveCall';
+import { RightPane, WITH_PANE } from './RightPane';
 import { SAMPLES, type SampleChat } from './samples';
 
 const PANEL = 'rounded-card border border-line bg-surface';
@@ -49,7 +50,7 @@ export function ChatsPage() {
   const sample = SAMPLES.find(({ id }) => id === open);
 
   return (
-    <div className="mx-auto grid h-full max-w-300 grid-cols-[14rem_minmax(0,1fr)] gap-3">
+    <div className="mx-auto grid h-full max-w-350 grid-cols-[14rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-3">
       <nav aria-label="Chats" className={cn(PANEL, 'flex flex-col gap-1 overflow-y-auto p-2')}>
         {CHATS.map(({ id, name, about }) => (
           <button
@@ -70,7 +71,12 @@ export function ChatsPage() {
           </button>
         ))}
       </nav>
-      {sample && <Sample chat={sample} />}
+      {sample && (
+        <div className={WITH_PANE}>
+          <Sample chat={sample} />
+          <RightPane voice={sample.voice} sample />
+        </div>
+      )}
       {/* Stays mounted, so opening a sample does not drop the call. */}
       <LiveCall hidden={open !== LIVE} />
     </div>

@@ -2,7 +2,7 @@
 
 Source spec: [docs/SPEC-demo.md](../docs/SPEC-demo.md). Tasks with their checks: [todo.md](todo.md).
 
-Status: part 1 (tasks 1–14) is built; real voices are still to be tried. **Part 2, tickets (tasks 15–22), is waiting for approval.**
+Status: part 1 (tasks 1–14) is built; real voices are still to be tried. Part 2, tickets (tasks 15–22), was approved on 13 Dec and is being built.
 
 ## Overview
 

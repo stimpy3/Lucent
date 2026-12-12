@@ -18,7 +18,7 @@ Read this before building, recording or presenting anything.
 Four screens, set up as in the [README](README.md). Only a team member's own voice is used, so no dataset rule applies.
 
 1. **Chats:** open the two samples and say they are written by us. One ends in a payment date, the other in a handoff.
-2. **Live call, calm:** answer Ava normally. The side panel stays calm, and after three calm seconds she gets more persistent.
+2. **Live call, calm:** answer Ava normally. The right pane stays calm, and after three calm seconds she gets more persistent.
 3. **Live call, tense:** raise your voice. Her tone turns apologetic and her speech slows to 0.85.
 4. **Live call, upset:** two distressed seconds out of three lock the call. She stops, says the handoff line, and never answers again. If the voice does not trigger it, use **Talk to a person**.
 5. **Matrix:** click distressed twice, then calm: it stays locked. This always works, so it is the fallback for step 4.

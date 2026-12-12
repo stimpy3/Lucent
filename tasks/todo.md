@@ -120,17 +120,18 @@ Sizes: S = 1–2 files, M = 3–5. Deleted files are not counted. "Checks pass" 
   - Files: the docs named above
   - Status 13 Dec: done. Results are in the spec. Still open, by hand: calm and upset calls by real people (checkpoints A and D).
 
-# Part 2: tickets (not started)
+# Part 2: tickets
 
 Spec: [SPEC-demo.md, Tickets](../docs/SPEC-demo.md#tickets-proposed-13-dec-not-built). Plan: [plan.md](plan.md#part-2-tickets).
 
 ## Phase F: base
 
-- [ ] **15. Bring back the right pane** (M, needs: nothing)
+- [x] **15. Bring back the right pane** (M, needs: nothing)
   - The old pane and its `Card`, from `main`, in place of today's side panel. Two cards: how they sound (state, five scores, energy, mood), and action, tone, speed and reason. It stays in place for the sample chats, which have no live scores.
   - Done when: everything the side panel shows today is in the pane, and nothing from the old desk that this version lacks. It still fits a 1220 px wide window.
   - Check: checks pass; a live call and both samples in the browser.
-  - Files: `Chats/RightPane.tsx`, `ui/Card/Card.tsx`, `Chats/LiveCall.tsx`, `Chats/ChatsPage.tsx`
+  - Files: `Chats/RightPane.tsx`, `ui/Card/Card.tsx`, `Chats/LiveCall.tsx`, `Chats/ChatsPage.tsx`, `Chats/samples.ts`
+  - Status 13 Dec: done. It is also there before a call starts. The samples show their state, action and tone, but no scores, because nothing was measured. Below 1200 px wide it narrows to 272 px. Checked with a test voice, not a person.
 
 - [ ] **16. Sort words into tickets** (M, needs: nothing)
   - `tickets.py` holds the types table, `sort(text)` (Ollama, fixed JSON shape), `when(words, now)` for the dates, and `close_by()`. No database, no routes.

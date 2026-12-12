@@ -35,7 +35,7 @@ A small top bar links the four. Plain layout, existing colours and UI parts, no 
 ### The live call
 
 1. **Start talking live** opens the mic. The agent says a fixed greeting that includes "This call is assisted by AI".
-2. The borrower talks. Each second, the side panel updates the five state scores, arousal and valence, tone, action and reason.
+2. The borrower talks. Each second, the right pane updates the five state scores, arousal and valence, tone, action and reason.
 3. After one quiet second the agent replies: the words and the current tone go to Ollama, and the browser speaks the answer at that tone's speed. The mic is ignored while the agent speaks, as today.
 4. When the matrix says hand off, the agent stops mid-sentence, says the fixed handoff line, and the model is not called again. The chat shows "Locked to a person at MM:SS", with the reason.
 5. A **Talk to a person** button hands off at once. If the backend connection drops, the chat also shows a handoff.
