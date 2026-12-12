@@ -1,0 +1,108 @@
+{
+ "split": "test",
+ "part": 2,
+ "engine": "emotion2vec+ features + our GRU (calls_e2v_s42)",
+ "device": "cuda",
+ "m": 0.4,
+ "overall": {
+  "clips": 1542,
+  "uar": 0.439,
+  "distress_recall_at_5pct_false_alarm": 0.366,
+  "cut": 0.058
+ },
+ "ccc_arousal_vs_audeering": 0.783,
+ "ccc_valence_vs_audeering": 0.495,
+ "latency_ms": {
+  "median": 34,
+  "p95": 46,
+  "updates": 5463
+ },
+ "by_noise": {
+  "clean": {
+   "clips": 1542,
+   "uar": 0.439,
+   "distress_recall_at_5pct_false_alarm": 0.366,
+   "cut": 0.058
+  },
+  "phone": {
+   "clips": 1542,
+   "uar": 0.403,
+   "distress_recall_at_5pct_false_alarm": 0.335,
+   "cut": 0.08
+  },
+  "phone 20 dB": {
+   "clips": 1542,
+   "uar": 0.39,
+   "distress_recall_at_5pct_false_alarm": 0.181,
+   "cut": 0.165
+  },
+  "phone 10 dB": {
+   "clips": 1542,
+   "uar": 0.383,
+   "distress_recall_at_5pct_false_alarm": 0.143,
+   "cut": 0.208
+  }
+ },
+ "by_gender": {
+  "F": {
+   "clips": 552,
+   "uar": 0.435,
+   "distress_recall_at_5pct_false_alarm": 0.224,
+   "cut": 0.162
+  },
+  "M": {
+   "clips": 980,
+   "uar": 0.434,
+   "distress_recall_at_5pct_false_alarm": 0.437,
+   "cut": 0.031
+  }
+ },
+ "by_dataset_language": {
+  "crema-d": {
+   "clips": 204,
+   "uar": 0.571,
+   "distress_recall_at_5pct_false_alarm": 0.488,
+   "cut": 0.03
+  },
+  "emota": {
+   "clips": 208,
+   "uar": 0.319,
+   "distress_recall_at_5pct_false_alarm": 0.03,
+   "cut": 0.785
+  },
+  "hindi_kaggle": {
+   "clips": 250,
+   "uar": 0.397,
+   "distress_recall_at_5pct_false_alarm": 0.44,
+   "cut": 0.034
+  },
+  "maserc": {
+   "clips": 10,
+   "uar": 0.583,
+   "distress_recall_at_5pct_false_alarm": 0.5,
+   "cut": 0.115
+  },
+  "rasa_tamil": {
+   "clips": 576,
+   "uar": 0.368,
+   "distress_recall_at_5pct_false_alarm": 0.288,
+   "cut": 0.015
+  },
+  "ravdess": {
+   "clips": 44,
+   "uar": 0.708,
+   "distress_recall_at_5pct_false_alarm": 0.75,
+   "cut": 0.068
+  },
+  "subesco": {
+   "clips": 250,
+   "uar": 0.483,
+   "distress_recall_at_5pct_false_alarm": 0.78,
+   "cut": 0.029
+  }
+ },
+ "by_age_band": "not attempted",
+ "matched_text_vs_text_only": "not attempted",
+ "word_probe": "not attempted",
+ "seconds_taken": 851
+}

@@ -1087,6 +1087,23 @@ Notes (from the numbers above):
 - Checks run after the rule changes: 83 backend tests, including the latch property tests and the `latch.py` / `guard.ts` comparison; 60 desk tests, type check and build; the fuzz test (100,000 calls, 31.7 million readings, all 6 rules held).
 - Latency per update on this laptop's CPU, measured earlier on 10 Dec: about 200–320 ms with emotion2vec+ base (target 500 ms). emotion2vec+ large stays at 702 ms (9 Dec).
 
+### 12 Dec: locked test (practice calls, quarters)
+
+Frozen setup: emotion2vec+ large + GRU `calls_e2v_s42`, m = 0.4, phone-line filter off, crying add-on on. 12 calls per person, built from audio (`lucent/testcalls.py`). BhavVani dropped after quarter 1 (bad labels, DATASETS.md section 9). Quarter 1 was the trial. Table: `python -I scripts/quarters_table.py`.
+
+| Quarters 2-4 | People | Wrong handoffs | Distress caught | Bar |
+|---|---|---|---|---|
+| Seen languages | 19 | 21.1% (48 of 228; range 7-38%) | 96.5% (83 of 86; range 88-100%) | ≤ 15% missed, ≥ 90% met |
+| Tamil (never trained) | 18 | 44.9% (97 of 216; range 32-58%) | 55.3% (47 of 85; range 33-79%) | report only |
+| All | 37 | 32.7% (145 of 444; range 23-43%) | 76.0% (130 of 171; range 60-90%) | |
+
+- By language, wrong handoffs: Bengali 0% (3 people), Hindi 0% (1), English 25.6% (14), Marathi 41.7% (1), Tamil 44.9% (18). Seen languages by quarter: 5.6%, 32.1%, 23.6%.
+- CREMA-D people 1067, 1046 and 1002 made 33 of the 48 seen-language wrong handoffs. Sohan listened to their clips: mostly fine (85 of 98 OK for these three and MaSERC m038), and CREMA-D's own listeners heard 92% and 85% of 1067's and 1046's calm clips as neutral or happy. So this is a model weakness (cause not tested), and nobody else is dropped.
+- Crying add-on: 1 of the 145 wrong handoffs (144 were distressed or unsure in 2 of 3 windows). How much real crying it catches is not tested yet.
+- Single clips (`results_test_part2-4.json`): UAR 0.44, 0.54, 0.56 (guessing 0.33); 0.38, 0.45, 0.48 with phone noise at 10 dB; distress recall at 5% false alarm 37%, 44%, 51%.
+- Quarter 1 (trial), with BhavVani: 35.3% wrong handoffs, 57 of 67 caught; seen languages 22.6%. Without: 31.9%, 56 of 66; seen 13.9%. UAR 0.41.
+- Not yet run: Svarah, OMG-Emotion, Indian English, MUSAN noise, laptop-CPU speed, the crying score. Not tested: an unseen language close to the training ones.
+
 ## 15. Built on `dev/soumil` (10 Dec)
 
 | What | Details |
