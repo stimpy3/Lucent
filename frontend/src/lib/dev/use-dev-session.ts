@@ -146,12 +146,5 @@ export function useDevSession() {
     }
   }, []);
 
-  /** A request about this session's call, such as `reply` or `mode`. Null when there is none. */
-  const send = useCallback(
-    <T>(path: string, body?: object) =>
-      callId.current ? post<T>(`calls/${callId.current}/${path}`, body) : Promise.resolve(null as T | null),
-    [],
-  );
-
-  return { running, engine, records, error, backlog, wave, speaking, start, stop, say, send };
+  return { running, engine, records, error, backlog, wave, speaking, start, stop, say };
 }

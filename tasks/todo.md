@@ -38,17 +38,19 @@ Sizes: S = 1–2 files, M = 3–5. Deleted files are not counted. "Checks pass" 
   - Files: `lucent/llm.py`, `api/app.py`, `Talk/TalkPage.tsx`, `lib/speak.ts`, `tests/test_api.py`
   - Status 13 Dec: done. Checked in the browser with the Mac's own voice as the microphone, not a person. Replies take about 1 s once the model is loaded, 3.6 s the first time. The model still asks for "details" at times.
 
-- [ ] **5. Move the model code out of `scripts/`** (M, needs: nothing)
+- [x] **5. Move the model code out of `scripts/`** (M, needs: nothing)
   - `lucent/model.py` gets only what a live call uses: the GRU, its loader, emotion2vec+ features and the phone-line filter.
   - Done when: nothing in `lucent/` or `api/` imports from `scripts/`, and the GRU gives the same output as before on one fixed clip.
   - Check: tests pass; compare the outputs before and after. Without the weights, compare on random weights.
   - Files: `lucent/model.py`, `lucent/pipeline.py`, `api/app.py`, `tests/test_pipeline.py`
+  - Status 13 Dec: done. Both engines give exactly the same output as before on a fixed synthetic clip.
 
-- [ ] **6. Cut the backend** (M, needs: 4, 5)
+- [x] **6. Cut the backend** (M, needs: 4, 5)
   - Delete `scripts/`, `results/`, `live.py`, `dialog.py`, `simcalls.py`, `metrics.py`, `voice_lines.json`, the Docker image files, their tests, and the WavLM and clip engines. Drop their endpoints and packages. The GRU engine becomes the default.
   - Done when: the remaining endpoints are health, talk, and the call ones Dev uses; `python -m api` starts with no flags.
   - Check: checks pass; Dev and Talk still work.
   - Files: `api/app.py`, `api/sessions.py`, `api/__main__.py`, `lucent/pipeline.py`, `requirements.txt`
+  - Status 13 Dec: done. Removed with `/reply`: the tests that words never reach the safety path and that a locked call is handed off. Tasks 11 and 12 bring both back. The first update of a run takes over 1 s (cold model); warm it up at startup in task 11.
 
 **Checkpoint B:** Talk and Dev both work by hand. You see the smaller codebase.
 

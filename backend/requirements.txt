@@ -1,27 +1,17 @@
-# Python 3.11. Versions are the ones the model was trained and tested with (8 Dec 2026).
-# GPU: install torch first from https://pytorch.org (CUDA build), then this file.
-# CPU only (enough for running the model and the demo): this file as is.
+# Python 3.11. Versions are the ones the model was trained and tested with.
 torch==2.14.1
 transformers==4.57.6
 huggingface_hub==0.36.2
 numpy==2.4.6
 scipy==1.17.1
-soundfile==0.14.0
-soxr==1.2.0
-pyarrow==26.0.1
-matplotlib==3.11.2
+funasr==1.4.29          # emotion2vec+. Do not install librosa: lucent/model.py stands in for it
+scikit-learn==1.9.1     # the crying add-on
 
-# Baselines (scripts/egemaps_baseline.py, explain_calm_errors.py)
-opensmile==2.6.0
-scikit-learn==1.9.1
-
-# Tests (tests/, scripts/fuzz_latch.py)
-pytest==9.2.0
-hypothesis==6.130.0
-sounddevice==0.5.2  # live microphone (python -m api --mic)
-funasr==1.4.29  # emotion2vec+ trial engine. Do NOT install librosa: its soxr DLL is blocked by Smart App Control and breaks WavLM
-
-# Backend API (api/)
+# API
 fastapi==0.166.0
 uvicorn==0.56.0
-httpx==0.29.0  # Ollama, and tests of the API
+httpx==0.29.0           # Ollama, and tests of the API
+
+# Tests
+pytest==9.2.0
+hypothesis==6.130.0

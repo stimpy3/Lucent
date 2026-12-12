@@ -98,7 +98,7 @@ function Stages({
         )}
       </Stage>
 
-      <Stage id="tagger" step={5} note={engine && !engine.tagger && 'off (start the backend with --tags)'}>
+      <Stage id="tagger" step={5} note={engine && !engine.tagger && 'off (no weights in backend/models/)'}>
         {record?.tags ? (
           <Bars
             values={Object.entries(record.tags).filter(

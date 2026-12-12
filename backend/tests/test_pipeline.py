@@ -1,7 +1,8 @@
 """The live pipeline, with a stand-in model (no downloads)."""
 import numpy as np
 
-from lucent.pipeline import SR, Call, Detector
+from lucent.model import SR, Detector
+from lucent.pipeline import Call
 
 
 def calm_call():

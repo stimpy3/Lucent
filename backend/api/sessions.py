@@ -1,11 +1,11 @@
-"""Calls whose audio arrives over the API (the dev page, the talk screen, later a phone line)."""
+"""Calls whose audio arrives over the API."""
 import itertools
 import threading
 
 import numpy as np
 
-from lucent.dialog import Dialog
-from lucent.pipeline import SR, Call, make_cry_addon
+from lucent.model import SR
+from lucent.pipeline import Call, make_cry_addon
 
 MAX_CHUNK_BYTES = SR * 4 * 30     # at most 30 s of float32 audio in one request
 MAX_CALLS = 8                     # old ones are dropped; this is a demo server
@@ -17,10 +17,8 @@ class Session:
     def __init__(self, call, pushy):
         self.call = call
         self.requested = PUSH if pushy else None
-        self.dialog = Dialog()
         self.audio, self.start_s = np.zeros(0, np.float32), 0.0      # the last KEPT_S seconds
-        self.answered = 0                       # turns Ava has replied to
-        self.state, self.action, self.allowed = None, None, []      # state, action: last second with speech
+        self.answered = 0                       # turns the agent has replied to
 
     def feed(self, body):
         x = np.clip(samples(body), -1, 1)
@@ -28,16 +26,10 @@ class Session:
         extra = len(self.audio) - KEPT_S * SR
         if extra > 0:
             self.audio, self.start_s = self.audio[extra:], self.start_s + extra / SR
-        records = self.call.feed(x, self.requested)
-        for r in records:
-            if r["speech"]:
-                self.state, self.action = r["reading"]["state"], r["action"]
-            if "allowed" in r:      # also on skipped seconds: poor audio takes pressure away at once
-                self.allowed = r["allowed"]
-        return records
+        return self.call.feed(x, self.requested)
 
     def unanswered(self):
-        """The audio of the borrower's turns since Ava last replied, or None."""
+        """The audio of the borrower's turns since the agent last replied, or None."""
         turns = self.call.turns[self.answered:]
         if not turns:
             return None
@@ -77,5 +69,4 @@ class Sessions:
         return self.open[sid]
 
     def stop(self, sid):
-        call = self.open.pop(sid).call
-        return call.finish()
+        return self.open.pop(sid).call.finish()
