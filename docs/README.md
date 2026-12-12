@@ -73,7 +73,7 @@ Wait until the backend prints `API on http://127.0.0.1:8765`, then open http://l
 | Whisper mishears | `python -m lucent.asr small` once, then `python -m api --asr small`. Slower |
 | You want another reply model | Start the backend with `OLLAMA_MODEL=<name>` set |
 | Docker is not running | Everything works, but calls are not saved |
-| You want to delete every saved call | `docker compose down -v`, then `docker compose up -d` |
+| You want to delete every saved call and ticket | `docker compose down -v`, then `docker compose up -d`, then restart the backend to get the sample tickets back |
 
 ## Check
 

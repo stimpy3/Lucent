@@ -140,11 +140,12 @@ Spec: [SPEC-demo.md, Tickets](../docs/SPEC-demo.md#tickets-proposed-13-dec-not-b
   - Files: `lucent/tickets.py`, `lucent/llm.py`, `tests/test_tickets.py`, `tests/ticket_sentences.py`, `docs/HOW_IT_WORKS.md`
   - Status 13 Dec: done. Type right in 33 of 40, date right in 12 of 12, so the model stays. Two questions were taken as tickets and two promises as extensions, so task 19's read-back matters. Amounts are not read: a promise is always for the full 5,000.
 
-- [ ] **17. Save tickets** (M, needs: 16)
+- [x] **17. Save tickets** (M, needs: 16)
   - The two tables, sample tickets, "update the open ticket of that type, or make a new one", and the routes `GET /tickets` and `POST /tickets/{number}/close`. Needs one flush.
   - Done when: saving the same borrower and type twice gives one ticket with two events, and a closed ticket is not reopened. With the database stopped nothing breaks.
   - Check: tests; query the tables.
-  - Files: `db/schema.sql`, `lucent/store.py`, `api/app.py`, `tests/test_tickets.py`
+  - Files: `db/schema.sql`, `lucent/store.py`, `lucent/tickets.py`, `api/app.py`, `api/__main__.py`, `tests/test_tickets.py`
+  - Status 13 Dec: done, database flushed (it was empty). Six sample tickets, numbers 1 to 6, get fresh dates each time the backend starts, so one closed in a rehearsal comes back. Real tickets start at 101. The saving tests use their own schema in the same Postgres, and are skipped if it is stopped.
 
 **Checkpoint F:** you see the pane and the 40-sentence score, and confirm the types and closing dates.
 

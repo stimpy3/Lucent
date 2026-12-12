@@ -1,13 +1,17 @@
-"""Saves live calls to Postgres (compose.yaml, db/schema.sql). Audio is never saved.
+"""Saves live calls and tickets to Postgres (compose.yaml, db/schema.sql). Audio is never saved.
 
 Writes wait in a queue on their own thread, so the database can be slow or stopped without touching a call.
+Only a ticket is waited for, because Ava says its number.
 """
 import logging
 import os
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 
 import psycopg
 from psycopg.rows import dict_row
+
+from lucent.tickets import samples
 
 URL = os.environ.get("DATABASE_URL", "postgresql://lucent:lucent@127.0.0.1:5433/lucent")
 STATES = ("calm", "stressed", "angry", "distressed", "resigned")
@@ -21,14 +25,18 @@ class Store:
     def _connect(self):
         return psycopg.connect(self.url, connect_timeout=3, row_factory=dict_row)
 
-    def _write(self, sql, values):
-        def work():
+    def _submit(self, work):
+        """Runs work(db) in one transaction, after everything already queued. Its result is None if that fails."""
+        def safely():
             try:
                 with self._connect() as db:
-                    db.execute(sql, values)
+                    return work(db)
             except psycopg.Error as e:
                 log.warning("not saved: %s", str(e).splitlines()[0])
-        self.queue.submit(work)
+        return self.queue.submit(safely)
+
+    def _write(self, sql, values):
+        self._submit(lambda db: db.execute(sql, values) and None)
 
     def ready(self):
         try:
@@ -74,3 +82,65 @@ class Store:
         except psycopg.Error as e:
             log.warning("no saved call: %s", str(e).splitlines()[0])
             return None
+
+    # ---- tickets ----
+
+    def ticket(self, call_id, borrower, amount, kind, words, state, person, close_by):
+        """Updates the borrower's open ticket of this type, or makes one. Returns it, with "new", or None if it
+        could not be saved. Once a ticket needs a person it stays so until it is closed."""
+        row = {"borrower_name": borrower, "type": kind, "amount": amount, "words": words, "state": state,
+               "status": "needs person" if person else "open", "close_by": close_by.astimezone()}
+
+        def work(db):
+            old = db.execute("select number, status from ticket where borrower_name = %(borrower_name)s "
+                             "and type = %(type)s and status <> 'closed' and not sample", row).fetchone()
+            if old:
+                if old["status"] == "needs person":
+                    row["status"] = old["status"]
+                saved = db.execute("update ticket set words = %(words)s, state = %(state)s, status = %(status)s, "
+                                   "close_by = %(close_by)s where number = %(number)s returning *",
+                                   {**row, "number": old["number"]}).fetchone()
+            else:
+                saved = self._insert(db, "ticket", row)
+            self._insert(db, "ticket_event", {"number": saved["number"], "call_id": call_id, "words": words,
+                                              "what": "updated" if old else "made", "close_by": row["close_by"]})
+            return {**saved, "new": not old}
+        return self._submit(work).result()
+
+    def close_ticket(self, number):
+        """True if it is now closed, False if there is no such ticket, None if it could not be saved."""
+        def work(db):
+            closed = db.execute("update ticket set status = 'closed' where number = %s and status <> 'closed' "
+                                "returning close_by", (number,)).fetchone()
+            if closed:
+                self._insert(db, "ticket_event", {"number": number, "what": "closed", "close_by": closed["close_by"]})
+            return bool(closed or db.execute("select 1 from ticket where number = %s", (number,)).fetchone())
+        return self._submit(work).result()
+
+    def tickets(self):
+        """Every ticket with its history, the soonest to close first, or None if the database is stopped."""
+        def work(db):
+            rows = {t["number"]: {**t, "events": []} for t in db.execute("select * from ticket order by close_by")}
+            for event in db.execute("select number, call_id, at, what, words, close_by from ticket_event "
+                                    "order by event_id"):
+                rows[event.pop("number")]["events"].append(event)
+            return list(rows.values())
+        return self._submit(work).result()
+
+    def sample_tickets(self):
+        """Puts the made-up tickets back, with dates around today. Real ones are not touched."""
+        def work(db):
+            db.execute("delete from ticket where sample")
+            for t in samples(datetime.now()):
+                made, closed = t.pop("made").astimezone(), t["status"] == "closed"
+                t["close_by"] = t["close_by"].astimezone()
+                self._insert(db, "ticket", {**t, "sample": True})
+                event = {"number": t["number"], "at": made, "close_by": t["close_by"]}
+                self._insert(db, "ticket_event", {**event, "what": "made", "words": t["words"]})
+                if closed:
+                    self._insert(db, "ticket_event", {**event, "what": "closed", "at": t["close_by"]})
+        self._submit(work)
+
+    def _insert(self, db, table, row):
+        return db.execute(f"insert into {table} ({', '.join(row)}) values ({', '.join(f'%({c})s' for c in row)}) "
+                          "returning *", row).fetchone()

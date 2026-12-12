@@ -124,7 +124,7 @@ A try on 13 Dec with `qwen2.5:1.5b`: 21 of 25 sentences sorted correctly, 0.25 s
 
 ### Data
 
-`ticket` (number, borrower, type, amount, close by, status `open`, `needs person` or `closed`, the borrower's words, how they sounded, sample or not) and `ticket_event` (what happened and on which call), in the same Postgres. The tables are created with the database, so this needs one flush (`docker compose down -v`). With the database stopped, the call still runs and the pane says the ticket was not saved.
+`ticket` (number, borrower, type, amount, close by, status `open`, `needs person` or `closed`, the borrower's words, how they sounded, sample or not) and `ticket_event` (what happened and on which call), in the same Postgres. The tables are created with the database, so this needs one flush (`docker compose down -v`). With the database stopped, the call still runs and the pane says the ticket was not saved. A ticket that needs a person stays so until it is closed, even if a later call is calm. Sample tickets get fresh dates each time the backend starts.
 
 ### Done when
 

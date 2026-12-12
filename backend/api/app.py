@@ -1,5 +1,5 @@
 """The Lucent backend API. Routes only pass requests on; every action a call returns has already been
-through the safety latch (lucent/latch.py). Only live calls are saved, and never their audio. Errors look like {"error": "..."}.
+through the safety latch (lucent/latch.py). Only live calls and tickets are saved, never audio. Errors look like {"error": "..."}.
 """
 import asyncio
 import base64
@@ -13,6 +13,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api.sessions import Sessions, samples
 from lucent import llm, matrix
+from lucent.tickets import TYPES
 
 
 class Line(BaseModel):
@@ -79,6 +80,28 @@ def create_app(det, tagger=None, recognizer=None, store=None):
     @app.post("/matrix/run")
     def matrix_run(body: Seconds):
         return {"seconds": matrix.run(body.inputs)}
+
+    # ---- tickets ----
+
+    def shown(ticket):
+        """A ticket with the names the screens use."""
+        t = TYPES[ticket["type"]]
+        return {**ticket, "label": t.label, "next": t.next}
+
+    @app.get("/tickets")
+    def all_tickets():
+        """The soonest to close first. null = the database is stopped."""
+        rows = store and store.tickets()
+        return None if rows is None else [shown(t) for t in rows]
+
+    @app.post("/tickets/{number}/close")
+    def close_ticket(number: int):
+        closed = store and store.close_ticket(number)
+        if closed is None:
+            raise HTTPException(503, "not saved: start the database with docker compose up -d")
+        if not closed:
+            raise HTTPException(404, f"no such ticket: {number}")
+        return {}
 
     # ---- calls: audio in, one record per second out ----
 

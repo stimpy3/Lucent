@@ -172,3 +172,32 @@ def close_by(kind, words, now):
         return asked        # their own time is kept, even outside calling hours
     moment = datetime.combine(now + timedelta(days=t.days), t.at)
     return moment if moment > now else moment + timedelta(days=1)
+
+
+def needs_person(kind, state, red_flag=None):
+    """A person has to act on it, or the borrower did not sound well enough for their word to be firm."""
+    return TYPES[kind].person or state in ("distressed", "resigned") or red_flag is not None
+
+
+# ---------------------------------------------------------------- made-up tickets for the page
+
+# (borrower, amount, type, their words, how they sounded, made this many hours ago, closed).
+# The first two belong to the sample chats.
+SAMPLES = [
+    ("Rohan Mehta", 5000, "promise", "My salary comes on Thursday, so Friday works.", "calm", 0, False),
+    ("Meera Nair", 8200, "handed_off", "I just… I do not know what to do any more.", "distressed", 0, False),
+    ("Arjun Rao", 3500, "call_back", "I am driving, call me in 30 minutes.", "calm", 26, False),
+    ("Kavita Joshi", 6400, "promise", "I will pay today, once I am home.", "calm", 0, False),
+    ("Imran Shaikh", 12000, "extension", "Can I get ten more days?", "stressed", 20, False),
+    ("Divya Pillai", 2750, "already_paid", "I paid this last week.", "angry", 72, True),
+]
+
+
+def samples(now):
+    """The made-up tickets, with dates around `now`, as rows for the database."""
+    for number, (name, amount, kind, words, state, hours, closed) in enumerate(SAMPLES, 1):
+        made = now - timedelta(hours=hours)
+        status = "closed" if closed else "needs person" if needs_person(kind, state) else "open"
+        day = "Friday" if number == 1 else words
+        yield {"number": number, "borrower_name": name, "amount": amount, "type": kind, "words": words,
+               "state": state, "status": status, "made": made, "close_by": close_by(kind, day, made)}

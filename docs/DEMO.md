@@ -34,7 +34,7 @@ Not in this version, so shown from `main` or a video: the matched pair, the coll
 - [ ] Docker Desktop, Ollama, backend and frontend are running, and one call has been made so that everything is loaded.
 - [ ] Headphones on, and Chrome allowed to use the microphone.
 - [ ] Wi-Fi turned off once to prove it runs offline, including Ava's voice.
-- [ ] Old calls deleted (`docker compose down -v`, then `up -d`).
+- [ ] Old calls deleted (`docker compose down -v`, then `up -d`), then the backend restarted to bring the sample tickets back.
 
 The rest of this page is about the full version on `main`.
 
