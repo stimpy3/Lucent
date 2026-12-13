@@ -13,6 +13,7 @@ import type { Ticket } from '@/lib/tickets';
 import { BACKUP, HandoffPopup } from './HandoffPopup';
 import { RightPane, WITH_PANE } from './RightPane';
 import { TicketCard } from './TicketCard';
+import { VoiceChart } from './VoiceChart';
 
 interface Line {
   from: 'agent' | 'borrower' | 'system';
@@ -341,6 +342,13 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
           </section>
         )}
         <RightPane
+          below={
+            <VoiceChart
+              records={session.records}
+              locked={locked}
+              note={phase === 'saved' ? 'A reloaded call has no graph.' : undefined}
+            />
+          }
           voice={{
             state: heard?.brief?.state,
             scores: heard?.scores,

@@ -10,6 +10,7 @@ import { LiveCall } from './LiveCall';
 import { RightPane, WITH_PANE } from './RightPane';
 import { SAMPLES, type SampleChat } from './samples';
 import { TicketCard } from './TicketCard';
+import { VoiceChart } from './VoiceChart';
 
 const PANEL = 'rounded-card border border-line bg-surface';
 const LIVE = 'live';
@@ -83,7 +84,11 @@ export function ChatsPage() {
       {sample && (
         <div className={WITH_PANE}>
           <Sample chat={sample} />
-          <RightPane voice={sample.voice} sample>
+          <RightPane
+            voice={sample.voice}
+            sample
+            below={<VoiceChart note="A written sample, so there is no graph." />}
+          >
             <TicketCard ticket={tickets?.find((t) => t.sample && t.borrower_name === sample.name) ?? null} />
           </RightPane>
         </div>

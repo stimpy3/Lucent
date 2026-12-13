@@ -28,15 +28,17 @@ const NO_SCORES: Scores = { calm: null, stressed: null, angry: null, distressed:
 
 const signed = (v?: number | null) => (v == null ? undefined : `${v >= 0 ? '+' : ''}${v.toFixed(2)}`);
 
-/** The column of cards beside a conversation. `children` go on top. */
+/** The column of cards beside a conversation. `children` go on top, `below` at the end. */
 export function RightPane({
   voice,
   sample,
   children,
+  below,
 }: {
   voice: Voice;
   sample?: boolean;
   children?: ReactNode;
+  below?: ReactNode;
 }) {
   return (
     <aside aria-label="About this call" className="flex min-h-0 flex-col gap-3 overflow-y-auto">
@@ -73,6 +75,7 @@ export function RightPane({
           ]}
         />
       </Card>
+      {below}
     </aside>
   );
 }

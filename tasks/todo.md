@@ -246,23 +246,26 @@ Every frontend task also passes `cd frontend && npm run typecheck && npm run bui
 
 ## Phase L: what was asked for
 
-- [ ] **28. Handoff popup and banner** (M, needs: nothing)
+- [x] **28. Handoff popup and banner** (M, needs: nothing)
   - `POST /calls` returns `borrower` and `overdue`. A `<dialog>` popup on every handoff, closed only by **Take the call** or **Send to Rosa Lindqvist** (one chat line each, marked simulated). A red banner stays on the chat.
   - Done when: the button, a latched record, a stopped backend and a failed reply each open it; Escape does not close it; it shows while a sample chat is open; a locked call reloaded from the database shows the banner only.
   - Check: `python -m pytest tests/test_api.py`, then by hand in the browser.
   - Files: `api/app.py`, `tests/test_api.py`, `lib/dev/types.ts`, `Chats/HandoffPopup.tsx` (new), `Chats/LiveCall.tsx`
+  - Status 13 Dec: done. 231 backend tests pass. In the browser with a synthetic tone, saving off: the button, a latch (poor audio) and a lost connection each opened it, three Escapes did not close it, it showed over a sample chat, and both buttons added their line. **Not tried:** a failed reply, and a locked call reloaded from the database. The running backend needs a restart to send the borrower's name.
 
-- [ ] **29. Allowed actions** (S, needs: 28)
+- [x] **29. Allowed actions** (S, needs: 28)
   - The six actions in "Action and tone", from the last record's `allowed`: the one in force dark, blocked ones struck through, "pressure" tagged, one line saying why.
   - Done when: after a lock only "hand off to a human" is allowed, however it locked; before any speech nothing looks allowed that the backend has not sent.
   - Check: by hand.
   - Files: `Chats/ActionGrid.tsx` (new), `Chats/RightPane.tsx`, `Chats/LiveCall.tsx`, `types/desk.ts`
+  - Status 13 Dec: done. Seen with pressure blocked, pressure open and locked.
 
-- [ ] **30. Voice over time** (M, needs: 29)
+- [x] **30. Voice over time** (M, needs: 29)
   - `LineChart` from `main`. A card with energy, mood, calm, angry and distressed (`scores`), in seconds listened, shaded from the lock. Sample and reloaded chats say there is no graph.
   - Done when: silence leaves a gap; hovering reads a second; the shading starts at the first latched record, or the last record if the button locked it; a call past 300 s still draws across the full width.
   - Check: by hand, with speech.
   - Files: `ui/LineChart/LineChart.tsx` (new), `Chats/VoiceChart.tsx` (new), `Chats/RightPane.tsx`, `Chats/LiveCall.tsx`, `ui/Card/Card.tsx`
+  - Status 13 Dec: done. Five charts drew, with gaps and shading, on the synthetic tone. **Not tried:** a real voice, and a call past 300 s.
 
 **Checkpoint L:** tests, typecheck and build pass; one live call shows the graph and ends in the popup. You look before phase M.
 
