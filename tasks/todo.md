@@ -348,11 +348,12 @@ Every task also passes `cd backend && .venv/bin/python -m pytest tests`; fronten
   - Files: `lucent/matrix.py`, `lucent/pipeline.py`, `lucent/flow.py`, `api/sessions.py`, `tests/test_matrix.py`
   - Status 13 Dec: done. 255 backend tests pass; typecheck and build pass. Seen in the browser with a stand-in backend: the "What this changes" lines and Suresh's greeting at 0.85. The senior wording is pace only (it made the reply model invent things). The HNI handoff line joins the card with task 40. With a real voice: not tried.
 
-- [ ] **40. Early handoff for HNI** (S, needs: 39, and a real call made)
+- [x] **40. Early handoff for HNI** (S, needs: 39, and a real call made)
   - 5 speaking seconds in a row of stressed, angry, resigned, distressed or unsure request a handoff. The reason says "needs help: tense for 5 seconds (priority customer)".
   - Done when: the 5th such second locks an HNI call and not another; 4 and a calm one do not; the reason is the same in the record, the reply, the saved call and the popup; `latch.py` is unchanged.
   - Check: `pytest tests/test_matrix.py tests/test_api.py`
   - Files: `lucent/matrix.py`, `lucent/pipeline.py`, `api/app.py`, `tests/test_matrix.py`, `tests/test_api.py`
+  - Status 13 Dec: done, built before a real call at the user's choice. 261 backend tests pass; `latch.py` and `policy.py` unchanged. Seen in the browser with a stand-in model that always hears anger: Priya's popup opened with the reason. Not tried: whether a real neutral voice reads as angry for 5 s and hands her off. Try that first; raise `HNI_TENSE_S` in `profiles.py` if so.
 
 - [ ] **41. Profile on the Matrix screen** (S, needs: 40)
   - "No profile" or one of the three beside Try it, and a table of the traits. `POST /matrix/run` takes `borrower`.

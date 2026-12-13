@@ -3,7 +3,7 @@
 The action ladder (policy.py) proposes, the safety latch (latch.py) decides, and this file turns the
 result into a tone and a speaking speed. A live call and the Matrix screen both go through `Matrix`.
 A borrower's profile may change the pace and the wording of a tone, never when the latch opens
-pressure or locks. Words are never an input.
+pressure. It may ask for a person sooner, never later. Words are never an input.
 """
 from dataclasses import asdict, dataclass, replace
 
@@ -11,9 +11,11 @@ from lucent.flags import NO_RESPONSE_S
 from lucent.latch import (ALERT_NEEDED, ALERT_WINDOWS, BAD_AUDIO_LIMIT, CALM_RUN_FOR_ESCALATION,
                           ESCALATE_CONFIDENCE, MIN_CONFIDENCE, Action, CallGuard)
 from lucent.policy import CALM_RESET_S, COOL_DOWN_S, TENSE_STEP_S, ActionLadder
-from lucent.profiles import SENIOR_SPEED, SLOWEST, traits
+from lucent.profiles import HNI_TENSE_S, SENIOR_SPEED, SLOWEST, traits
 
 PUSH, SLOW = Action.PUSH_PAYMENT_TODAY, Action.SLOW_DOWN_EMPATHISE
+TENSE = ("stressed", "angry", "resigned", "distressed")      # and unsure: what counts towards an early handoff
+EARLY = f"needs help: tense for {HNI_TENSE_S} seconds (priority customer)"
 
 
 @dataclass(frozen=True)
@@ -87,6 +89,21 @@ class Matrix:
         self.guard = CallGuard(vulnerable or "vulnerable" in self.traits)
         self.ladder = ActionLadder()
         self.tone = CALM        # one of TONES, compared by identity; `spoken` is what is said and heard
+        self.tense_run, self.early = 0, False
+
+    @property
+    def reason(self):
+        """Why the call is locked. Read it here, not from the latch, which only knows it was asked."""
+        return EARLY if self.early else self.guard.reason
+
+    def _told(self, decision):
+        return replace(decision, reason=EARLY) if self.early else decision
+
+    def _wants_a_person(self, reading):
+        """One speaking second -> True when an HNI has now been tense for long enough."""
+        unsure = reading.get("confidence", 0) < MIN_CONFIDENCE
+        self.tense_run = self.tense_run + 1 if unsure or reading.get("state") in TENSE else 0
+        return "hni" in self.traits and self.tense_run >= HNI_TENSE_S
 
     @property
     def spoken(self):
@@ -95,7 +112,13 @@ class Matrix:
     def hear(self, reading, requested=None):
         """A speaking second -> (the latch's decision, why the ladder proposed what it did)."""
         proposal, why = self.ladder.step(reading["state"], requested)
+        ask = self._wants_a_person(reading) and not self.guard.latched
+        if ask:
+            proposal, why = Action.HAND_OFF, EARLY
         decision = self.guard.step(reading, proposal)
+        # a lock for any other reason on this second keeps the latch's own words
+        self.early = self.early or (ask and decision.reason == "handed off on request")
+        decision = self._told(decision)
         self.tone = tone_for(decision, reading, self.ladder.cool_s > 0, self.tone)
         return decision, {"level": self.ladder.level, "why": why,
                           # getattr: an unknown requested string passes through; the guard ignores it
@@ -110,12 +133,12 @@ class Matrix:
             self.tone = CHECK_IN
         elif self.tone is PERSISTENT:       # no pressure on a voice we cannot hear
             self.tone = CALM
-        return decision
+        return self._told(decision)
 
     def hand_off(self):
         """Someone asked for a person. The reading is a silent one, so it counts as neither calm nor distress."""
         self.tone = None
-        return self.guard.step(SKIPPED["no answer"], Action.HAND_OFF)
+        return self._told(self.guard.step(SKIPPED["no answer"], Action.HAND_OFF))
 
 
 # ---- the Matrix screen ----

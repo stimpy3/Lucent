@@ -177,7 +177,7 @@ class Call:
             trace["turn_so_far"] = [MODEL_STATES[int(self.det.scaled(p).argmax())] for _, p in self.turn]
             # read only: the guard's own memory, to show why it decided
             trace["latch"] = {"recent_bad": list(self.guard._recent), "calm_run": self.guard._calm_run,
-                              "latched": self.guard.latched, "reason": self.guard.reason}
+                              "latched": self.guard.latched, "reason": self.matrix.reason}
         return rec
 
     def _tag(self, rec, t0):
@@ -255,7 +255,7 @@ class Call:
         if decision is not None:
             rec["allowed"] = sorted(a.value for a in decision.allowed)
         if self.guard.latched:
-            rec["reason"] = self.guard.reason
+            rec["reason"] = self.matrix.reason
 
 
 def make_cry_addon(det, tagger):

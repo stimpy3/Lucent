@@ -233,7 +233,7 @@ def create_app(det, tagger=None, recognizer=None, store=None):
                     note(call_id, s, "sys", change)
                 note(call_id, s, "ai", line)
             return {"text": text, "line": line, "change": change, "tone": tone and tone.short, "latched": guard.latched,
-                    "ended": ended and line is not None, "reason": guard.reason}
+                    "ended": ended and line is not None, "reason": s.call.matrix.reason}
 
     @app.post("/calls/{call_id}/handoff")
     def hand_off(call_id: str, body: Handoff):
@@ -257,7 +257,7 @@ def create_app(det, tagger=None, recognizer=None, store=None):
             if not locked:
                 note(call_id, s, "sys", "Call ended")
             elif s.ticketed != "handed_off":        # it locked, but the screen went away before it could say so
-                store.handed_off(call_id, s.clock(), s.call.guard.reason)
+                store.handed_off(call_id, s.clock(), s.call.matrix.reason)
             store.end(call_id)
         return {"turn": turn, "ticket": leave_ticket(call_id, s, "handed_off" if locked else "no_outcome")}
 

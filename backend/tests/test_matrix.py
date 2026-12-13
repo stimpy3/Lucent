@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from lucent.profiles import BORROWERS
-from lucent.matrix import (CALM, FIRM, INPUTS, PERSISTENT, PUSH, SKIPPED, TO_THE_POINT, TONES, Matrix, rows,
+from lucent.matrix import (CALM, EARLY, FIRM, INPUTS, PERSISTENT, PUSH, SKIPPED, TO_THE_POINT, TONES, Matrix, rows,
                            run, shaped)
 
 
@@ -134,3 +134,31 @@ def test_no_profile_opens_pressure_earlier_or_locks_later():
             for decision in got:
                 assert decision.action is not PUSH or plain.action is PUSH
                 assert decision.latched or not plain.latched
+
+
+def heard(b, *names):
+    matrix = Matrix(b)
+    for name in names:
+        decision = matrix.skip(SKIPPED[name]) if name in SKIPPED else matrix.hear(INPUTS[name], PUSH)[0]
+    return matrix, decision
+
+
+@pytest.mark.parametrize("state", ["angry", "stressed", "resigned"])
+def test_an_hni_gets_a_person_on_the_fifth_tense_second(state):
+    priya, rahul, suresh = BORROWERS
+    assert not heard(priya, *[state] * 4)[1].latched
+    matrix, decision = heard(priya, *[state] * 5)
+    assert decision.latched and decision.reason == matrix.reason == EARLY and matrix.tone is None
+    assert heard(priya, *[state] * 5, "calm")[1].reason == EARLY         # and it keeps saying why
+    assert not any(heard(b, *[state] * 8)[1].latched for b in (None, rahul, suresh))
+
+
+def test_a_calm_second_starts_the_count_again_and_a_silent_one_does_not():
+    priya = BORROWERS[0]
+    assert not heard(priya, *["angry"] * 4, "calm", *["angry"] * 4)[1].latched
+    assert heard(priya, *["angry"] * 4, "no answer", "angry")[1].reason == EARLY
+
+
+def test_another_cause_keeps_its_own_reason():
+    matrix, decision = heard(BORROWERS[0], "angry", "angry", "angry", "distressed", "distressed")
+    assert decision.reason == matrix.reason == "distress or unsure in 2 of the last 3 windows"

@@ -470,3 +470,16 @@ def test_a_senior_borrower_hears_a_slower_greeting(client):
     assert speeds == {"priya": 1.0, "rahul": 1.0, "suresh": 0.85}
     listed = client.get("/borrowers").json()
     assert "Latest pay date: 5 days." in listed[1]["changes"] and len(listed[2]["changes"]) == 2
+
+
+def test_an_hni_who_stays_tense_gets_a_person_and_the_reason_is_kept(store):
+    angry, why = detector((0.05, 0.9, 0.05)), "needs help: tense for 5 seconds (priority customer)"
+    c = TestClient(create_app(angry, recognizer=Hears("hello"), store=store))
+    call = c.post("/calls?save=1&borrower=priya").json()["id"]
+    records = send(c, call, audio(6)).json()["records"]
+    assert [r["latched"] for r in records] == [False] * 4 + [True] * 2
+    assert records[4]["reason"] == records[5]["reason"] == why
+    assert c.post(f"/calls/{call}/reply").json()["reason"] == why
+    c.post(f"/calls/{call}/stop")          # the screen went away before saying so
+    time.sleep(0.5)             # writes wait in a queue
+    assert c.get("/calls/latest?borrower=priya").json()["latch_reason"] == why
