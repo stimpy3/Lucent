@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BRAND } from '@/config';
 import { cn } from '@/lib/cn';
+import { EthicsNote } from './EthicsNote';
 
 const PAGES = [
   { href: '/', label: 'Chats' },
@@ -43,7 +44,8 @@ export function TopBar() {
     <header className="flex flex-none items-center gap-6 px-4 py-3">
       <span className="text-base font-extrabold tracking-tight">{BRAND}</span>
       <Links label="Pages" pages={PAGES} />
-      <div className="ml-auto">
+      <div className="ml-auto flex items-center gap-3">
+        <EthicsNote />
         <Links label="Monitoring tools" pages={TOOLS} />
       </div>
     </header>
