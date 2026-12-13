@@ -7,6 +7,9 @@ from dataclasses import dataclass
 
 SENIOR_AGE = 60
 UNLIKELY_BROKEN = 2         # broken promises that make someone unlikely to pay on time
+UNLIKELY_LATEST_DAYS = 5    # their latest pay date, in place of llm.LATEST_DAYS
+SENIOR_SPEED = 0.85         # of every tone's speed
+SLOWEST = 0.75
 
 
 @dataclass(frozen=True)
@@ -63,3 +66,21 @@ def traits(b):
     """Each worked out from stored facts, so it can be explained."""
     return [name for name, on in (("senior", b.age >= SENIOR_AGE), ("unlikely", b.broken_promises >= UNLIKELY_BROKEN),
                                   ("hni", b.segment == "hni"), ("vulnerable", b.vulnerable)) if on]
+
+
+def changes(b):
+    """What the matrix does differently for them, one line each, for the screen."""
+    found = traits(b)
+    if not found:
+        return []
+    out = []
+    if "senior" in found:
+        out.append(f"Ava speaks at {SENIOR_SPEED:.0%} of the usual pace, in simple words, one thing at a time.")
+    if "vulnerable" in found:           # wins over everything that asks harder
+        return [*out, "Never pressured, not asked for a pay day, and offered no pay-by date."]
+    if "unlikely" in found:
+        out.append("Once pressure is allowed, Ava is firm: a date and the full amount, asked again if avoided.")
+        out.append(f"Latest pay date: {UNLIKELY_LATEST_DAYS} days.")
+    if "hni" in found:
+        out.append("Ava is respectful and unhurried.")
+    return out

@@ -341,11 +341,12 @@ Every task also passes `cd backend && .venv/bin/python -m pytest tests`; fronten
 
 ## Phase P: the matrix
 
-- [ ] **39. Profile in the matrix: pace, firmness, no pressure** (M, needs: 38)
+- [x] **39. Profile in the matrix: pace, firmness, no pressure** (M, needs: 38)
   - Senior: 0.85 of each speed, never under 0.75, and simple explaining words. Unlikely to pay: firm and direct once pressure is open, to the point before; latest date 5 days. Vulnerable: latch's vulnerable flag, no latest date.
   - Done when: each has a test; over random runs no profile opens pressure earlier or locks later than none; `profiles` is in the import test; records are the same with recognition on and off.
   - Check: `pytest tests`
   - Files: `lucent/matrix.py`, `lucent/pipeline.py`, `lucent/flow.py`, `api/sessions.py`, `tests/test_matrix.py`
+  - Status 13 Dec: done. 255 backend tests pass; typecheck and build pass. Seen in the browser with a stand-in backend: the "What this changes" lines and Suresh's greeting at 0.85. The senior wording is pace only (it made the reply model invent things). The HNI handoff line joins the card with task 40. With a real voice: not tried.
 
 - [ ] **40. Early handoff for HNI** (S, needs: 39, and a real call made)
   - 5 speaking seconds in a row of stressed, angry, resigned, distressed or unsure request a handoff. The reason says "needs help: tense for 5 seconds (priority customer)".

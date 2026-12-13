@@ -15,6 +15,8 @@ export interface Borrower {
   history: { date: string; summary: string }[];
   /** Worked out from the facts above. */
   traits: ('senior' | 'unlikely' | 'hni' | 'vulnerable')[];
+  /** What the matrix does differently for them, one line each. */
+  changes: string[];
 }
 
 export const TRAITS: Record<Borrower['traits'][number], string> = {

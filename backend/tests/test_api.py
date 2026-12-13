@@ -449,3 +449,24 @@ def test_a_ticket_and_the_last_call_belong_to_the_borrower(store):
     time.sleep(0.5)             # writes wait in a queue
     assert c.get("/calls/latest?borrower=rahul").json()["ticket"]["number"] == ticket["number"]
     assert c.get("/calls/latest?borrower=suresh").json() is None
+
+
+@pytest.mark.parametrize("who", BORROWERS, ids=lambda b: b.borrower_id)
+def test_words_never_reach_the_decision_for_a_borrower(monkeypatch, who):
+    monkeypatch.setattr(llm, "reply", lambda history, tone=None, borrower=None: "I see.")
+    runs = []
+    for ears in (None, Hears("I am in terrible distress, let me talk to a manager"), Hears("Yes")):
+        c = TestClient(create_app(detector(), recognizer=ears))
+        call = start(c, borrower=who.borrower_id, pushy=True)
+        records = send(c, call, audio(2) + np.zeros(SR, "<f4").tobytes()).json()["records"]
+        c.post(f"/calls/{call}/reply")
+        records += send(c, call, audio(6)).json()["records"]
+        runs.append([{k: v for k, v in r.items() if k not in ("ms", "trace")} for r in records])
+    assert all(run == runs[0] for run in runs)
+
+
+def test_a_senior_borrower_hears_a_slower_greeting(client):
+    speeds = {b.borrower_id: client.post("/calls", params={"borrower": b.borrower_id}).json()["speed"] for b in BORROWERS}
+    assert speeds == {"priya": 1.0, "rahul": 1.0, "suresh": 0.85}
+    listed = client.get("/borrowers").json()
+    assert "Latest pay date: 5 days." in listed[1]["changes"] and len(listed[2]["changes"]) == 2

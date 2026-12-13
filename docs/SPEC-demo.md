@@ -547,7 +547,7 @@ Also not tried: the banner on a locked call reloaded from the database, a call p
 
 ## V3: the borrower's profile joins the matrix
 
-Status: **approved 13 Dec with its three defaults. Built: tasks 36 to 38 (13 Dec). Not built: 39 to 42 (pace and firmness, the HNI handoff, the Matrix screen, docs).** Tasks 36 to 42 in [tasks/todo.md](../tasks/todo.md). Everything above still holds unless this section changes it.
+Status: **approved 13 Dec with its three defaults. Built: tasks 36 to 39 (13 Dec). Not built: 40 to 42 (the HNI handoff, the Matrix screen, docs).** Tasks 36 to 42 in [tasks/todo.md](../tasks/todo.md). Everything above still holds unless this section changes it.
 
 ### Objective
 
@@ -574,7 +574,7 @@ Each trait is worked out from stored facts, so it can be explained.
 
 | Trait | From | Changes |
 |---|---|---|
-| **Senior** | age 60 or more | Every tone is spoken at 0.85 of its speed, never under 0.75. Ava uses simple words, says what she is asking and why, one thing at a time |
+| **Senior** | age 60 or more | Every tone and the greeting are spoken at 0.85 of the speed, never under 0.75. Simple words, one thing at a time, asked for in the borrower's own instructions: asked for in the tone, the model made details up (10 of 40 replies against 4) |
 | **Unlikely to pay** | 2 or more broken promises | Once pressure is open: firm and direct, asks for a date and the full amount, and asks again if they avoid it. Before that: to the point. Latest date 5 days, not 10 |
 | **HNI** | segment `hni` | Hands off after **5 speaking seconds in a row** that are stressed, angry, resigned, distressed or unsure. The usual 2 of 3 distressed rule also applies. Respectful and unhurried |
 | **Vulnerable** | recorded on the borrower | Never pressure (the latch does this today). Instalments are offered first. No latest date is offered, as a deadline is pressure |

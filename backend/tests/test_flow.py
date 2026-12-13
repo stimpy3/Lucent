@@ -117,3 +117,11 @@ def test_the_amount_read_back_is_the_borrowers(monkeypatch):
     monkeypatch.setattr(tickets, "sort", lambda said, asked="": ("promise", "on Friday"))
     line, _ = Closing(16800).hear("I will pay on Friday", "Hello?", True, datetime(2026, 12, 14, 10))
     assert line == "You will pay 16,800 rupees by Friday 18 December. Shall I note that?"
+
+
+@pytest.mark.parametrize("days, latest", [(10, "Thursday 24 December"), (5, "Saturday 19 December")])
+def test_the_latest_date_can_be_nearer(monkeypatch, days, latest):
+    monkeypatch.setattr(tickets, "sort", lambda said, asked="": ("promise", "next month"))
+    line, _ = Closing(16800, days).hear("I will pay next month", "Hello?", True, datetime(2026, 12, 14, 10),
+                                         may_offer_date=True)
+    assert latest in line

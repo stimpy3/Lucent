@@ -22,7 +22,16 @@ export function ProfileCard({ borrower: b }: { borrower: Borrower }) {
           ['Overdue', `${rupees(b.overdue)}, ${b.days_late} days`],
         ]}
       />
-      {b.vulnerable && <p className="text-xs">Never pressured, and offered no pay-by date.</p>}
+      {b.changes?.length > 0 && (
+        <div className="text-xs">
+          <p className="font-semibold">What this changes</p>
+          <ul className="list-disc pl-4">
+            {b.changes.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <details className="text-xs">
         <summary className="cursor-pointer font-semibold">
           Earlier contacts{b.broken_promises > 0 && ` · ${b.broken_promises} broken promises`}

@@ -1,10 +1,13 @@
 """The decision matrix: one test per row of the table in docs/SPEC-demo.md."""
 import ast
+import random
 from pathlib import Path
 
 import pytest
 
-from lucent.matrix import INPUTS, Matrix, rows, run
+from lucent.profiles import BORROWERS
+from lucent.matrix import (CALM, FIRM, INPUTS, PERSISTENT, PUSH, SKIPPED, TO_THE_POINT, TONES, Matrix, rows,
+                           run, shaped)
 
 
 def last(*parts):
@@ -80,5 +83,54 @@ def test_nothing_that_decides_can_reach_the_words():
             modules = [a.name for a in node.names] if isinstance(node, ast.Import) else \
                 [node.module, *(f"{node.module}.{a.name}" for a in node.names)] if isinstance(node, ast.ImportFrom) else []
             left += [m.split(".")[1] for m in modules if m and m.startswith("lucent.")]
-    assert {"pipeline", "matrix", "latch", "policy", "flags", "brief_states", "model"} <= found
+    assert {"pipeline", "matrix", "latch", "policy", "flags", "brief_states", "model", "profiles"} <= found
     assert not found & {"asr", "llm", "tickets", "flow", "store"}
+
+
+# ---- the borrower's profile ----
+
+
+def calm_run(b, seconds=8):
+    matrix = Matrix(b)
+    for _ in range(seconds):
+        matrix.hear(INPUTS["calm"], PUSH)
+    return matrix
+
+
+def test_the_same_calm_voice_is_spoken_to_differently():
+    priya, rahul, suresh = (calm_run(b) for b in BORROWERS)
+    assert priya.spoken.tone == f"{PERSISTENT.tone}; respectful and unhurried"
+    assert (rahul.spoken.tone, rahul.spoken.speed) == (FIRM, PERSISTENT.speed)
+    assert suresh.tone is CALM and suresh.spoken.action == "continue"      # never pushed
+    assert Matrix(BORROWERS[1]).spoken.tone == TO_THE_POINT
+
+
+def test_a_senior_is_spoken_to_more_slowly_in_every_tone():
+    for tone in TONES:
+        slow = shaped(tone, ["senior"])
+        assert slow.speed == max(0.75, round(tone.speed * 0.85, 2)) <= tone.speed
+        assert slow.tone == tone.tone
+    assert all("simply" in b.notes for b in BORROWERS if b.age >= 60)
+
+
+def test_vulnerable_is_never_asked_harder():
+    assert shaped(PERSISTENT, ["unlikely", "hni", "vulnerable"]) == PERSISTENT
+
+
+def test_no_profile_changes_nothing():
+    assert calm_run(None).spoken == PERSISTENT
+    assert all(shaped(tone, []) == tone for tone in TONES)
+
+
+def test_no_profile_opens_pressure_earlier_or_locks_later():
+    random.seed(39)
+    names = [*INPUTS, *SKIPPED]
+    for _ in range(300):
+        plain_run, others = Matrix(), [Matrix(b) for b in BORROWERS]
+        seconds = random.choices(names, k=30)
+        for name in seconds:
+            plain, *got = [m.skip(SKIPPED[name]) if name in SKIPPED else m.hear(INPUTS[name], PUSH)[0]
+                           for m in (plain_run, *others)]
+            for decision in got:
+                assert decision.action is not PUSH or plain.action is PUSH
+                assert decision.latched or not plain.latched

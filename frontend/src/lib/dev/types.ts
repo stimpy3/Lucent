@@ -21,6 +21,8 @@ export interface CallInfo extends DevEngine {
   handoff: string;
   borrower: string;
   overdue: number;
+  /** How fast the greeting is spoken; 1 = normal. */
+  speed: number;
 }
 
 /** How the agent should sound. */

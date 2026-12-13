@@ -74,7 +74,7 @@ class Call:
     A turn = a run of speaking seconds; when it ends (a silent second, or finish()), the record also
     carries turn = {start, end, state, confidence}: the state from the turn's averaged, scaled readings."""
 
-    def __init__(self, det: Detector, tagger=None, trace=False, vulnerable=False, cry=None):
+    def __init__(self, det: Detector, tagger=None, trace=False, vulnerable=False, cry=None, profile=None):
         self.det = det
         self.trace = trace          # dev page: each record also carries every stage's inputs and outputs
         self.tagger = tagger        # lucent/tagger.py SoundTagger or None (9 Dec): crying red flag + sound tags
@@ -82,7 +82,7 @@ class Call:
         if cry is not None and (tagger is None or not hasattr(det, "fx")):
             raise ValueError("the crying add-on needs the sound tagger and an emotion2vec+ engine")
         self.cry_run = 0            # speaking seconds in a row with crying (CRY_CUT or the add-on)
-        self.matrix = Matrix(vulnerable)    # proposes, decides and picks the tone
+        self.matrix = Matrix(profile, vulnerable)    # proposes, decides and picks the tone
         self.guard = self.matrix.guard
         self.audio = np.zeros(0, np.float32)
         self.done = 0               # samples already turned into readings
@@ -168,7 +168,7 @@ class Call:
                 trace.update(p_scaled=rounded(self.det.scaled(p)), m=self.det.m)
         else:
             self._silent(rec)
-        rec["tone"] = self.matrix.tone and self.matrix.tone.short
+        rec["tone"] = self.matrix.spoken and self.matrix.spoken.short
         if pause or not rec["speech"]:      # the borrower paused or stopped: the turn ends here
             tr = self._close_turn()
             if tr:

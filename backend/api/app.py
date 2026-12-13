@@ -95,7 +95,8 @@ def create_app(det, tagger=None, recognizer=None, store=None):
     @app.get("/borrowers")
     def all_borrowers():
         hidden = ("greeting", "notes")          # Ava's, not the screen's
-        return [{**{k: v for k, v in asdict(b).items() if k not in hidden}, "traits": profiles.traits(b)}
+        return [{**{k: v for k, v in asdict(b).items() if k not in hidden}, "traits": profiles.traits(b),
+                 "changes": profiles.changes(b)}
                 for b in borrowers()]
 
     def borrower(borrower_id):
@@ -156,7 +157,8 @@ def create_app(det, tagger=None, recognizer=None, store=None):
             s.greeting = greeting(opening, store.agreed_ticket(s.name), datetime.now())
             note(call_id, s, "ai", s.greeting)
         return {"id": call_id, "greeting": s.greeting, "handoff": llm.HANDOFF,
-                "borrower": s.name, "overdue": s.amount, **health()}
+                "borrower": s.name, "overdue": s.amount,
+                "speed": s.call.matrix.spoken.speed, **health()}
 
     @app.get("/calls/latest")
     def latest(borrower_id: str | None = Query(None, alias="borrower")):
@@ -194,7 +196,8 @@ def create_app(det, tagger=None, recognizer=None, store=None):
             raise HTTPException(503, "speech recognition is not set up: run python -m lucent.asr")
         with sessions.lock:
             s = sessions.get(call_id)
-            guard, tone = s.call.guard, s.call.matrix.tone
+            guard, base = s.call.guard, s.call.matrix.tone
+            tone = s.call.matrix.spoken          # as said to this borrower
             clip = None if guard.latched else s.unanswered()
         text, line, ended = "", None, False
         if clip is not None:
@@ -215,7 +218,7 @@ def create_app(det, tagger=None, recognizer=None, store=None):
                     line, ended = goodbye(leave_ticket(call_id, s, agreed.kind, agreed)), True
                 elif line is None and not guard.latched:
                     line = llm.reply(s.lines, tone.tone, s.borrower)
-        elif tone is matrix.CHECK_IN:
+        elif base is matrix.CHECK_IN:
             s.check_ins += 1
             ended = s.check_ins > CHECK_INS
             line = llm.NO_ANSWER if ended else llm.CHECK_IN

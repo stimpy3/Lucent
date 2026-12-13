@@ -95,6 +95,7 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
     handoff: '',
     borrower: borrower.name,
     overdue: borrower.overdue as number | undefined,
+    speed: 1,
     /** As this call was started, whatever the box says now. */
     vulnerable: false,
     started: 0,
@@ -138,7 +139,7 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
     setPhase('person');
     add('system', `Locked to a person: ${reason}`, true);
     add('agent', current.handoff);
-    void speak(current.handoff);
+    void speak(current.handoff, current.speed);
     await post(`calls/${current.id}/handoff`, { reason }).catch(() => {});
     setTicket(await session.stop());
   };
@@ -202,12 +203,13 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
       true,
     );
     if (!info) return setPhase('idle');
-    const { id, handoff, greeting, overdue } = info;
+    const { id, handoff, greeting, overdue, speed } = info;
     const now = {
       id,
       handoff,
       borrower: info.borrower,
       overdue,
+      speed,
       vulnerable: vulnerable || borrower.vulnerable,
       started: Date.now(),
       over: false,
@@ -216,7 +218,7 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
     };
     call.current = now;
     try {
-      await say(greeting, 1);
+      await say(greeting, info.speed);
     } catch {
       if (call.current === now) void handOff('the connection was lost');
     }

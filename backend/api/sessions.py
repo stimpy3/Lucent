@@ -5,7 +5,7 @@ import uuid
 
 import numpy as np
 
-from lucent import llm
+from lucent import llm, profiles
 from lucent.model import SR
 from lucent.pipeline import Call, make_cry_addon
 from lucent.flow import Closing
@@ -32,7 +32,8 @@ class Session:
         self.tone = "calm"                      # of the last reply
         self.heard = None, None                 # state and red flag of the last speaking second
         self.check_ins = 0                      # in a row without an answer
-        self.closing = Closing(self.amount)     # the ticket being agreed
+        self.closing = Closing(self.amount, profiles.UNLIKELY_LATEST_DAYS    # the ticket being agreed
+                               if borrower and "unlikely" in profiles.traits(borrower) else llm.LATEST_DAYS)
         self.ticketed, self.ticket = None, None         # what the call ended in, once it has: type, and as saved
 
     def clock(self):
@@ -82,7 +83,8 @@ class Sessions:
         vulnerable = vulnerable or bool(borrower and borrower.vulnerable)
         with self.lock:
             sid = uuid.uuid4().hex[:12]
-            call = Call(self.det, self.tagger, trace=True, vulnerable=vulnerable, cry=self.cry)
+            call = Call(self.det, self.tagger, trace=True, vulnerable=vulnerable, cry=self.cry,
+                        profile=borrower)
             self.open[sid] = Session(call, pushy, saved, borrower, vulnerable)
             while len(self.open) > MAX_CALLS:
                 del self.open[next(iter(self.open))]

@@ -2,14 +2,16 @@
 
 The action ladder (policy.py) proposes, the safety latch (latch.py) decides, and this file turns the
 result into a tone and a speaking speed. A live call and the Matrix screen both go through `Matrix`.
-Words are never an input.
+A borrower's profile may change the pace and the wording of a tone, never when the latch opens
+pressure or locks. Words are never an input.
 """
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 from lucent.flags import NO_RESPONSE_S
 from lucent.latch import (ALERT_NEEDED, ALERT_WINDOWS, BAD_AUDIO_LIMIT, CALM_RUN_FOR_ESCALATION,
                           ESCALATE_CONFIDENCE, MIN_CONFIDENCE, Action, CallGuard)
 from lucent.policy import CALM_RESET_S, COOL_DOWN_S, TENSE_STEP_S, ActionLadder
+from lucent.profiles import SENIOR_SPEED, SLOWEST, traits
 
 PUSH, SLOW = Action.PUSH_PAYMENT_TODAY, Action.SLOW_DOWN_EMPATHISE
 
@@ -61,12 +63,34 @@ def tone_for(decision, reading, cooling, before):
     return COOLING if cooling else CALM
 
 
+FIRM = "firm and direct, ask for a date and the full amount, and ask again if they avoid it"
+TO_THE_POINT = "warm and to the point"
+
+
+def shaped(tone, found):
+    """A tone as it is spoken to a borrower with these traits (profiles.traits)."""
+    words, speed = tone.tone, tone.speed
+    if "unlikely" in found and "vulnerable" not in found:
+        words = FIRM if tone is PERSISTENT else TO_THE_POINT if tone is CALM else words
+    if "hni" in found and "vulnerable" not in found:
+        words += "; respectful and unhurried"
+    if "senior" in found:   # pace only: asked for simple words here, the model made things up (13 Dec).
+        speed = max(SLOWEST, round(speed * SENIOR_SPEED, 2))        # Their notes ask for them
+    return replace(tone, tone=words, speed=speed)
+
+
 class Matrix:
     """One per call."""
 
-    def __init__(self, vulnerable=False):
-        self.guard, self.ladder = CallGuard(vulnerable), ActionLadder()
-        self.tone = CALM
+    def __init__(self, profile=None, vulnerable=False):
+        self.traits = traits(profile) if profile else []
+        self.guard = CallGuard(vulnerable or "vulnerable" in self.traits)
+        self.ladder = ActionLadder()
+        self.tone = CALM        # one of TONES, compared by identity; `spoken` is what is said and heard
+
+    @property
+    def spoken(self):
+        return self.tone and shaped(self.tone, self.traits)
 
     def hear(self, reading, requested=None):
         """A speaking second -> (the latch's decision, why the ladder proposed what it did)."""
