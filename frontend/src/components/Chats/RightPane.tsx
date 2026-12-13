@@ -19,6 +19,8 @@ export interface Voice {
   action?: string | null;
   /** What the latch allows now. Without it, only the action's name is shown. */
   allowed?: string[];
+  /** The call was marked as a vulnerable borrower. */
+  vulnerable?: boolean;
   tone?: string;
   speed?: number;
   why?: string;
@@ -65,7 +67,10 @@ export function RightPane({
         )}
       </Card>
       <Card icon="spark" title="Action and tone" subtitle="Chosen by the decision matrix">
-        {voice.allowed && <ActionGrid allowed={voice.allowed} current={voice.action} />}
+        {voice.vulnerable && <p className="text-xs font-bold text-warn">Vulnerable borrower: no pressure.</p>}
+        {voice.allowed && (
+          <ActionGrid allowed={voice.allowed} current={voice.action} vulnerable={voice.vulnerable} />
+        )}
         <Facts
           facts={[
             ...(voice.allowed ? [] : [['Action', voice.action] as [string, string | null | undefined]]),

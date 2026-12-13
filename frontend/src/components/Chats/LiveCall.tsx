@@ -85,12 +85,16 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
     handoff: '',
     borrower: 'Borrower',
     overdue: undefined as number | undefined,
+    /** As this call was started, whatever the box says now. */
+    vulnerable: false,
     started: 0,
     over: true,
     busy: false,
     turn: false,
   });
   const [ticket, setTicket] = useState<Ticket | null>();
+  /** For the next call. */
+  const [vulnerable, setVulnerable] = useState(false);
   const list = useRef<HTMLUListElement | null>(null);
 
   const add = (from: Line['from'], text: string, alert?: boolean) => {
@@ -178,7 +182,7 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
     setLock(null);
     setTicket(undefined);
     setPhase('starting');
-    const info = await session.start({ pushy: true, save: true }, true);
+    const info = await session.start({ pushy: true, save: true, vulnerable }, true);
     if (!info) return setPhase('idle');
     const { id, handoff, greeting, borrower, overdue } = info;
     const now = {
@@ -186,6 +190,7 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
       handoff,
       borrower,
       overdue,
+      vulnerable,
       started: Date.now(),
       over: false,
       busy: false,
@@ -251,6 +256,12 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
   const heard = session.records.findLast((r) => r.scores);
 
   const locked = lock !== null;
+  const vulnerableBox = (
+    <label className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+      <input type="checkbox" checked={vulnerable} onChange={(e) => setVulnerable(e.target.checked)} />
+      Vulnerable borrower
+    </label>
+  );
 
   return (
     <>
@@ -278,6 +289,7 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
               <Button onClick={begin} disabled={phase === 'starting'} className="disabled:opacity-40">
                 {phase === 'starting' ? PHASES.starting : 'Start talking live'}
               </Button>
+              {vulnerableBox}
               {session.error && (
                 <p
                   role="alert"
@@ -311,9 +323,12 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
                   </Button>
                 </>
               ) : (
-                <Button size="sm" onClick={begin}>
-                  Start a new call
-                </Button>
+                <>
+                  {vulnerableBox}
+                  <Button size="sm" onClick={begin}>
+                    Start a new call
+                  </Button>
+                </>
               )}
             </header>
             {lock && (
@@ -363,6 +378,7 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
             tone: locked ? 'none, locked' : last?.tone?.tone,
             speed: locked ? undefined : last?.tone?.speed,
             why: lock?.reason ?? last?.reason ?? heard?.reason,
+            vulnerable: phase !== 'saved' && call.current.vulnerable,
           }}
         >
           <TicketCard ticket={ticket} />

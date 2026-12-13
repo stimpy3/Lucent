@@ -6,7 +6,15 @@ const PRESSURE: readonly string[] = ['push for payment today', 'warn about conse
 const HAND_OFF = 'hand off to a human';
 
 /** All six actions, always listed: the one in force, and which the latch does not allow. */
-export function ActionGrid({ allowed, current }: { allowed: string[]; current?: string | null }) {
+export function ActionGrid({
+  allowed,
+  current,
+  vulnerable,
+}: {
+  allowed: string[];
+  current?: string | null;
+  vulnerable?: boolean;
+}) {
   const locked = allowed.length === 1 && allowed[0] === HAND_OFF;
 
   return (
@@ -35,7 +43,9 @@ export function ActionGrid({ allowed, current }: { allowed: string[]; current?: 
         <p className="text-2xs text-muted">
           {locked
             ? 'Locked: only a person from here on.'
-            : 'Pressure opens only after 3 calm, confident seconds in a row.'}
+            : vulnerable
+              ? 'Pressure never opens on this call.'
+              : 'Pressure opens only after 3 calm, confident seconds in a row.'}
         </p>
       )}
     </>
