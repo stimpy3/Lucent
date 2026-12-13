@@ -308,3 +308,60 @@ Every frontend task also passes `cd frontend && npm run typecheck && npm run bui
   - Check: `python -m pytest tests`, typecheck, build, one call of each handoff.
   - Files: the docs named above
   - Status 13 Dec: docs done; results in the spec. **Still open:** a real voice, a failed reply, and the comparison with Dev.
+
+# Part 5: borrower profiles
+
+Spec: [SPEC-demo.md](../docs/SPEC-demo.md#v3-the-borrowers-profile-joins-the-matrix). Plan: [plan.md](plan.md#part-5-the-borrowers-profile-joins-the-matrix).
+Every task also passes `cd backend && .venv/bin/python -m pytest tests`; frontend ones pass `npm run typecheck && npm run build`.
+
+## Phase O: three people
+
+- [ ] **36. Profiles in code and database** (S, needs: nothing)
+  - `profiles.py` holds the three rows and the four traits. `db/borrower.sql` makes the table; the backend upserts the rows at start. `GET /borrowers` returns them with their traits and "what this changes".
+  - Done when: a restart leaves three rows and keeps calls and tickets; with the database stopped the list still comes, from code; each trait has a test.
+  - Check: `pytest tests/test_profiles.py tests/test_store.py`, then `psql` on the demo database.
+  - Files: `lucent/profiles.py` (new), `db/borrower.sql` (new), `lucent/store.py`, `api/app.py`, `tests/test_profiles.py` (new)
+
+- [ ] **37. Each borrower's call** (M, needs: 36)
+  - `POST /calls?borrower=`: own greeting, facts and notes in the reply model's instructions, own amount in every read-back and ticket, call and tickets under their name. `GET /calls/latest?borrower=`.
+  - Done when: each has these in a test; an unknown borrower is a plain error; without one, calls are as today; 10 real replies for each are read and name no history unasked.
+  - Check: `pytest tests`, then the replies by hand with Ollama.
+  - Files: `lucent/llm.py`, `lucent/tickets.py`, `lucent/flow.py`, `api/app.py`, `api/sessions.py`
+
+- [ ] **38. Choose a borrower on Chats** (M, needs: 37)
+  - The three replace "Live call" in the list; the samples stay. A Profile card with details, history and "What this changes". While a call is on, the other two cannot start one. The popup shows the right name and amount.
+  - Done when: each can be called and shows their own last call after a reload; switching to a sample and back keeps the live call.
+  - Check: by hand in the browser.
+  - Files: `Chats/ChatsPage.tsx`, `Chats/LiveCall.tsx`, `Chats/ProfileCard.tsx` (new), `lib/dev/use-dev-session.ts`, `lib/dev/types.ts`
+
+**Checkpoint O:** three people can be called and sound different in words. You make one call with your own voice.
+
+## Phase P: the matrix
+
+- [ ] **39. Profile in the matrix: pace, firmness, no pressure** (M, needs: 38)
+  - Senior: 0.85 of each speed, never under 0.75, and simple explaining words. Unlikely to pay: firm and direct once pressure is open, to the point before; latest date 5 days. Vulnerable: latch's vulnerable flag, no latest date.
+  - Done when: each has a test; over random runs no profile opens pressure earlier or locks later than none; `profiles` is in the import test; records are the same with recognition on and off.
+  - Check: `pytest tests`
+  - Files: `lucent/matrix.py`, `lucent/pipeline.py`, `lucent/flow.py`, `api/sessions.py`, `tests/test_matrix.py`
+
+- [ ] **40. Early handoff for HNI** (S, needs: 39, and a real call made)
+  - 5 speaking seconds in a row of stressed, angry, resigned, distressed or unsure request a handoff. The reason says "needs help: tense for 5 seconds (priority customer)".
+  - Done when: the 5th such second locks an HNI call and not another; 4 and a calm one do not; the reason is the same in the record, the reply, the saved call and the popup; `latch.py` is unchanged.
+  - Check: `pytest tests/test_matrix.py tests/test_api.py`
+  - Files: `lucent/matrix.py`, `lucent/pipeline.py`, `api/app.py`, `tests/test_matrix.py`, `tests/test_api.py`
+
+- [ ] **41. Profile on the Matrix screen** (S, needs: 40)
+  - "No profile" or one of the three beside Try it, and a table of the traits. `POST /matrix/run` takes `borrower`.
+  - Done when: five "angry" clicks hand off for Priya only; the same calm run gives Rahul the firm tone and Suresh no pressure.
+  - Check: by hand.
+  - Files: `Matrix/MatrixPage.tsx`, `api/app.py`, `lucent/matrix.py`
+
+**Checkpoint P:** the spec's points 2, 3 and 4 show on the Matrix screen.
+
+## Phase Q: finish
+
+- [ ] **42. Ethics note, docs, full run** (S, needs: 41)
+  - Remove the Vulnerable box. Add the profile to the ethics note (what it may and may not change, age and wealth). README, ARCHITECTURE, DEMO, JUDGE_QA, DELIVERABLES, HOW_IT_WORKS; results in the spec.
+  - Done when: the spec's six points are checked, with any miss written down.
+  - Check: typecheck, build, one call to each borrower.
+  - Files: `Chats/LiveCall.tsx`, `layout/EthicsNote.tsx`, the docs named above

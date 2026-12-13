@@ -210,3 +210,36 @@ The popup can be tried with **Talk to a person**. The charts and turns need spee
 | The right pane gets too long to see at once | Medium | Keep the order: ticket, state, action, charts. Check at 1280 px wide |
 | The popup is hidden while a sample chat is open | Medium | It sits outside the part that is hidden. Task 28 checks it |
 | A browser resamples an audio file differently from training | Low | The backend still applies the telephone line. Compare one take with the mic (task 34) |
+
+# Part 5: the borrower's profile joins the matrix
+
+Spec: [SPEC-demo.md, V3](../docs/SPEC-demo.md#v3-the-borrowers-profile-joins-the-matrix). Approved 13 Dec with its three defaults. Tasks: [todo.md](todo.md#part-5-borrower-profiles).
+
+## Overview
+
+Three seeded borrowers can be called. First each one sounds like themselves (greeting, facts, amount), then the profile changes what the matrix does (pace, firmness, no pressure), then the early handoff.
+
+## Decisions
+
+- **One file holds the people and the rules about them,** `lucent/profiles.py`. It imports nothing that sees words, and the import test says so.
+- **The table is in its own file,** `db/borrower.sql`, run by the backend at each start, so an existing database needs no flush.
+- **The matrix keeps its tones as they are** and changes pace and wording only when a tone is read out. The code compares tones by identity (`is PERSISTENT`, `is CHECK_IN`), so changed copies must not be stored.
+- **The latch is not edited.** The early handoff is the matrix requesting "hand off to a human". The latch's reason then reads "handed off on request", so the matrix keeps the true reason and every screen reads it from the matrix.
+- **No profile behaves as today.** Talk, Dev and the existing tests pass none.
+
+## Order
+
+```
+36 data ─> 37 dialogue ─> 38 choose on Chats ─> 39 tones ─> 40 early handoff ─> 41 Matrix screen ─> 42 ethics, docs, full run
+```
+
+One after the other: they share `api/app.py`, `matrix.py` and `LiveCall.tsx`.
+
+## Risks
+
+| Risk | Impact | What we do |
+|---|---|---|
+| Finals start on 15 Dec, and real voices are still untested | High | Each task leaves a working demo. After 38 there are three people; after 39 they differ by rule. Make a real call before 40 |
+| Priya is handed off for speaking normally, as a neutral voice often reads as angry | High | Task 40 comes late and can be left out. Raise the 5 seconds if a real voice shows it |
+| The small model repeats a borrower's history or hardship aloud | Medium | Notes are written as instructions, not facts about the person. Task 37 reads 10 replies for each |
+| The early handoff reaches the screen with the wrong reason | Medium | Task 40 tests the reason in the record, the reply, the saved call and the ticket |

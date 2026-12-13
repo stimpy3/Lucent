@@ -544,3 +544,157 @@ Checked 13 Dec in the real page, with saving switched off and a **synthetic tone
 | 7 | Decisions, tones and tickets unchanged | Met: the only backend change adds two fields; 231 tests pass |
 
 Also not tried: the banner on a locked call reloaded from the database, a call past 300 s, and the popup's borrower name from a restarted backend (the test page added it).
+
+## V3: the borrower's profile joins the matrix
+
+Status: **approved 13 Dec with its three defaults, not built.** Tasks 36 to 42 in [tasks/todo.md](../tasks/todo.md). Everything above still holds unless this section changes it.
+
+### Objective
+
+Three made-up borrowers can be called, each with their details seeded in the database. The same voice gets a different tone, pace, dialogue and handoff point depending on who it is. Judges should see both the difference and the reason for it.
+
+The matrix gets one new input:
+
+```
+voice, every second ──┐
+                      ├─> matrix ─> ladder ─> latch ─> action, tone, speed, handoff
+profile, from the db ─┘
+transcript ─────────────> reply and tickets only, never the matrix (unchanged)
+```
+
+The emotion readings come from the voice alone, as now. The profile never changes a score.
+
+### The one safety rule
+
+**A profile may make Ava gentler or hand off sooner. It never makes pressure or a handoff harder to reach than the latch allows.** "More pushy" changes how Ava asks once the latch has already opened pressure (3 calm, confident seconds), not when it opens. `latch.py`, `policy.py` and every existing threshold stay as they are.
+
+### Traits, and what each changes
+
+Each trait is worked out from stored facts, so it can be explained.
+
+| Trait | From | Changes |
+|---|---|---|
+| **Senior** | age 60 or more | Every tone is spoken at 0.85 of its speed, never under 0.75. Ava uses simple words, says what she is asking and why, one thing at a time |
+| **Unlikely to pay** | 2 or more broken promises | Once pressure is open: firm and direct, asks for a date and the full amount, and asks again if they avoid it. Before that: to the point. Latest date 5 days, not 10 |
+| **HNI** | segment `hni` | Hands off after **5 speaking seconds in a row** that are stressed, angry, resigned, distressed or unsure. The usual 2 of 3 distressed rule also applies. Respectful and unhurried |
+| **Vulnerable** | recorded on the borrower | Never pressure (the latch does this today). Instalments are offered first. No latest date is offered, as a deadline is pressure |
+
+Vulnerable wins over every other trait.
+
+The HNI handoff is the matrix asking the latch for "hand off to a human", which it always allows. The screen gives the reason: "needs help: tense for 5 seconds (priority customer)".
+
+### The three borrowers
+
+All fictional. The names come from `main`.
+
+| | Priya Sharma | Rahul Verma | Suresh Patil |
+|---|---|---|---|
+| Story | First late payment | Broke two promises | Harvest failed |
+| Age | 34 | 29 | 63 |
+| Loan | Home loan | Personal loan | Tractor loan |
+| Overdue | ₹42,000 | ₹16,800 | ₹34,500 |
+| Days late | 12 | 41 | 92 |
+| Broken promises | 0 | 2 | 0 |
+| Traits | HNI | Unlikely to pay | Senior, vulnerable |
+| Latest date | 10 days | 5 days | none |
+| Ava's manner | Short, courteous reminder | Direct, wants a date | Slow, patient, instalments first |
+
+Each has their own greeting (with their name and "This call is assisted by AI"), loan facts in the reply model's instructions, their own amount in every read-back and ticket, and two or three earlier contacts. Ava is told not to bring up their history unless they do.
+
+### Screens
+
+- **Chats:** the three borrowers replace "Live call" in the left list; the two samples stay. While a call is on, the other two cannot start one.
+- **Right pane:** a **Profile** card with their details, history and "What this changes", one line for each trait.
+- **Matrix:** a choice of "no profile" or one of the three beside **Try it**, and a small table of the traits. The same clicks give different results.
+- The **Vulnerable borrower** box built in V2 goes: the profile carries it.
+- Talk and Dev take no profile.
+
+### Data
+
+```sql
+create table if not exists borrower (
+  borrower_id      text primary key,
+  name             text not null unique,   -- calls and tickets already point at the name
+  age              int  not null,
+  city             text not null,
+  loan_type        text not null,
+  emi              numeric not null,
+  overdue          numeric not null,
+  days_late        int  not null,
+  broken_promises  int  not null,
+  segment          text not null check (segment in ('retail', 'hni')),
+  vulnerable       boolean not null,
+  greeting         text not null,
+  notes            text not null,          -- for the reply model
+  history          jsonb not null          -- [{date, summary}]
+);
+```
+
+- The rows are written in one place in code and upserted each time the backend starts, so **no flush is needed** and saved calls and tickets stay.
+- The call reads the row from the database. With the database stopped, it uses the same rows from code and the screen says nothing is saved, as today.
+
+### API
+
+| Endpoint | Change |
+|---|---|
+| `GET /borrowers` | New: the three, with their traits and "what this changes" |
+| `POST /calls?borrower=` | Takes the profile; no `borrower` means no profile |
+| `GET /calls/latest?borrower=` | That borrower's last call |
+| `POST /matrix/run` `{inputs, borrower}` | Runs the same rules with a profile |
+
+### Commands, structure, style
+
+Unchanged, and no new packages.
+
+```
+backend/lucent/profiles.py   the three rows, the traits, what they change. No words, no database
+backend/lucent/matrix.py     Matrix(profile)
+backend/lucent/llm.py        the prompt and fixed lines take the borrower
+backend/lucent/store.py      seeds and reads the borrowers
+backend/db/borrower.sql      the new table, run by the backend at each start
+frontend/src/components/Chats/ProfileCard.tsx
+```
+
+A trait is a plain rule:
+
+```python
+def senior(profile):
+    return profile is not None and profile.age >= 60
+```
+
+### Testing
+
+`python -m pytest tests`, typecheck, build. New tests: each trait's effect; a profile never opens pressure earlier or locks later than no profile, over random runs of states; `matrix.py` and `profiles.py` cannot import anything that sees words; every record is the same with recognition on and off, for each borrower.
+
+### Done when
+
+1. The database holds the three rows after the backend starts, and a restart does not duplicate them or delete calls and tickets.
+2. The same "angry, angry, angry, angry, angry" on the Matrix screen hands off for Priya and not for the other two.
+3. The same calm run: Rahul gets the firm tone, Priya the usual persistent one, Suresh never gets pressure.
+4. Suresh is spoken to more slowly than the others in every tone.
+5. One live call to each: their own greeting, amount in the read-back, and ticket under their name.
+6. No profile behaves exactly as today.
+
+### Boundaries
+
+- **Always:** every action goes through the latch; borrowers are fictional.
+- **Ask first:** changing `latch.py`, `policy.py`, an existing threshold, or the numbers in the trait table.
+- **Never:** give the matrix the transcript or anything made from it; let a profile loosen the latch.
+
+### Out of scope
+
+Editing profiles in the app; choosing the language; learning "unlikely to pay" from data; profiles from a real customer system.
+
+### Risks
+
+- A neutral voice often reads as angry (still open), so Priya may be handed off for speaking normally. Try it with a real voice; raise the 5 seconds if so.
+- Treating people by wealth and age is a fairness question a judge may ask: wealthier borrowers reach a person sooner. The answer we can give is that no profile gets less protection than the default.
+- The reply model is small. Speed, handoff and latest date are certain; wording follows the profile only mostly.
+
+### Decided
+
+Approved 13 Dec with the defaults.
+
+1. **HNI handoff** after 5 tense speaking seconds in a row.
+2. **Unlikely to pay** as in the table. Ava never warns about consequences.
+3. **The Vulnerable box goes;** the profile carries it.
