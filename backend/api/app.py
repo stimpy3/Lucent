@@ -4,6 +4,7 @@ through the safety latch (lucent/latch.py). Only live calls and tickets are save
 import asyncio
 import base64
 import threading
+from dataclasses import asdict
 from datetime import datetime
 from typing import Literal
 
@@ -13,7 +14,7 @@ from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api.sessions import Sessions, samples
-from lucent import llm, matrix
+from lucent import llm, matrix, profiles
 from lucent.tickets import TYPES, close_by, goodbye, greeting, needs_person
 
 CHECK_INS = 2                   # unanswered, before the agent says goodbye
@@ -84,6 +85,18 @@ def create_app(det, tagger=None, recognizer=None, store=None):
     @app.post("/matrix/run")
     def matrix_run(body: Seconds):
         return {"seconds": matrix.run(body.inputs)}
+
+    # ---- borrowers ----
+
+    def borrowers():
+        """From the database; with it stopped, the same rows from the code."""
+        return (store and store.borrowers()) or list(profiles.BORROWERS)
+
+    @app.get("/borrowers")
+    def all_borrowers():
+        hidden = ("greeting", "notes")          # Ava's, not the screen's
+        return [{**{k: v for k, v in asdict(b).items() if k not in hidden}, "traits": profiles.traits(b)}
+                for b in borrowers()]
 
     # ---- tickets ----
 

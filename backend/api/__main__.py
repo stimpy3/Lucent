@@ -33,6 +33,7 @@ def main():
     print(f"hearing words: {recognizer.name if recognizer else f'off, run python -m lucent.asr {a.asr}'}")
     print(f"replies: {problem or llm.MODEL}")
     print(f"saving calls and tickets: {'on' if store.ready() else 'off until you run docker compose up -d'}")
+    store.seed_borrowers()
     store.sample_tickets()
     print(f"API on http://{HOST}:{PORT}. Ctrl+C to stop.", flush=True)
     uvicorn.run(create_app(det, tagger, recognizer, store), host=HOST, port=PORT, log_level="warning")

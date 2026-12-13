@@ -6,14 +6,19 @@ Only a ticket is waited for, because Ava says its number.
 import logging
 import os
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
 from datetime import datetime
+from pathlib import Path
 
 import psycopg
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
+from lucent.profiles import BORROWERS, Borrower
 from lucent.tickets import samples
 
 URL = os.environ.get("DATABASE_URL", "postgresql://lucent:lucent@127.0.0.1:5433/lucent")
+BORROWER_SQL = Path(__file__).parent.parent / "db/borrower.sql"
 STATES = ("calm", "stressed", "angry", "distressed", "resigned")
 log = logging.getLogger("lucent")
 
@@ -83,6 +88,28 @@ class Store:
                     "where e.call_id = %s order by e.event_id desc limit 1", (call["call_id"],)).fetchone()}
         except psycopg.Error as e:
             log.warning("no saved call: %s", str(e).splitlines()[0])
+            return None
+
+    # ---- borrowers ----
+
+    def seed_borrowers(self):
+        """Makes the table if it is not there and writes the made-up borrowers. Calls and tickets stay."""
+        def work(db):
+            db.execute(BORROWER_SQL.read_text())
+            for b in BORROWERS:
+                row = {**asdict(b), "history": Jsonb(b.history)}
+                keep = ", ".join(f"{c} = excluded.{c}" for c in row if c != "borrower_id")
+                db.execute(f"insert into borrower ({', '.join(row)}) values ({', '.join(f'%({c})s' for c in row)}) "
+                           f"on conflict (borrower_id) do update set {keep}", row)
+        self._submit(work).result()         # waited for: a call may read it at once
+
+    def borrowers(self):
+        """The borrowers as stored, or None if the database is stopped or holds none."""
+        try:
+            with self._connect() as db:
+                return [Borrower(**row) for row in db.execute("select * from borrower order by borrower_id")] or None
+        except psycopg.Error as e:
+            log.warning("no borrowers read: %s", str(e).splitlines()[0])
             return None
 
     # ---- tickets ----

@@ -56,6 +56,12 @@ def test_a_new_call_names_the_borrower(client):
     assert (info["borrower"], info["overdue"]) == (llm.BORROWER, llm.OVERDUE)
 
 
+def test_the_borrowers_are_listed_without_the_database(client):
+    listed = client.get("/borrowers").json()
+    assert [b["borrower_id"] for b in listed] == ["priya", "rahul", "suresh"]
+    assert listed[2]["traits"] == ["senior", "vulnerable"] and "notes" not in listed[2]
+
+
 def test_two_calls_do_not_share_a_latch(client):
     a, b = start(client), start(client)
     assert send(client, a, audio(10, amplitude=1.0)).json()["records"][-1]["latched"]   # clipped throughout
