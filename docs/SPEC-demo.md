@@ -528,3 +528,19 @@ Approved 13 Dec with the defaults.
 1. **Alert and popup** = the popup plus a banner that stays. No sound.
 2. **Popup buttons:** `main`'s two.
 3. **Before 15 Dec:** P1, P2 and E1 to E6. E7 only if real voices have been tried by then.
+
+### Results
+
+Checked 13 Dec in the real page, with saving switched off and a **synthetic tone** as the microphone. No person has tried it yet.
+
+| # | Done when | Result |
+|---|---|---|
+| 1 | Five charts, gaps, shading from the lock | Met |
+| 2 | Every way to hand off opens the popup | **Partly:** the button, a lock (unusable audio) and a lost connection did. A failed reply was not tried. Escape did not close it |
+| 3 | After a lock only a handoff is allowed | Met |
+| 4 | Vulnerable: calm speech opens no pressure | Met |
+| 5 | Turns and update times match Dev | **Not compared.** Seen on Chats only: median 185 ms |
+| 6 | Two takes played on Dev | Not built (E7) |
+| 7 | Decisions, tones and tickets unchanged | Met: the only backend change adds two fields; 231 tests pass |
+
+Also not tried: the banner on a locked call reloaded from the database, a call past 300 s, and the popup's borrower name from a restarted backend (the test page added it).

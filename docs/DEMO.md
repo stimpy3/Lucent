@@ -17,25 +17,29 @@ Read this before building, recording or presenting anything.
 
 Five screens, set up as in the [README](README.md). Only a team member's own voice is used, so no dataset rule applies.
 
+Open **Ethics & fairness** (top bar) when asked how distress leads to a handoff in code.
+
 1. **Chats:** open the two samples and say they are written by us. One ends in a payment date, the other in a handoff; each has its ticket on the right.
-2. **Live call, calm:** answer Ava normally. The right pane stays calm, and after three calm seconds she gets more persistent. Say "I will pay on Friday", then a plain "yes": she gives a ticket number, says goodbye and ends the call. Or "Call me back in thirty minutes".
-3. **Live call, tense:** raise your voice. Her tone turns apologetic and her speech slows to 0.85.
-4. **Live call, upset:** two distressed seconds out of three lock the call. She stops, says the handoff line, and never answers again. The ticket says "Handed off". If the voice does not trigger it, use **Talk to a person**.
+2. **Live call, calm:** answer Ava normally. The right pane stays calm, and after three calm seconds she gets more persistent: the two pressure actions open and the graph draws. Say "I will pay on Friday", then a plain "yes": she gives a ticket number, says goodbye and ends the call. Or "Call me back in thirty minutes".
+3. **Live call, tense:** raise your voice. Her tone turns apologetic, her speech slows to 0.85 and the pressure actions are struck through.
+4. **Live call, upset:** two distressed seconds out of three lock the call. She stops, says the handoff line, and never answers again. A popup asks someone to **Take the call**; the graph is shaded from the lock. The ticket says "Handed off". If the voice does not trigger it, use **Talk to a person**.
 5. **Matrix:** click distressed twice, then calm: it stays locked. This always works, so it is the fallback for step 4.
 6. **Tickets:** show the new ticket in the table, then the board. Close one and it moves.
 7. **Dev:** for questions about how a second is scored.
+8. **If asked about vulnerable borrowers:** tick **Vulnerable borrower** and start a call. Calm as you like, pressure stays struck through.
 
 The ticket always says 5,000: Ava does not pick up another amount, such as "two thousand". A plain "yes" works best; "yes, but" is not a yes.
 
 Say out loud that the person taking over is simulated, and that stressed and resigned are untuned rules.
 
-Not in this version, so shown from `main` or a video: the matched pair, the collector tone flag, the ethics note in the console, Hindi.
+Not in this version, so shown from `main` or a video: the matched pair, the collector tone flag, Hindi.
 
 **Before going on stage**
 
 - [ ] Everyone who will speak has made a calm and an upset call on this laptop. Neutral computer voices often read as angry ([HOW_IT_WORKS.md](HOW_IT_WORKS.md), section 14), so check that calm people read as calm.
 - [ ] Docker Desktop, Ollama, backend and frontend are running, and one call has been made so that everything is loaded.
 - [ ] Headphones on, and Chrome allowed to use the microphone.
+- [ ] Window at least 1280 px wide, so the right pane is readable. It scrolls: the graph is below the actions.
 - [ ] Wi-Fi turned off once to prove it runs offline, including Ava's voice.
 - [ ] Old calls deleted (`docker compose down -v`, then `up -d`), then the backend restarted to bring the sample tickets back.
 

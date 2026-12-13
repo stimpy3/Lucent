@@ -8,11 +8,13 @@ This is **`demo/soumil`**, a small demo of that one idea. The training code, sav
 
 | Screen | What it does |
 |---|---|
-| **Chats** (`/`) | Two sample chats and a live call with Ava, with scores, tone and ticket beside it |
+| **Chats** (`/`) | Two sample chats and a live call with Ava, with scores, tone, allowed actions, a graph of the voice and the ticket beside it. A handoff opens a popup |
 | **Tickets** | What every call ended in, as a table or a board by closing date |
 | **Talk** | A plain conversation, to check the mic, speech and reply model. No emotion detection |
 | **Matrix** | The decision table, and a strip to try it second by second |
 | **Dev** | Every stage of the pipeline, live from the microphone |
+
+The top bar also has an **Ethics & fairness** note.
 
 ## Set up (once)
 

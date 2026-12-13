@@ -307,3 +307,4 @@ Every frontend task also passes `cd frontend && npm run typecheck && npm run bui
   - Done when: the spec's seven points are checked, with any miss written down.
   - Check: `python -m pytest tests`, typecheck, build, one call of each handoff.
   - Files: the docs named above
+  - Status 13 Dec: docs done; results in the spec. **Still open:** a real voice, a failed reply, and the comparison with Dev.

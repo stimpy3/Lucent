@@ -86,9 +86,24 @@ Proof: unit and property tests in `tests/test_latch.py`. The 100,000-call fuzz t
 1. Ava greets the borrower and says the call is assisted by AI. The mic is ignored while she speaks.
 2. After the borrower pauses for a second, the browser asks for a reply. Whisper hears the words, and the model writes a line in the current tone.
 3. If the call locks while that line is being written, the line is thrown away.
-4. A handoff happens on a lock, on the **Talk to a person** button, if the backend stops answering, or if the reply model fails. Ava stops mid-sentence, says one fixed line, and the model is never asked again. The person is simulated: the demo ends there.
+4. A handoff happens on a lock, on the **Talk to a person** button, if the backend stops answering, or if the reply model fails. Ava stops mid-sentence, says one fixed line, and the model is never asked again. A popup stays until someone takes the call or sends it on, and a red banner stays after it. The person is simulated: the demo ends there.
 5. 8 silent seconds after Ava speaks get a fixed "Are you still there?". After two without an answer she says goodbye and the call ends.
 6. However it ends, the call leaves a ticket.
+
+## What the Chats screen shows
+
+Beside a live call. It only draws what the backend sent; no rule lives in the browser.
+
+| Card | From each second's record |
+|---|---|
+| Borrower sounds | The five `scores`, `arousal` (energy), `valence` (mood) |
+| Action and tone | `allowed` and `action`: all six actions, the blocked ones struck through. Then `tone`, speed and `reason` |
+| Voice over time | Energy, mood, calm, angry, distressed (after the distress scaling). Gaps are silence, shading starts at the lock. Time is seconds listened, not the chat's clock |
+| Turns and timing | Red flags with the second first raised, one row per `turn`, and last, median and 95th percentile `ms` against 500 ms |
+
+The **Vulnerable borrower** box sends `vulnerable=1` for the next call: pressure never opens. It does not change the ticket flow, so such a borrower can still be offered the latest pay date.
+
+The graph and turn list keep the last 300 seconds, and a call reloaded from the database has neither. Components: `frontend/src/components/Chats/`.
 
 ## Tickets
 
@@ -130,7 +145,7 @@ The browser reaches the backend (127.0.0.1:8765) through `/api/lucent`. Errors a
 | `GET /health` | Engine, device, and whether the tagger and recogniser are on |
 | `POST /talk` `{audio, history}` | Words heard and reply (Talk screen) |
 | `GET /matrix`, `POST /matrix/run` `{inputs}` | The rows; a list of seconds run through the real rules |
-| `POST /calls?pushy=&vulnerable=&save=` | New call with its own latch; returns `id` and the fixed lines. Only Chats sets `save` |
+| `POST /calls?pushy=&vulnerable=&save=` | New call with its own latch; returns `id`, the fixed lines, `borrower` and `overdue`. Only Chats sets `save` |
 | `POST /calls/{id}/audio` | Raw 16 kHz float32 in, one record per new second out, each with a `trace` for Dev |
 | `POST /calls/{id}/asked` | Ava finished a line: silence counts from here |
 | `POST /calls/{id}/reply` | Ava's next line with its tone and speed, or `line: null`. `ended` = it was the goodbye |
