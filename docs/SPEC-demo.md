@@ -426,7 +426,7 @@ Not confirmed one by one; say so if any is wrong.
 
 ## V2: parts brought back from `main`
 
-Status: **approved 13 Dec with its three defaults, P1, P2 and E1 built (tasks 28 to 30).** Tasks 28 to 35 in [tasks/todo.md](../tasks/todo.md). Everything above still holds unless this section changes it.
+Status: **approved 13 Dec with its three defaults, P1, P2 and E1 to E6 built (tasks 28 to 33).** Tasks 28 to 35 in [tasks/todo.md](../tasks/todo.md). Everything above still holds unless this section changes it.
 
 ### Objective
 

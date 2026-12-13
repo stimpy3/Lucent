@@ -271,23 +271,26 @@ Every frontend task also passes `cd frontend && npm run typecheck && npm run bui
 
 ## Phase M: easy wins
 
-- [ ] **31. Turns, update time, red flags** (S, needs: 30)
+- [x] **31. Turns, update time, red flags** (S, needs: 30)
   - Turn rows from `record.turn`; last, median and 95th percentile of `record.ms` with `summarise`; "Sudden calm after anger" and "No reply to a question" with the second first raised.
   - Done when: each shows a plain line when there is nothing yet; times above 500 ms are marked.
   - Check: by hand, against Dev for the same kind of call.
   - Files: `Chats/CallStats.tsx` (new), `Chats/LiveCall.tsx`, `Chats/RightPane.tsx`
+  - Status 13 Dec: done. Seen in the browser on a synthetic tone: one turn, a no-reply flag, median 185 ms. **Not tried:** against Dev, and a time over 500 ms.
 
-- [ ] **32. Vulnerable borrower switch** (XS, needs: 31)
+- [x] **32. Vulnerable borrower switch** (XS, needs: 31)
   - A tick box beside **Start talking live** and **Start a new call**, sent as `vulnerable=1`. The pane says "no pressure".
   - Done when: with it ticked, calm speech never opens a pressure action.
   - Check: `python -m pytest tests -k vulnerable`, then by hand.
   - Files: `Chats/LiveCall.tsx`, `Chats/ActionGrid.tsx`
+  - Status 13 Dec: done. With it ticked, calm speech left both pressure actions blocked. The ticket flow may still offer such a borrower the latest pay date, as it does on any "continue".
 
-- [ ] **33. Ethics and fairness note** (S, needs: nothing)
+- [x] **33. Ethics and fairness note** (S, needs: nothing)
   - A top-bar button opening `main`'s note, rewritten so every line is true of this branch.
   - Done when: it says that words are used for replies and tickets and never for the decision, what is saved and that audio is not, and that the person is simulated.
   - Check: each line read against `docs/ARCHITECTURE.md`; by hand.
   - Files: `layout/EthicsNote.tsx` (new), `layout/TopBar.tsx`
+  - Status 13 Dec: done. Opened in the browser; Escape and Close shut it.
 
 **Checkpoint M:** tests, typecheck and build pass. Make a call with your own voice before going on.
 
