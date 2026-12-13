@@ -20,6 +20,8 @@ interface CallOptions {
   vulnerable?: boolean;
   /** Keep this call in the database. */
   save?: boolean;
+  /** Whose profile to use. */
+  borrower?: string;
 }
 
 interface Listeners {
@@ -147,7 +149,7 @@ export function useDevSession(listeners: Listeners = {}) {
       // The waveform runs even if the backend is down.
       try {
         const flags = new URLSearchParams();
-        for (const [name, on] of Object.entries(options)) if (on) flags.set(name, '1');
+        for (const [name, on] of Object.entries(options)) if (on) flags.set(name, on === true ? '1' : on);
         const info = await post<CallInfo>(`calls?${flags}`);
         if (id !== run.current) return null;
         callId.current = info.id;

@@ -330,11 +330,12 @@ Every task also passes `cd backend && .venv/bin/python -m pytest tests`; fronten
   - Files: `lucent/llm.py`, `lucent/tickets.py`, `lucent/flow.py`, `api/app.py`, `api/sessions.py`
   - Status 13 Dec: done. 243 backend tests pass. The vulnerable rule (never pushed, no latest date) is in already, brought forward from 39 so Suresh is never pushed meanwhile. In small runs of 20 replies, a made-up date or "last call" showed in 0 to 2 with a profile and in the plain call.
 
-- [ ] **38. Choose a borrower on Chats** (M, needs: 37)
+- [x] **38. Choose a borrower on Chats** (M, needs: 37)
   - The three replace "Live call" in the list; the samples stay. A Profile card with details, history and "What this changes". While a call is on, the other two cannot start one. The popup shows the right name and amount.
   - Done when: each can be called and shows their own last call after a reload; switching to a sample and back keeps the live call.
   - Check: by hand in the browser.
   - Files: `Chats/ChatsPage.tsx`, `Chats/LiveCall.tsx`, `Chats/ProfileCard.tsx` (new), `lib/dev/use-dev-session.ts`, `lib/dev/types.ts`
+  - Status 13 Dec: built. Tried in the browser with a synthetic tone against a stand-in backend that saves nothing: three borrowers listed, Priya's and Suresh's calls started with their own greetings, the others could not start meanwhile, switching to a sample kept the call, the popup showed Suresh and ₹34,500. Not seen in the browser: a last call coming back after reload (tested in the API only). Not tried: a real voice (Checkpoint O).
 
 **Checkpoint O:** three people can be called and sound different in words. You make one call with your own voice.
 

@@ -6,12 +6,14 @@ import { ChatLine } from '@/components/ui/ChatLine/ChatLine';
 import { Tag } from '@/components/ui/Tag/Tag';
 import { get, post } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import type { Borrower } from '@/lib/borrowers';
 import type { DevRecord, Tone } from '@/lib/dev/types';
 import { useDevSession } from '@/lib/dev/use-dev-session';
 import { hush, speak } from '@/lib/speak';
 import type { Ticket } from '@/lib/tickets';
 import { BACKUP, HandoffPopup } from './HandoffPopup';
 import { CallStats } from './CallStats';
+import { ProfileCard } from './ProfileCard';
 import { RightPane, WITH_PANE } from './RightPane';
 import { TicketCard } from './TicketCard';
 import { VoiceChart } from './VoiceChart';
@@ -74,8 +76,16 @@ const SPEAKERS = { ai: 'agent', cust: 'borrower', sys: 'system' } as const;
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
+interface Props {
+  borrower: Borrower;
+  hidden: boolean;
+  /** Who another call is on with: only one can be on at a time. */
+  busyWith: string | null;
+  onLive: (borrowerId: string, live: boolean) => void;
+}
+
 /** A whole call: the agent greets, listens, answers in the tone the voice calls for, or hands off. */
-export function LiveCall({ hidden }: { hidden: boolean }) {
+export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [lines, setLines] = useState<Line[]>([]);
   const [saved, setSaved] = useState<SavedCall | null>(null);
@@ -83,8 +93,8 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
   const call = useRef({
     id: '',
     handoff: '',
-    borrower: 'Borrower',
-    overdue: undefined as number | undefined,
+    borrower: borrower.name,
+    overdue: borrower.overdue as number | undefined,
     /** As this call was started, whatever the box says now. */
     vulnerable: false,
     started: 0,
@@ -182,15 +192,23 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
     setLock(null);
     setTicket(undefined);
     setPhase('starting');
-    const info = await session.start({ pushy: true, save: true, vulnerable }, true);
+    const info = await session.start(
+      {
+        pushy: true,
+        save: true,
+        vulnerable: vulnerable || borrower.vulnerable,
+        borrower: borrower.borrower_id,
+      },
+      true,
+    );
     if (!info) return setPhase('idle');
-    const { id, handoff, greeting, borrower, overdue } = info;
+    const { id, handoff, greeting, overdue } = info;
     const now = {
       id,
       handoff,
-      borrower,
+      borrower: info.borrower,
       overdue,
-      vulnerable,
+      vulnerable: vulnerable || borrower.vulnerable,
       started: Date.now(),
       over: false,
       busy: false,
@@ -226,7 +244,7 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
   );
   // The last call is still here after a reload.
   useEffect(() => {
-    get<SavedCall | null>('calls/latest')
+    get<SavedCall | null>(`calls/latest?borrower=${borrower.borrower_id}`)
       .then((saved) => {
         if (!saved || call.current.started) return;
         setPhase('saved');
@@ -246,7 +264,7 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
         );
       })
       .catch(() => {}); // without it, the page simply offers a new call
-  }, []);
+  }, [borrower.borrower_id]);
   useEffect(() => {
     list.current?.lastElementChild?.scrollIntoView({ block: 'nearest' });
   }, [lines]);
@@ -256,9 +274,19 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
   const heard = session.records.findLast((r) => r.scores);
 
   const locked = lock !== null;
+  const onCall = live || phase === 'starting';
+  useEffect(() => onLive(borrower.borrower_id, onCall), [onLive, borrower.borrower_id, onCall]);
+  const elsewhere = busyWith && (
+    <p className="text-xs font-semibold text-muted">On a call with {busyWith}.</p>
+  );
   const vulnerableBox = (
     <label className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-      <input type="checkbox" checked={vulnerable} onChange={(e) => setVulnerable(e.target.checked)} />
+      <input
+        type="checkbox"
+        checked={vulnerable || borrower.vulnerable}
+        disabled={borrower.vulnerable}
+        onChange={(e) => setVulnerable(e.target.checked)}
+      />
       Vulnerable borrower
     </label>
   );
@@ -282,13 +310,18 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
         {phase === 'idle' || phase === 'starting' ? (
           <section className={cn(PANEL, 'grid place-items-center p-6')}>
             <div className="flex max-w-sm flex-col items-center gap-3 text-center">
-              <h1 className="text-lg font-extrabold">Live call</h1>
+              <h1 className="text-lg font-extrabold">{borrower.name}</h1>
               <p className="text-xs text-muted">
                 Ava talks, you answer. How you sound changes her tone, or hands the call to a person.
               </p>
-              <Button onClick={begin} disabled={phase === 'starting'} className="disabled:opacity-40">
+              <Button
+                onClick={begin}
+                disabled={phase === 'starting' || busyWith !== null}
+                className="disabled:opacity-40"
+              >
                 {phase === 'starting' ? PHASES.starting : 'Start talking live'}
               </Button>
+              {elsewhere}
               {vulnerableBox}
               {session.error && (
                 <p
@@ -306,7 +339,7 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
               <h1 className="text-sm font-bold">
                 {phase === 'saved' && saved
                   ? `Last call, ${new Date(saved.started_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`
-                  : 'Live call'}
+                  : `Call with ${borrower.name}`}
               </h1>
               <Tag tone={phase === 'person' ? 'alert' : phase === 'listening' ? 'accent' : 'neutral'}>
                 {PHASES[phase]}
@@ -325,9 +358,15 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
               ) : (
                 <>
                   {vulnerableBox}
-                  <Button size="sm" onClick={begin}>
+                  <Button
+                    size="sm"
+                    onClick={begin}
+                    disabled={busyWith !== null}
+                    className="disabled:opacity-40"
+                  >
                     Start a new call
                   </Button>
+                  {elsewhere}
                 </>
               )}
             </header>
@@ -381,6 +420,7 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
             vulnerable: phase !== 'saved' && call.current.vulnerable,
           }}
         >
+          <ProfileCard borrower={borrower} />
           <TicketCard ticket={ticket} />
         </RightPane>
       </div>

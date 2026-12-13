@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ChatLine } from '@/components/ui/ChatLine/ChatLine';
 import { Tag } from '@/components/ui/Tag/Tag';
 import { get } from '@/lib/api';
+import { type Borrower, rupees } from '@/lib/borrowers';
 import { cn } from '@/lib/cn';
 import type { Ticket } from '@/lib/tickets';
 import { LiveCall } from './LiveCall';
@@ -13,12 +14,6 @@ import { TicketCard } from './TicketCard';
 import { VoiceChart } from './VoiceChart';
 
 const PANEL = 'rounded-card border border-line bg-surface';
-const LIVE = 'live';
-
-const CHATS = [
-  ...SAMPLES.map(({ id, name, about }) => ({ id, name, about })),
-  { id: LIVE, name: 'Live call', about: 'Talk to the agent yourself' },
-];
 
 const SPEAKERS = { agent: 'Ava', borrower: '', system: '' };
 
@@ -50,19 +45,46 @@ function Sample({ chat }: { chat: SampleChat }) {
 }
 
 export function ChatsPage() {
-  const [open, setOpen] = useState(LIVE);
+  const [chosen, setOpen] = useState<string | null>(null);
+  const [borrowers, setBorrowers] = useState<Borrower[]>([]);
+  const [problem, setProblem] = useState<string | null>(null);
+  /** The borrower a call is on with now. */
+  const [liveId, setLiveId] = useState<string | null>(null);
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
   useEffect(() => {
     get<Ticket[] | null>('tickets')
       .then(setTickets)
       .catch(() => {}); // without them, the card says so
+    get<Borrower[]>('borrowers')
+      .then(setBorrowers)
+      .catch((e: Error) => setProblem(`No borrowers: start or restart the backend. ${e.message}`));
   }, []);
+  const onLive = useCallback(
+    (id: string, live: boolean) => setLiveId((old) => (live ? id : old === id ? null : old)),
+    [],
+  );
+  const open = chosen ?? borrowers[0]?.borrower_id;
   const sample = SAMPLES.find(({ id }) => id === open);
+  const busy = borrowers.find((b) => b.borrower_id === liveId);
+  const chats = [
+    ...borrowers.map((b) => ({
+      id: b.borrower_id,
+      name: b.name,
+      about: `${rupees(b.overdue)} · ${b.days_late} days late`,
+      tag: <Tag tone="accent">{b.borrower_id === liveId ? 'On call' : 'Live'}</Tag>,
+    })),
+    ...SAMPLES.map(({ id, name, about }) => ({ id, name, about, tag: <Tag>Sample</Tag> })),
+  ];
 
   return (
     <div className="mx-auto grid h-full max-w-350 grid-cols-[14rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-3">
       <nav aria-label="Chats" className={cn(PANEL, 'flex flex-col gap-1 overflow-y-auto p-2')}>
-        {CHATS.map(({ id, name, about }) => (
+        {problem && (
+          <p role="alert" className="rounded-control bg-alert-soft p-2 text-xs font-semibold text-alert-ink">
+            {problem}
+          </p>
+        )}
+        {chats.map(({ id, name, about, tag }) => (
           <button
             key={id}
             type="button"
@@ -77,7 +99,7 @@ export function ChatsPage() {
               <span className="block truncate text-body font-bold">{name}</span>
               <span className="text-2xs text-muted">{about}</span>
             </span>
-            {id === LIVE ? <Tag tone="accent">Live</Tag> : <Tag>Sample</Tag>}
+            {tag}
           </button>
         ))}
       </nav>
@@ -93,8 +115,16 @@ export function ChatsPage() {
           </RightPane>
         </div>
       )}
-      {/* Stays mounted, so opening a sample does not drop the call. */}
-      <LiveCall hidden={open !== LIVE} />
+      {/* All stay mounted, so looking at someone else does not drop a call. */}
+      {borrowers.map((b) => (
+        <LiveCall
+          key={b.borrower_id}
+          borrower={b}
+          hidden={open !== b.borrower_id}
+          busyWith={busy && busy !== b ? busy.name : null}
+          onLive={onLive}
+        />
+      ))}
     </div>
   );
 }
