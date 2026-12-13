@@ -428,6 +428,18 @@ def test_a_vulnerable_borrower_is_never_pushed(client):
     assert any(r["action"] == "push for payment today" for r in records)
 
 
+def test_a_vulnerable_borrower_is_not_asked_for_a_day(monkeypatch):
+    monkeypatch.setattr(tickets, "sort", lambda said, asked="": ("promise", ""))
+    monkeypatch.setattr(llm, "reply", lambda history, tone=None, borrower=None: "Smaller instalments could help.")
+    lines = {}
+    for who in ("rahul", "suresh"):
+        c = TestClient(create_app(detector(), recognizer=Hears("Yes, go ahead.")))
+        call = start(c, borrower=who)
+        send(c, call, audio(2) + np.zeros(SR, "<f4").tobytes())
+        lines[who] = c.post(f"/calls/{call}/reply").json()["line"]
+    assert lines == {"rahul": tickets.WHICH_DAY, "suresh": "Smaller instalments could help."}
+
+
 def test_a_ticket_and_the_last_call_belong_to_the_borrower(store):
     c = TestClient(create_app(detector(), store=store))
     first = c.post("/calls?save=1&borrower=rahul").json()

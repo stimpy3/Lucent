@@ -208,7 +208,8 @@ def create_app(det, tagger=None, recognizer=None, store=None):
             if not text:
                 line = llm.NOT_HEARD
             elif not guard.latched:
-                line, agreed = s.closing.hear(text, asked, "do not ask for money" not in tone.tone, datetime.now(),
+                may_ask = "do not ask for money" not in tone.tone and not s.vulnerable     # no asking for a day
+                line, agreed = s.closing.hear(text, asked, may_ask, datetime.now(),
                                               may_offer_date=tone.action in CARRY_ON and not s.vulnerable)
                 if agreed and not guard.latched:
                     line, ended = goodbye(leave_ticket(call_id, s, agreed.kind, agreed)), True
