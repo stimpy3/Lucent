@@ -12,6 +12,7 @@ from lucent.flow import Closing
 
 MAX_CHUNK_BYTES = SR * 4 * 30     # at most 30 s of float32 audio in one request
 MAX_CALLS = 8                     # old ones are dropped; this is a demo server
+KEPT_ENDED = 4                    # ended calls a screen can still read
 PUSH = "push for payment today"
 KEPT_S = 60                       # audio kept in memory per call, for speech recognition only
 
@@ -35,6 +36,8 @@ class Session:
         self.closing = Closing(self.amount, profiles.UNLIKELY_LATEST_DAYS    # the ticket being agreed
                                if borrower and "unlikely" in profiles.traits(borrower) else llm.LATEST_DAYS)
         self.ticketed, self.ticket = None, None         # what the call ended in, once it has: type, and as saved
+        self.phone = False                      # a real phone call: the Chats page follows it
+        self.records, self.log, self.ended = [], [], False      # what a screen following the call is shown
 
     def clock(self):
         """Seconds since the call started."""
@@ -47,6 +50,7 @@ class Session:
         if extra > 0:
             self.audio, self.start_s = self.audio[extra:], self.start_s + extra / SR
         records = self.call.feed(x, self.requested)
+        self.records.extend(records)
         for r in records:
             if "reading" in r:
                 self.heard = r["reading"]["state"], r["reading"].get("red_flag")
@@ -76,16 +80,17 @@ class Sessions:
     def __init__(self, det, tagger=None):
         self.det, self.tagger = det, tagger
         self.cry = make_cry_addon(det, tagger)
-        self.open = {}
+        self.open, self.ended = {}, {}
         self.lock = threading.Lock()        # one model, so one request uses it at a time
 
-    def start(self, vulnerable=False, pushy=False, saved=False, borrower=None):
+    def start(self, vulnerable=False, pushy=False, saved=False, borrower=None, phone=False):
         vulnerable = vulnerable or bool(borrower and borrower.vulnerable)
         with self.lock:
             sid = uuid.uuid4().hex[:12]
             call = Call(self.det, self.tagger, trace=True, vulnerable=vulnerable, cry=self.cry,
                         profile=borrower)
             self.open[sid] = Session(call, pushy, saved, borrower, vulnerable)
+            self.open[sid].phone = phone
             while len(self.open) > MAX_CALLS:
                 del self.open[next(iter(self.open))]
         return sid
@@ -94,5 +99,19 @@ class Sessions:
         """The session, or KeyError."""
         return self.open[sid]
 
+    def watch(self, sid):
+        """The session, open or ended a moment ago, for a screen following it. KeyError if it is neither."""
+        return self.open[sid] if sid in self.open else self.ended[sid]
+
+    def latest_phone(self):
+        """The newest phone call, open or ended, or None."""
+        calls = [(sid, s) for sid, s in {**self.ended, **self.open}.items() if s.phone]
+        return calls[-1] if calls else None
+
     def stop(self, sid):
-        return self.open.pop(sid).call.finish()
+        s = self.open.pop(sid)
+        s.ended = True
+        self.ended[sid] = s
+        while len(self.ended) > KEPT_ENDED:
+            del self.ended[next(iter(self.ended))]
+        return s.call.finish()

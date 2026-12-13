@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChatLine } from '@/components/ui/ChatLine/ChatLine';
 import { Tag } from '@/components/ui/Tag/Tag';
 import { get } from '@/lib/api';
@@ -8,6 +8,7 @@ import { type Borrower, rupees } from '@/lib/borrowers';
 import { cn } from '@/lib/cn';
 import type { Ticket } from '@/lib/tickets';
 import { LiveCall } from './LiveCall';
+import { PhoneCall, type PhoneInfo } from './PhoneCall';
 import { RightPane, WITH_PANE } from './RightPane';
 import { SAMPLES, type SampleChat } from './samples';
 import { TicketCard } from './TicketCard';
@@ -16,6 +17,7 @@ import { VoiceChart } from './VoiceChart';
 const PANEL = 'rounded-card border border-line bg-surface';
 
 const SPEAKERS = { agent: 'Ava', borrower: '', system: '' };
+const PHONE = 'phone-call';
 
 function Sample({ chat }: { chat: SampleChat }) {
   return (
@@ -51,6 +53,24 @@ export function ChatsPage() {
   /** The borrower a call is on with now. */
   const [liveId, setLiveId] = useState<string | null>(null);
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
+  /** The newest real phone call. A new one opens by itself. */
+  const [phone, setPhone] = useState<PhoneInfo | null>(null);
+  const seen = useRef<string | null>(null);
+  useEffect(() => {
+    const look = () =>
+      get<PhoneInfo | null>('calls/phone')
+        .then((now) => {
+          setPhone(now);
+          if (now?.live && seen.current !== now.id) {
+            seen.current = now.id;
+            setOpen(PHONE);
+          }
+        })
+        .catch(() => {}); // the backend may be down: the page says so elsewhere
+    void look();
+    const timer = setInterval(look, 1000);
+    return () => clearInterval(timer);
+  }, []);
   useEffect(() => {
     get<Ticket[] | null>('tickets')
       .then(setTickets)
@@ -67,6 +87,14 @@ export function ChatsPage() {
   const sample = SAMPLES.find(({ id }) => id === open);
   const busy = borrowers.find((b) => b.borrower_id === liveId);
   const chats = [
+    ...(phone
+      ? [{
+          id: PHONE,
+          name: `Phone call: ${phone.borrower}`,
+          about: phone.live ? 'On the phone now' : 'Ended',
+          tag: <Tag tone={phone.live ? 'alert' : 'neutral'}>{phone.live ? 'Live' : 'Ended'}</Tag>,
+        }]
+      : []),
     ...borrowers.map((b) => ({
       id: b.borrower_id,
       name: b.name,
@@ -103,6 +131,13 @@ export function ChatsPage() {
           </button>
         ))}
       </nav>
+      {phone && open === PHONE && (
+        <PhoneCall
+          key={phone.id}
+          info={phone}
+          borrower={borrowers.find((b) => b.borrower_id === phone.borrower_id)}
+        />
+      )}
       {sample && (
         <div className={WITH_PANE}>
           <Sample chat={sample} />

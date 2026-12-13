@@ -506,3 +506,29 @@ def test_a_plain_made_up_profile_is_no_profile_and_bad_ones_are_refused(client):
     for bad in ({**plain, "age": 17}, {**plain, "broken_promises": 11}, {**plain, "segment": "gold"}, {"age": 40}):
         assert run(profile=bad).status_code == 422
     assert run(profile=plain, borrower="priya").status_code == 422
+
+
+def test_a_screen_can_follow_a_phone_call_and_still_read_it_after_it_ends(client):
+    assert client.get("/calls/phone").json() is None
+    call = start(client, phone=1)
+    now = client.get("/calls/phone").json()
+    assert now["id"] == call and now["live"] is True
+    first = client.get(f"/calls/{call}/follow").json()
+    assert first["lines"][0]["speaker"] == "ai" and first["records"] == [] and first["ended"] is False
+    send(client, call, audio(2))
+    seen = client.get(f"/calls/{call}/follow").json()
+    assert len(seen["records"]) == 2
+    assert client.get(f"/calls/{call}/follow?records=2&lines=1").json()["records"] == []     # only what is new
+    client.post(f"/calls/{call}/stop")
+    over = client.get(f"/calls/{call}/follow").json()
+    assert over["ended"] is True and over["lines"][-1]["text"] == "Call ended"
+    assert client.get("/calls/phone").json()["live"] is False
+
+
+def test_a_call_from_the_browser_is_not_offered_as_a_phone_call(client):
+    start(client)
+    assert client.get("/calls/phone").json() is None
+
+
+def test_following_a_call_that_is_gone_says_so(client):
+    assert client.get("/calls/nope/follow").status_code == 404

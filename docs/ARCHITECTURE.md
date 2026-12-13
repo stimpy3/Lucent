@@ -150,6 +150,16 @@ listen ─┬─> agreed        yes to the read-back: save the ticket, goodbye
 
 Limits: the reply model is small, so its wording does not always match the tone, and an instruction not to push is not a guarantee. The speed and the handoff do not depend on it.
 
+## A phone call
+
+`python -m phone` (from `backend/`, with the backend running) lets a real phone call Ava. A softphone on the same Wi-Fi (Linphone) logs in to the laptop and dials `ava`. The call is the same as a Chats call, run through the same routes:
+
+1. `backend/phone/sip.py` is a small SIP phone: it accepts any login, answers an INVITE, and carries G.711 mu-law audio over plain RTP, 8 kHz, in 20 ms packets, as 16-bit samples. One call at a time. No encryption and no login check: a trusted network only.
+2. Half a second of the caller's audio at a time goes to `/calls/{id}/audio`, turned to 16 kHz. A pause after speech asks `/reply`. A lock calls `/handoff`.
+3. Ava's lines are made by Kokoro in its own process (`tts_worker.py`, the python of `.venv-tts`), about a second for a reply, then sent down the call. The Mac's `say` is the fallback.
+4. The caller is not sent to the backend while Ava speaks, except that a caller who is loud for 0.2 s cuts an ordinary line off, and the last half second is sent with their words. The goodbye and the hand-off line are never cut.
+5. The call is marked `phone`. The Chats page lists the newest one, opens it by itself, and follows it with `GET /calls/{id}/follow`: new records and lines since the last ask, and whether it ended. It only reads.
+
 ## Endpoints
 
 The browser reaches the backend (127.0.0.1:8765) through `/api/lucent`. Errors are `{"error": "..."}`.
@@ -166,6 +176,9 @@ The browser reaches the backend (127.0.0.1:8765) through `/api/lucent`. Errors a
 | `POST /calls/{id}/reply` | Ava's next line with its tone and speed, or `line: null`. `ended` = it was the goodbye |
 | `POST /calls/{id}/handoff` `{reason}` | Lock the call; returns its ticket |
 | `POST /calls/{id}/stop` | End the call; returns its ticket |
+| `POST /calls?phone=1` | A call from the phone bridge. Only the bridge sets it |
+| `GET /calls/phone` | The newest phone call, live or just ended, or null |
+| `GET /calls/{id}/follow?records=&lines=` | What that call has produced after the first `records` and `lines`, whether it ended, and its ticket. Read only |
 | `GET /calls/latest?borrower=` | The last saved call, of that borrower if named, with its ticket, or null |
 | `GET /tickets` | Every ticket with its history, or null if the database is stopped |
 | `POST /tickets/{number}/close` | Close a ticket |
@@ -174,4 +187,4 @@ The record types are in `frontend/src/lib/dev/types.ts`.
 
 ## Saving
 
-Postgres 17 in Docker, port 5433, this machine only. Six tables: `borrower` (written by the backend at each start), `call`, `call_second` (one row per second listened), `transcript_line`, `ticket` and `ticket_event` (a ticket's history). Audio is never saved. Writes wait in a queue on their own thread, so a stopped database never holds up a call. Six made-up tickets, numbers 1 to 6, get fresh dates each time the backend starts; real ones start at 101.
+Postgres 17 in Docker, port 5434, this machine only. Six tables: `borrower` (written by the backend at each start), `call`, `call_second` (one row per second listened), `transcript_line`, `ticket` and `ticket_event` (a ticket's history). Audio is never saved. Writes wait in a queue on their own thread, so a stopped database never holds up a call. Six made-up tickets, numbers 1 to 6, get fresh dates each time the backend starts; real ones start at 101.

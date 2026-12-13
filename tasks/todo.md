@@ -378,3 +378,31 @@ Every task also passes `cd backend && .venv/bin/python -m pytest tests`; fronten
 - [x] **43. Profile form on the Matrix screen** (S)
   - Status 13 Dec: done. 267 backend tests, typecheck and build pass. Tried in the browser: typed 70 with 2 broken promises (firm tone at 0.94), ticked Vulnerable (pressure gone), HNI with five angry (handed off).
   - Files: `Matrix/ProfileForm.tsx`, `Matrix/MatrixPage.tsx`, `api/app.py`
+
+# Part 6: a real phone call
+
+Plan: [plan.md](plan.md#part-6-a-real-phone-call). Built on 13 Dec; nothing here is committed.
+
+## Phase S: the phone
+
+- [x] **44. A SIP phone that answers** (M)
+  - Done when: Linphone on an iPhone logs in and calls it, and the audio arrives in both directions.
+  - Check: 12 tests in `tests/test_phone.py` (offer, replies, audio gaps, late packets, interruption). Real calls: the first try with pyVoIP got 14 s of audio from 20 s; with our own code the calls ran for their full length and ended in tickets (audio loss was not measured again).
+  - Files: `backend/phone/sip.py`
+  - Status 13 Dec: done. Linphone must have media encryption set to None, or it hangs up at once.
+- [x] **45. The call loop** (M, needs: 44)
+  - Done when: a phone call greets, listens, answers in the tone, agrees a ticket, or hands off.
+  - Check: real calls ended in tickets 102, 104, 105 and 106, and in a lock.
+  - Files: `backend/phone/__main__.py`
+- [x] **46. The Chats page follows the call** (M, needs: 45)
+  - Done when: a phone call appears in the list by itself, with its transcript, scores, tone, ticket and the handoff popup.
+  - Check: backend tests for `/calls/phone` and `/calls/{id}/follow`; a screenshot of an ended call.
+  - Files: `api/app.py`, `api/sessions.py`, `Chats/PhoneCall.tsx`, `Chats/ChatsPage.tsx`
+- [x] **47. The caller can interrupt** (S, needs: 45)
+  - Check: one real interruption; a test for the loudness rule.
+  - Files: `backend/phone/barge.py`, `backend/phone/__main__.py`
+- [x] **48. Ava's voice is Kokoro** (S, needs: 45)
+  - Check: 9 s of speech in 0.9 s on this Mac; a real call, "it was good".
+  - Files: `backend/phone/tts_worker.py`, `backend/phone/__main__.py`
+- [ ] **49. A call to each borrower, and calm calls counted** (S, needs: 48)
+  - Done when: each of the three borrowers is called with `--borrower`, and 5 or 6 calm calls show how often the latch locks without a reason.
