@@ -11,6 +11,7 @@ import { useDevSession } from '@/lib/dev/use-dev-session';
 import { hush, speak } from '@/lib/speak';
 import type { Ticket } from '@/lib/tickets';
 import { BACKUP, HandoffPopup } from './HandoffPopup';
+import { CallStats } from './CallStats';
 import { RightPane, WITH_PANE } from './RightPane';
 import { TicketCard } from './TicketCard';
 import { VoiceChart } from './VoiceChart';
@@ -343,11 +344,14 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
         )}
         <RightPane
           below={
-            <VoiceChart
-              records={session.records}
-              locked={locked}
-              note={phase === 'saved' ? 'A reloaded call has no graph.' : undefined}
-            />
+            <>
+              <VoiceChart
+                records={session.records}
+                locked={locked}
+                note={phase === 'saved' ? 'A reloaded call has no graph.' : undefined}
+              />
+              {phase !== 'saved' && <CallStats records={session.records} />}
+            </>
           }
           voice={{
             state: heard?.brief?.state,
