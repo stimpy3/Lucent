@@ -347,6 +347,7 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
             energy: heard?.arousal,
             mood: heard?.valence,
             action: locked ? 'hand off to a human' : heard?.action,
+            allowed: locked ? ['hand off to a human'] : session.records.findLast((r) => r.allowed)?.allowed,
             tone: locked ? 'none, locked' : last?.tone?.tone,
             speed: locked ? undefined : last?.tone?.speed,
             why: lock?.reason ?? last?.reason ?? heard?.reason,

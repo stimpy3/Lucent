@@ -4,6 +4,7 @@ import { Facts } from '@/components/ui/Facts/Facts';
 import { ScoreBars, type Scores } from '@/components/ui/ScoreBars/ScoreBars';
 import { StateTag } from '@/components/ui/StateTag/StateTag';
 import type { State } from '@/types/desk';
+import { ActionGrid } from './ActionGrid';
 
 /** Chat beside pane: the pane takes its full width once the window has room for it. */
 export const WITH_PANE =
@@ -16,6 +17,8 @@ export interface Voice {
   energy?: number | null;
   mood?: number | null;
   action?: string | null;
+  /** What the latch allows now. Without it, only the action's name is shown. */
+  allowed?: string[];
   tone?: string;
   speed?: number;
   why?: string;
@@ -60,9 +63,10 @@ export function RightPane({
         )}
       </Card>
       <Card icon="spark" title="Action and tone" subtitle="Chosen by the decision matrix">
+        {voice.allowed && <ActionGrid allowed={voice.allowed} current={voice.action} />}
         <Facts
           facts={[
-            ['Action', voice.action],
+            ...(voice.allowed ? [] : [['Action', voice.action] as [string, string | null | undefined]]),
             ['Tone', voice.tone],
             ['Speed', voice.speed?.toFixed(2)],
             ['Why', voice.why],
