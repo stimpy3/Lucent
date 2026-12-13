@@ -19,6 +19,8 @@ export interface CallInfo extends DevEngine {
   greeting: string;
   /** Sent at the start, so it can be said even if the backend is gone. */
   handoff: string;
+  borrower: string;
+  overdue: number;
 }
 
 /** How the agent should sound. */

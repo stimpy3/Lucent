@@ -10,6 +10,7 @@ import type { DevRecord, Tone } from '@/lib/dev/types';
 import { useDevSession } from '@/lib/dev/use-dev-session';
 import { hush, speak } from '@/lib/speak';
 import type { Ticket } from '@/lib/tickets';
+import { BACKUP, HandoffPopup } from './HandoffPopup';
 import { RightPane, WITH_PANE } from './RightPane';
 import { TicketCard } from './TicketCard';
 
@@ -53,6 +54,15 @@ const PHASES: Record<Phase, string> = {
   ended: 'Ended',
 };
 
+/** The call is with a person. */
+interface Locked {
+  reason: string;
+  at: string;
+  /** Waiting in the popup for someone to take it. */
+  popup: boolean;
+  takenBy?: string;
+}
+
 const PANEL = 'rounded-card border border-line bg-surface';
 /** The room still rings with the agent's last word for a moment after it ends. */
 const ECHO_MS = 300;
@@ -67,10 +77,12 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [lines, setLines] = useState<Line[]>([]);
   const [saved, setSaved] = useState<SavedCall | null>(null);
-  const [lockedBecause, setLockedBecause] = useState<string | null>(null);
+  const [lock, setLock] = useState<Locked | null>(null);
   const call = useRef({
     id: '',
     handoff: '',
+    borrower: 'Borrower',
+    overdue: undefined as number | undefined,
     started: 0,
     over: true,
     busy: false,
@@ -104,7 +116,7 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
     const { current } = call;
     if (current.over) return;
     current.over = true;
-    setLockedBecause(reason);
+    setLock({ reason, at: clock((Date.now() - current.started) / 1000), popup: true });
     session.mute(true);
     hush();
     setPhase('person');
@@ -113,6 +125,11 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
     void speak(current.handoff);
     await post(`calls/${current.id}/handoff`, { reason }).catch(() => {});
     setTicket(await session.stop());
+  };
+
+  const take = (takenBy: string, line: string) => {
+    setLock((old) => old && { ...old, popup: false, takenBy });
+    add('system', `${line} (simulated)`);
   };
 
   const answer = async () => {
@@ -156,15 +173,17 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
     hush();
     call.current.started = Date.now();
     setLines([]);
-    setLockedBecause(null);
+    setLock(null);
     setTicket(undefined);
     setPhase('starting');
     const info = await session.start({ pushy: true, save: true }, true);
     if (!info) return setPhase('idle');
-    const { id, handoff, greeting } = info;
+    const { id, handoff, greeting, borrower, overdue } = info;
     const now = {
       id,
       handoff,
+      borrower,
+      overdue,
       started: Date.now(),
       over: false,
       busy: false,
@@ -205,7 +224,10 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
         if (!saved || call.current.started) return;
         setPhase('saved');
         setSaved(saved);
-        setLockedBecause(saved.latch_reason);
+        const locking = saved.lines.find((l) => l.speaker === 'sys' && l.text.startsWith('Locked'));
+        if (saved.latch_reason) {
+          setLock({ reason: saved.latch_reason, at: clock(locking?.at_s ?? 0), popup: false });
+        }
         setTicket(saved.ticket);
         setLines(
           saved.lines.map(({ at_s, speaker, text }) => ({
@@ -226,92 +248,113 @@ export function LiveCall({ hidden }: { hidden: boolean }) {
   const last = session.records.at(-1);
   const heard = session.records.findLast((r) => r.scores);
 
-  const locked = lockedBecause !== null;
+  const locked = lock !== null;
 
   return (
-    <div className={cn(WITH_PANE, hidden && 'hidden')}>
-      {phase === 'idle' || phase === 'starting' ? (
-        <section className={cn(PANEL, 'grid place-items-center p-6')}>
-          <div className="flex max-w-sm flex-col items-center gap-3 text-center">
-            <h1 className="text-lg font-extrabold">Live call</h1>
-            <p className="text-xs text-muted">
-              Ava talks, you answer. How you sound changes her tone, or hands the call to a person.
-            </p>
-            <Button onClick={begin} disabled={phase === 'starting'} className="disabled:opacity-40">
-              {phase === 'starting' ? PHASES.starting : 'Start talking live'}
-            </Button>
-            {session.error && (
-              <p
-                role="alert"
-                className="rounded-card bg-alert-soft px-3 py-2 text-xs font-semibold text-alert-ink"
-              >
-                {session.error}
+    <>
+      {/* Outside the part that hides, so it shows over a sample chat too. */}
+      {lock?.popup && (
+        <HandoffPopup
+          reason={lock.reason}
+          at={lock.at}
+          borrower={call.current.borrower}
+          overdue={call.current.overdue}
+          state={heard?.brief?.state}
+          ticket={ticket}
+          onTake={() => take('you', 'You took the call')}
+          onSend={() => take(BACKUP, `Sent to ${BACKUP}`)}
+        />
+      )}
+      <div className={cn(WITH_PANE, hidden && 'hidden')}>
+        {phase === 'idle' || phase === 'starting' ? (
+          <section className={cn(PANEL, 'grid place-items-center p-6')}>
+            <div className="flex max-w-sm flex-col items-center gap-3 text-center">
+              <h1 className="text-lg font-extrabold">Live call</h1>
+              <p className="text-xs text-muted">
+                Ava talks, you answer. How you sound changes her tone, or hands the call to a person.
+              </p>
+              <Button onClick={begin} disabled={phase === 'starting'} className="disabled:opacity-40">
+                {phase === 'starting' ? PHASES.starting : 'Start talking live'}
+              </Button>
+              {session.error && (
+                <p
+                  role="alert"
+                  className="rounded-card bg-alert-soft px-3 py-2 text-xs font-semibold text-alert-ink"
+                >
+                  {session.error}
+                </p>
+              )}
+            </div>
+          </section>
+        ) : (
+          <section className={cn(PANEL, 'flex min-h-0 flex-col')}>
+            <header className="flex flex-wrap items-center gap-2 border-b border-line-soft p-3">
+              <h1 className="text-sm font-bold">
+                {phase === 'saved' && saved
+                  ? `Last call, ${new Date(saved.started_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`
+                  : 'Live call'}
+              </h1>
+              <Tag tone={phase === 'person' ? 'alert' : phase === 'listening' ? 'accent' : 'neutral'}>
+                {PHASES[phase]}
+              </Tag>
+              {phase === 'saved' && locked && <Tag tone="alert">Handed to a person</Tag>}
+              <span className="mr-auto" />
+              {live ? (
+                <>
+                  <Button size="sm" variant="alert" onClick={() => handOff('asked for a person')}>
+                    Talk to a person
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => end()}>
+                    End call
+                  </Button>
+                </>
+              ) : (
+                <Button size="sm" onClick={begin}>
+                  Start a new call
+                </Button>
+              )}
+            </header>
+            {lock && (
+              <p className="bg-alert-soft px-3 py-2 text-xs font-semibold text-alert-ink">
+                Locked to a person at {lock.at} · {lock.reason}
+                {lock.takenBy && ` · taken by ${lock.takenBy} (simulated)`}
               </p>
             )}
-          </div>
-        </section>
-      ) : (
-        <section className={cn(PANEL, 'flex min-h-0 flex-col')}>
-          <header className="flex flex-wrap items-center gap-2 border-b border-line-soft p-3">
-            <h1 className="text-sm font-bold">
-              {phase === 'saved' && saved
-                ? `Last call, ${new Date(saved.started_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`
-                : 'Live call'}
-            </h1>
-            <Tag tone={phase === 'person' ? 'alert' : phase === 'listening' ? 'accent' : 'neutral'}>
-              {PHASES[phase]}
-            </Tag>
-            {phase === 'saved' && lockedBecause && <Tag tone="alert">Handed to a person</Tag>}
-            <span className="mr-auto" />
-            {live ? (
-              <>
-                <Button size="sm" variant="alert" onClick={() => handOff('asked for a person')}>
-                  Talk to a person
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => end()}>
-                  End call
-                </Button>
-              </>
-            ) : (
-              <Button size="sm" onClick={begin}>
-                Start a new call
-              </Button>
-            )}
-          </header>
-          <ul
-            ref={list}
-            aria-live="polite"
-            className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3"
-          >
-            {lines.map(({ from, at, text, alert }, i) => (
-              <ChatLine
-                key={i}
-                from={from}
-                alert={alert}
-                label={
-                  from === 'system' ? undefined : `${from === 'agent' ? 'Ava' : 'You (as heard)'} · ${at}`
-                }
-              >
-                {from === 'system' ? `${at} · ${text}` : text}
-              </ChatLine>
-            ))}
-          </ul>
-        </section>
-      )}
-      <RightPane
-        voice={{
-          state: heard?.brief?.state,
-          scores: heard?.scores,
-          energy: heard?.arousal,
-          mood: heard?.valence,
-          action: locked ? 'hand off to a human' : heard?.action,
-          tone: locked ? 'none, locked' : last?.tone?.tone,
-          speed: locked ? undefined : last?.tone?.speed,
-          why: lockedBecause ?? last?.reason ?? heard?.reason,
-        }}
-      >
-        <TicketCard ticket={ticket} />
-      </RightPane>
-    </div>
+            <ul
+              ref={list}
+              aria-live="polite"
+              className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3"
+            >
+              {lines.map(({ from, at, text, alert }, i) => (
+                <ChatLine
+                  key={i}
+                  from={from}
+                  alert={alert}
+                  label={
+                    from === 'system' ? undefined : `${from === 'agent' ? 'Ava' : 'You (as heard)'} · ${at}`
+                  }
+                >
+                  {from === 'system' ? `${at} · ${text}` : text}
+                </ChatLine>
+              ))}
+            </ul>
+          </section>
+        )}
+        <RightPane
+          voice={{
+            state: heard?.brief?.state,
+            scores: heard?.scores,
+            energy: heard?.arousal,
+            mood: heard?.valence,
+            action: locked ? 'hand off to a human' : heard?.action,
+            tone: locked ? 'none, locked' : last?.tone?.tone,
+            speed: locked ? undefined : last?.tone?.speed,
+            why: lock?.reason ?? last?.reason ?? heard?.reason,
+          }}
+        >
+          <TicketCard ticket={ticket} />
+        </RightPane>
+      </div>
+    </>
   );
 }

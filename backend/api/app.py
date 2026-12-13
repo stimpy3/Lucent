@@ -131,7 +131,8 @@ def create_app(det, tagger=None, recognizer=None, store=None):
             store.start(call_id, llm.BORROWER, llm.OVERDUE, det.name)
             s.greeting = greeting(llm.GREETING, store.agreed_ticket(llm.BORROWER), datetime.now())
             note(call_id, s, "ai", s.greeting)
-        return {"id": call_id, "greeting": s.greeting, "handoff": llm.HANDOFF, **health()}
+        return {"id": call_id, "greeting": s.greeting, "handoff": llm.HANDOFF,
+                "borrower": llm.BORROWER, "overdue": llm.OVERDUE, **health()}
 
     @app.get("/calls/latest")
     def latest():

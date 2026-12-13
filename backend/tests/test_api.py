@@ -51,6 +51,11 @@ def test_health(client):
                                             "gru": False, "tagger": False, "recognizer": None}
 
 
+def test_a_new_call_names_the_borrower(client):
+    info = client.post("/calls").json()
+    assert (info["borrower"], info["overdue"]) == (llm.BORROWER, llm.OVERDUE)
+
+
 def test_two_calls_do_not_share_a_latch(client):
     a, b = start(client), start(client)
     assert send(client, a, audio(10, amplitude=1.0)).json()["records"][-1]["latched"]   # clipped throughout
