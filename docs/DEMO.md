@@ -25,7 +25,7 @@ Open **Ethics & fairness** (top bar) when asked how distress leads to a handoff 
 4. **Suresh, calm:** he is 63 and vulnerable. She greets and speaks more slowly, the pressure actions stay struck through, and she does not ask for a day.
 5. **Priya, tense:** raise your voice. After 5 tense seconds in a row the call goes to a person, with "priority customer" as the reason. A popup asks someone to **Take the call**; the graph is shaded from the lock. If the voice does not trigger it, use **Talk to a person**.
 6. **Anyone, upset:** two distressed seconds out of three lock any call. Ava says the handoff line and never answers again.
-7. **Matrix:** choose a borrower, then click angry five times: only Priya is handed off. The same calm run gives Rahul the firm tone and Suresh no pressure. This always works, so it is the fallback for steps 3 to 6.
+7. **Matrix:** a judge can make up a borrower in the form (age, broken promises, segment, vulnerable). Or choose a borrower, then click angry five times: only Priya is handed off. The same calm run gives Rahul the firm tone and Suresh no pressure. This always works, so it is the fallback for steps 3 to 6.
 8. **Tickets:** show the new ticket in the table, then the board. Close one and it moves.
 9. **Dev:** for questions about how a second is scored.
 

@@ -6,6 +6,7 @@ import { Tag } from '@/components/ui/Tag/Tag';
 import { get, post } from '@/lib/api';
 import type { Borrower } from '@/lib/borrowers';
 import { cn } from '@/lib/cn';
+import { type Facts, NOBODY, ProfileForm } from './ProfileForm';
 
 interface ToneRow {
   id: string;
@@ -41,10 +42,16 @@ export function MatrixPage() {
   const [step, setStep] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [borrowers, setBorrowers] = useState<Borrower[]>([]);
-  /** Whose profile the strip runs with; '' = no profile. */
+  /** Whose profile the strip runs with: an id, 'custom', or '' for none. The form shows their facts. */
   const [who, setWho] = useState('');
+  const [facts, setFacts] = useState<Facts>(NOBODY);
+  const [picks, setPicks] = useState(0);
+  const [found, setFound] = useState<{ traits: Borrower['traits']; changes: string[] }>({
+    traits: [],
+    changes: [],
+  });
   const inputs = useRef<string[]>([]);
-  const chosen = useRef('');
+  const chosen = useRef<{ who: string; facts: Facts }>({ who: '', facts: NOBODY });
 
   useEffect(() => {
     get<Rows>('matrix')
@@ -58,13 +65,14 @@ export function MatrixPage() {
   const run = async (next: string[]) => {
     inputs.current = next;
     try {
-      const borrower = chosen.current;
-      const reply = await post<{ seconds: Second[] }>('matrix/run', {
+      const asked = chosen.current;
+      const reply = await post<{ seconds: Second[] } & typeof found>('matrix/run', {
         inputs: next,
-        borrower: borrower || null,
+        ...(asked.who === 'custom' ? { profile: asked.facts } : { borrower: asked.who || null }),
       });
       // a later click has already replaced this one
-      if (inputs.current !== next || chosen.current !== borrower) return;
+      if (inputs.current !== next || chosen.current !== asked) return;
+      setFound(reply);
       setSeconds(reply.seconds);
       setError(null);
     } catch (e) {
@@ -72,11 +80,21 @@ export function MatrixPage() {
     }
   };
 
-  /** The same seconds again, for someone else. */
-  const choose = (id: string) => {
-    chosen.current = id;
+  /** The same seconds again, for someone else or with other facts. */
+  const change = (id: string, next: Facts) => {
+    chosen.current = { who: id, facts: next };
     setWho(id);
+    setFacts(next);
     void run(inputs.current);
+  };
+
+  /** A borrower fills the form with their facts; "Custom" keeps what is in it. */
+  const pick = (id: string) => {
+    setPicks((n) => n + 1);
+    const b = borrowers.find((x) => x.borrower_id === id);
+    if (!b) return change(id, id === 'custom' ? facts : NOBODY);
+    const { age, broken_promises, segment, vulnerable } = b;
+    change(id, { age, broken_promises, segment, vulnerable });
   };
 
   const last = seconds.at(-1);
@@ -104,22 +122,21 @@ export function MatrixPage() {
 
         {rows && (
           <>
+            <ProfileForm
+              borrowers={borrowers}
+              who={who}
+              facts={facts}
+              picks={picks}
+              traits={found.traits}
+              changes={found.changes}
+              rules={rows.traits}
+              onPick={pick}
+              onEdit={(next) => change('custom', next)}
+            />
+
             <section className={cn(PANEL, 'flex flex-col gap-3')}>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-sm font-bold">Try it</h2>
-                <div className="mr-auto flex flex-wrap gap-1.5" role="group" aria-label="Borrower profile">
-                  {[{ borrower_id: '', name: 'No profile' }, ...borrowers].map((b) => (
-                    <Button
-                      key={b.borrower_id}
-                      size="sm"
-                      variant={b.borrower_id === who ? 'primary' : 'outline'}
-                      aria-pressed={b.borrower_id === who}
-                      onClick={() => choose(b.borrower_id)}
-                    >
-                      {b.name}
-                    </Button>
-                  ))}
-                </div>
+                <h2 className="mr-auto text-sm font-bold">Try it</h2>
                 <span className="text-2xs text-muted">Each click adds</span>
                 {STEPS.map((n) => (
                   <Button

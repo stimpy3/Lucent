@@ -10,7 +10,7 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api.sessions import Sessions, samples
@@ -31,9 +31,18 @@ class Said(BaseModel):
     history: list[Line] = []
 
 
+class Custom(BaseModel):
+    """A made-up profile for the Matrix screen: the facts the matrix reads, never saved."""
+    age: int = Field(ge=18, le=100)
+    broken_promises: int = Field(ge=0, le=10)
+    segment: Literal["retail", "hni"]
+    vulnerable: bool
+
+
 class Seconds(BaseModel):
     inputs: list[Literal[tuple([*matrix.INPUTS, *matrix.SKIPPED])]]
-    borrower: str | None = None     # whose profile; none = no profile
+    borrower: str | None = None     # whose profile; neither = no profile
+    profile: Custom | None = None   # or a made-up one
 
 
 class Handoff(BaseModel):
@@ -85,7 +94,11 @@ def create_app(det, tagger=None, recognizer=None, store=None):
 
     @app.post("/matrix/run")
     def matrix_run(body: Seconds):
-        return {"seconds": matrix.run(body.inputs, borrower(body.borrower))}
+        if body.borrower and body.profile:
+            raise HTTPException(422, "send a borrower or a profile, not both")
+        who = body.profile or borrower(body.borrower)
+        return {"seconds": matrix.run(body.inputs, who), "traits": profiles.traits(who) if who else [],
+                "changes": profiles.changes(who) if who else []}
 
     # ---- borrowers ----
 

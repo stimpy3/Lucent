@@ -372,3 +372,9 @@ Every task also passes `cd backend && .venv/bin/python -m pytest tests`; fronten
   - Check: typecheck, build, one call to each borrower.
   - Files: `Chats/LiveCall.tsx`, `layout/EthicsNote.tsx`, the docs named above
   - Status 13 Dec: box removed from Chats (Dev keeps its own flag), ethics note and docs updated, results in the spec. Still open: a real call to each borrower.
+
+## Phase R: a temporary profile (spec V4)
+
+- [x] **43. Profile form on the Matrix screen** (S)
+  - Status 13 Dec: done. 267 backend tests, typecheck and build pass. Tried in the browser: typed 70 with 2 broken promises (firm tone at 0.94), ticked Vulnerable (pressure gone), HNI with five angry (handed off).
+  - Files: `Matrix/ProfileForm.tsx`, `Matrix/MatrixPage.tsx`, `api/app.py`

@@ -714,3 +714,53 @@ Approved 13 Dec with the defaults.
 
 Also not tried: whether a real neutral voice sounds angry to the model for 5 s and hands Priya off. The reply model still sometimes invents a date, and can ask Suresh for one in its own words.
 
+
+## V4: a temporary profile on the Matrix screen
+
+Status: **approved and built 13 Dec**, as a form: it shows the chosen borrower's four facts, and editing any of them makes the profile Custom. Seen in the browser with a stand-in voice model; nothing is written to the database.
+
+### Objective
+
+A judge, or one of us, can make up a borrower on the Matrix screen and see what the matrix would do for them: "what about a 70 year old priority customer?". The three seeded borrowers and "No profile" stay as they are (V3).
+
+### New behaviour
+
+A form, **Who is being called**, holds No profile, the three names and **Custom**, and the only four facts the matrix reads:
+
+| Control | Values | With No profile |
+|---|---|---|
+| Age | 18 to 100 | 35 |
+| Broken promises | 0 to 10 | 0 |
+| Segment | Retail, HNI | Retail |
+| Vulnerable | tick box | off |
+
+- Changing any of them runs the same seconds again, as switching borrower does today.
+- Under the controls: the traits these facts give, and "What this changes", one line each. With none: "Same as no profile."
+- The traits and the lines come from the backend. No rule is worked out in the browser.
+- The profile is never saved. It is gone on reload, and cannot be called.
+
+### API
+
+`POST /matrix/run` also takes `profile: {age, broken_promises, segment, vulnerable}`, in place of `borrower`, and returns `traits` and `changes` beside `seconds`. Both at once, or a value out of range, is an error (422).
+
+### Structure and style
+
+No new files or packages. `traits()` and `changes()` in `lucent/profiles.py` already read only those four facts; `api/app.py` gets the input shape, `Matrix/MatrixPage.tsx` the controls.
+
+### Testing
+
+`python -m pytest tests`, typecheck, build. New tests: a custom profile with Priya's, Rahul's or Suresh's facts runs exactly as they do; one with no trait runs as no profile; bad input is refused.
+
+### Done when
+
+1. Age 65, HNI: five "angry" clicks hand off, and the speed is below the usual one.
+2. Two broken promises: five "calm" clicks give the firm tone. Ticking Vulnerable takes the pressure away at once.
+3. Nothing is written to the database.
+
+### Boundaries
+
+As V3. The thresholds (60 years, 2 promises, 5 seconds) are not editable here.
+
+### Out of scope
+
+Saving or naming a custom profile; calling it live; editing the three borrowers; changing thresholds.

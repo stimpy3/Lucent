@@ -159,7 +159,7 @@ The browser reaches the backend (127.0.0.1:8765) through `/api/lucent`. Errors a
 | `GET /health` | Engine, device, and whether the tagger and recogniser are on |
 | `POST /talk` `{audio, history}` | Words heard and reply (Talk screen) |
 | `GET /borrowers` | The three, with their traits and what each changes |
-| `GET /matrix`, `POST /matrix/run` `{inputs, borrower}` | The rows; a list of seconds run through the real rules, with or without a profile |
+| `GET /matrix`, `POST /matrix/run` `{inputs, borrower}` or `{inputs, profile}` | The rows; a list of seconds run through the real rules, with no profile, a borrower's or a made-up one, never saved |
 | `POST /calls?pushy=&vulnerable=&save=&borrower=` | New call with its own latch; returns `id`, the fixed lines, `borrower`, `overdue` and the greeting's `speed`. Only Chats sets `save` |
 | `POST /calls/{id}/audio` | Raw 16 kHz float32 in, one record per new second out, each with a `trace` for Dev |
 | `POST /calls/{id}/asked` | Ava finished a line: silence counts from here |

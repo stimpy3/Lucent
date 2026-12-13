@@ -489,3 +489,20 @@ def test_the_matrix_screen_takes_a_borrower(client):
     body = {"inputs": ["angry"] * 5, "borrower": "priya"}
     assert client.post("/matrix/run", json=body).json()["seconds"][-1]["latched"]
     assert client.post("/matrix/run", json={**body, "borrower": "nobody"}).status_code == 404
+
+
+@pytest.mark.parametrize("who", BORROWERS, ids=lambda b: b.borrower_id)
+def test_a_made_up_profile_with_their_facts_runs_as_they_do(client, who):
+    facts = {k: getattr(who, k) for k in ("age", "broken_promises", "segment", "vulnerable")}
+    inputs = ["calm"] * 5 + ["angry"] * 5
+    made = client.post("/matrix/run", json={"inputs": inputs, "profile": facts}).json()
+    assert made == client.post("/matrix/run", json={"inputs": inputs, "borrower": who.borrower_id}).json()
+
+
+def test_a_plain_made_up_profile_is_no_profile_and_bad_ones_are_refused(client):
+    plain = {"age": 35, "broken_promises": 0, "segment": "retail", "vulnerable": False}
+    run = lambda **body: client.post("/matrix/run", json={"inputs": ["calm"] * 5, **body})
+    assert run(profile=plain).json() == run().json()
+    for bad in ({**plain, "age": 17}, {**plain, "broken_promises": 11}, {**plain, "segment": "gold"}, {"age": 40}):
+        assert run(profile=bad).status_code == 422
+    assert run(profile=plain, borrower="priya").status_code == 422
