@@ -238,3 +238,66 @@ Spec: [SPEC-demo.md](../docs/SPEC-demo.md#call-flow-as-a-graph-approved-and-buil
   - Check: one call by voice; with no person available, a computer voice, written down as such.
   - Files: `docs/ARCHITECTURE.md`, `docs/HOW_IT_WORKS.md`, `docs/JUDGE_QA.md`, `docs/SPEC-demo.md`
   - Status 13 Dec: docs done. The call was run with computer voices through the API, not in the browser or by a person, and it found one sorting miss, now fixed. 230 backend tests pass. **Still open: one call with your own voice.**
+
+# Part 4: parts brought back from `main`
+
+Spec: [SPEC-demo.md](../docs/SPEC-demo.md#v2-parts-brought-back-from-main). Plan: [plan.md](plan.md#part-4-parts-brought-back-from-main).
+Every frontend task also passes `cd frontend && npm run typecheck && npm run build`. `main`'s files are read with `git show main:<path>`.
+
+## Phase L: what was asked for
+
+- [ ] **28. Handoff popup and banner** (M, needs: nothing)
+  - `POST /calls` returns `borrower` and `overdue`. A `<dialog>` popup on every handoff, closed only by **Take the call** or **Send to Rosa Lindqvist** (one chat line each, marked simulated). A red banner stays on the chat.
+  - Done when: the button, a latched record, a stopped backend and a failed reply each open it; Escape does not close it; it shows while a sample chat is open; a locked call reloaded from the database shows the banner only.
+  - Check: `python -m pytest tests/test_api.py`, then by hand in the browser.
+  - Files: `api/app.py`, `tests/test_api.py`, `lib/dev/types.ts`, `Chats/HandoffPopup.tsx` (new), `Chats/LiveCall.tsx`
+
+- [ ] **29. Allowed actions** (S, needs: 28)
+  - The six actions in "Action and tone", from the last record's `allowed`: the one in force dark, blocked ones struck through, "pressure" tagged, one line saying why.
+  - Done when: after a lock only "hand off to a human" is allowed, however it locked; before any speech nothing looks allowed that the backend has not sent.
+  - Check: by hand.
+  - Files: `Chats/ActionGrid.tsx` (new), `Chats/RightPane.tsx`, `Chats/LiveCall.tsx`, `types/desk.ts`
+
+- [ ] **30. Voice over time** (M, needs: 29)
+  - `LineChart` from `main`. A card with energy, mood, calm, angry and distressed (`scores`), in seconds listened, shaded from the lock. Sample and reloaded chats say there is no graph.
+  - Done when: silence leaves a gap; hovering reads a second; the shading starts at the first latched record, or the last record if the button locked it; a call past 300 s still draws across the full width.
+  - Check: by hand, with speech.
+  - Files: `ui/LineChart/LineChart.tsx` (new), `Chats/VoiceChart.tsx` (new), `Chats/RightPane.tsx`, `Chats/LiveCall.tsx`, `ui/Card/Card.tsx`
+
+**Checkpoint L:** tests, typecheck and build pass; one live call shows the graph and ends in the popup. You look before phase M.
+
+## Phase M: easy wins
+
+- [ ] **31. Turns, update time, red flags** (S, needs: 30)
+  - Turn rows from `record.turn`; last, median and 95th percentile of `record.ms` with `summarise`; "Sudden calm after anger" and "No reply to a question" with the second first raised.
+  - Done when: each shows a plain line when there is nothing yet; times above 500 ms are marked.
+  - Check: by hand, against Dev for the same kind of call.
+  - Files: `Chats/CallStats.tsx` (new), `Chats/LiveCall.tsx`, `Chats/RightPane.tsx`
+
+- [ ] **32. Vulnerable borrower switch** (XS, needs: 31)
+  - A tick box beside **Start talking live** and **Start a new call**, sent as `vulnerable=1`. The pane says "no pressure".
+  - Done when: with it ticked, calm speech never opens a pressure action.
+  - Check: `python -m pytest tests -k vulnerable`, then by hand.
+  - Files: `Chats/LiveCall.tsx`, `Chats/ActionGrid.tsx`
+
+- [ ] **33. Ethics and fairness note** (S, needs: nothing)
+  - A top-bar button opening `main`'s note, rewritten so every line is true of this branch.
+  - Done when: it says that words are used for replies and tickets and never for the decision, what is saved and that audio is not, and that the person is simulated.
+  - Check: each line read against `docs/ARCHITECTURE.md`; by hand.
+  - Files: `layout/EthicsNote.tsx` (new), `layout/TopBar.tsx`
+
+**Checkpoint M:** tests, typecheck and build pass. Make a call with your own voice before going on.
+
+## Phase N: finish
+
+- [ ] **34. Play a recorded take on Dev** (M, needs: checkpoint M, only if there is time)
+  - Choose a file; the browser turns it into 16 kHz mono and sends it through `POST /calls/{id}/audio` in pieces of at most 30 s, on a new call.
+  - Done when: two takes can be played one after the other, each with its own latch; a file that is not audio gives a plain error. The screen says "team recordings only".
+  - Check: by hand with two takes of the same words.
+  - Files: `lib/dev/mic.ts`, `lib/dev/use-dev-session.ts`, `Dev/DevPage.tsx`
+
+- [ ] **35. Docs and full run** (S, needs: 33, and 34 if built)
+  - ARCHITECTURE, DEMO, DELIVERABLES and HOW_IT_WORKS; results and misses in the spec.
+  - Done when: the spec's seven points are checked, with any miss written down.
+  - Check: `python -m pytest tests`, typecheck, build, one call of each handoff.
+  - Files: the docs named above

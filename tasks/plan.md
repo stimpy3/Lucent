@@ -173,3 +173,40 @@ Tasks 25 and 26 both edit `flow.py`, so they run one after the other.
 ## Not in this part
 
 Sarvam, Groq, Hindi, the vulnerable-borrower line, "possibly evading", "words say yes, voice does not", the hand-off card, and the 12 Dec safety rules. Tasks 21 (board) and 22 (docs) from part 2 are still open.
+
+# Part 4: parts brought back from `main`
+
+Spec: [SPEC-demo.md, V2](../docs/SPEC-demo.md#v2-parts-brought-back-from-main). Approved 13 Dec with its three defaults. Tasks: [todo.md](todo.md#part-4-parts-brought-back-from-main).
+
+## Overview
+
+Show what the latch already decides: a handoff popup and banner, the allowed actions, charts of the voice over time, a few small cards, the vulnerable switch and the ethics note. An audio file on Dev comes last, and only if there is time.
+
+## Decisions
+
+- **Screens only.** The one backend change is that `POST /calls` also returns `borrower` and `overdue`. Nothing that decides is edited.
+- **Draw from `useDevSession`'s records.** No store library, no `guard.ts`, no scripted calls.
+- **Popup first:** it is what was asked for and a judge cannot miss it.
+- **One commit per task,** so we can stop after any of them.
+
+## Order
+
+```
+28 popup ─> 29 actions ─> 30 charts ─> 31 turns, time, flags ─> 32 vulnerable ─> 33 ethics ─> 35 docs, full run
+                                                                                 34 audio file (only if time) ┘
+```
+
+One after the other: most of them edit `Chats/LiveCall.tsx` or `Chats/RightPane.tsx`.
+
+## Checking without a person
+
+The popup can be tried with **Talk to a person**. The charts and turns need speech: play a computer voice into the live call and write down that it was one, as before. It does not replace a call by a team member.
+
+## Risks
+
+| Risk | Impact | What we do |
+|---|---|---|
+| Finals start on 15 Dec, and real voices are still untested | High | Stop after any task. Make a real call before task 34 |
+| The right pane gets too long to see at once | Medium | Keep the order: ticket, state, action, charts. Check at 1280 px wide |
+| The popup is hidden while a sample chat is open | Medium | It sits outside the part that is hidden. Task 28 checks it |
+| A browser resamples an audio file differently from training | Low | The backend still applies the telephone line. Compare one take with the mic (task 34) |

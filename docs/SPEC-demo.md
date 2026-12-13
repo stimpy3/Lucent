@@ -423,3 +423,108 @@ Not confirmed one by one; say so if any is wrong.
 1. English only. A model this small is weak in Hindi.
 2. The GRU weights can be downloaded (done 13 Dec).
 3. The **Talk to a person** button replaces the spoken "I want a person" trigger.
+
+## V2: parts brought back from `main`
+
+Status: **approved 13 Dec with its three defaults, not built.** Tasks 28 to 35 in [tasks/todo.md](../tasks/todo.md). Everything above still holds unless this section changes it.
+
+### Objective
+
+During a live call, a judge can see how the voice moved over time, what the latch still allows, and, on a handoff, an alert that cannot be missed. All of it is shown from values the backend already sends. No decision changes.
+
+### Port by hand, do not merge
+
+`main`'s screens read a desk store, scripted calls and `guard.ts`, which this branch removed. Copy the look and the small parts (`LineChart`, the modal, the action grid) and feed them from `useDevSession`'s records. No store library.
+
+### P1. Voice over time (the emotion graph)
+
+A card in the Chats right pane, below "Action and tone".
+
+- Line charts of energy and mood (−1 to 1), then calm, angry and distressed (0 to 100%). The last three are the scores **as the latch weighs them**, so they match the bars above (`main` plots them before the distress scaling).
+- Stressed and resigned stay as bars only: they are rule strengths, not probabilities.
+- Silence leaves a gap. Shading starts at the second the call locked, or at the last reading if the button or a failure locked it. Hovering reads one second.
+- The time axis is **seconds listened**, not the chat's clock: nothing is analysed while Ava speaks. The card says so.
+- The last 300 s are kept, as now.
+- Sample chats and a call reloaded from the database show a line of text, not a graph. No made-up curves.
+
+### P2. Handoff alert and popup
+
+Shown for every handoff: latch, **Talk to a person**, lost connection, reply model failure.
+
+- **Popup**, over the Chats screen: "A person is needed now", the borrower's name and overdue amount, the reason, the time on the chat's clock, the last state heard, and the ticket number once it is saved.
+- Buttons as on `main`: **Take the call** and **Send to Rosa Lindqvist**. There is no other way to close it. Each adds one line to the chat, marked simulated. Nothing else happens and nothing new is saved.
+- **Alert**: a red banner stays at the top of the chat for the rest of the call: "Locked to a person at MM:SS", the reason, and who took it.
+- Use the browser's `<dialog>` with `showModal()`, so focus stays inside; block Escape.
+- The popup must show even while a sample chat is open (the live call is only hidden then).
+- A locked call reloaded from the database shows the banner, not the popup.
+- Ava's handoff line is spoken as today; the popup does not wait for it or delay it.
+
+`POST /calls` also returns `borrower` and `overdue`. This is the only backend change.
+
+### P3. Easy wins
+
+| # | Feature | What it shows | Why bring it | Size |
+|---|---|---|---|---|
+| E1 | **Allowed actions** | All six actions in "Action and tone": the one in force is dark, blocked ones are struck through, "pressure" is tagged, and one line says why | The brief's rule that nothing escalates after distress, visible at a glance | Small |
+| E2 | **Update time** | Last, median and 95th percentile ms, against the 500 ms target | A success metric of the brief. `lib/latency.ts` is already here | Very small |
+| E3 | **Turns** | One row for each thing said: time span, state, confidence | The brief asks for a state per turn | Very small |
+| E4 | **Red flags** | "Sudden calm after anger" and "No reply to a question", with the second first raised | Both are promised in our abstract and are invisible today except as a tone | Very small |
+| E5 | **Vulnerable borrower** switch | A tick box beside **Start talking live**; the backend already takes `vulnerable=1`. The pane says "no pressure" | The brief names vulnerability as well as distress | Very small |
+| E6 | **Ethics and fairness** note | A button in the top bar opening a short note, rewritten for this branch: words are transcribed for replies and tickets but never decide; transcript and readings are saved locally, audio never | The brief requires the note; today it can only be shown from `main` | Small |
+| E7 | **Play a recorded take** on Dev | Choose an audio file; the browser turns it into 16 kHz and sends it through the same call route. Team recordings only, with consent | The brief requires a matched pair through the real model, which this branch cannot show | Medium |
+
+Build order: P2, E1, P1, E2 to E5, E6, E7. Each step leaves a working demo, so we can stop after any.
+
+### Not brought back
+
+| Feature | Why not |
+|---|---|
+| Voice-to-state network picture | An illustration, not the model; easy to mistake for its weights |
+| Borrower card | One made-up borrower; the popup shows the two facts that matter |
+| Scripted calls, "Same words, two outcomes" | Need `guard.ts` and the scripts, and are not model readings. E7 covers the brief |
+| Collector tone flag | Scripted; no model detects it |
+| Home, console, suggested lines, whisper bar, wrap-up, borrower account | They need a desk with several calls and a person who joins |
+
+### Commands, structure, style
+
+Unchanged from above. No new packages.
+
+```
+frontend/src/components/Chats/    VoiceChart, ActionGrid, HandoffPopup, CallStats (turns, update time, flags)
+frontend/src/components/ui/       LineChart (from main)
+frontend/src/components/layout/   EthicsNote
+```
+
+A card takes records and draws them; it holds no rules of its own:
+
+```tsx
+const points = records.map((r) => ({ t: r.t, value: r.speech ? (r.scores?.distressed ?? null) : null }));
+```
+
+### Testing
+
+`npm run typecheck`, `npm run build`, `python -m pytest tests` (one test for the two new fields), then each item by hand in the browser. There is no frontend test runner on this branch, and we do not add one.
+
+### Done when
+
+1. A live call draws all five charts, with a gap for silence and shading from the lock.
+2. Each of the four ways to hand off opens the popup, which closes only by one of its two buttons, and leaves the banner.
+3. After a lock the action grid shows only "hand off to a human" as allowed.
+4. With the vulnerable box ticked, no calm speech ever opens a pressure action.
+5. The turn list and update times match what Dev shows for the same kind of call.
+6. Two recorded takes of the same words can be played one after the other on Dev (E7).
+7. Records, tones and tickets are the same as before this change; all existing tests pass.
+
+### Boundaries
+
+- **Always:** screens only show what the backend decided.
+- **Ask first:** changing `latch.py`, `policy.py`, `matrix.py` or a threshold; adding a package.
+- **Never:** let words reach the graph or the decision; draw invented readings; play restricted dataset audio ([DEMO.md](DEMO.md)).
+
+### Decided
+
+Approved 13 Dec with the defaults.
+
+1. **Alert and popup** = the popup plus a banner that stays. No sound.
+2. **Popup buttons:** `main`'s two.
+3. **Before 15 Dec:** P1, P2 and E1 to E6. E7 only if real voices have been tried by then.
