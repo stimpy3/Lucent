@@ -109,3 +109,54 @@ def test_talking_over_ava_needs_a_run_of_loud_frames_not_a_click():
     assert [ear.hear(f) for f in (loud, loud, loud)] == [False, False, True]
     ear.reset()
     assert ear.hear(loud) is False
+
+
+def test_ava_can_ring_a_phone_that_logged_in():
+    """A fake softphone logs in, is rung, answers, gets an ACK, and hears Ava hang up."""
+    async def run():
+        loop = asyncio.get_running_loop()
+        seen = []
+
+        class Softphone(asyncio.DatagramProtocol):
+            def connection_made(self, transport):
+                self.t = transport
+
+            def datagram_received(self, data, addr):
+                start, h, body = parse(data)
+                seen.append(start.split(" ")[0])
+                if start.startswith("INVITE"):
+                    reply = ["SIP/2.0 200 OK", *(f"Via: {v}" for v in h["via"]), f"From: {h['from'][0]}",
+                             f"To: {h['to'][0]};tag=zz", f"Call-ID: {h['call-id'][0]}", f"CSeq: {h['cseq'][0]}",
+                             "Content-Type: application/sdp"]
+                    sdp = OFFER.replace("192.168.29.6", "127.0.0.1")
+                    self.t.sendto(("\r\n".join(reply) + f"\r\nContent-Length: {len(sdp)}\r\n\r\n" + sdp).encode(), addr)
+                elif start.startswith("BYE"):
+                    self.t.sendto(("SIP/2.0 200 OK\r\n" + "\r\n".join(f"Via: {v}" for v in h["via"]) + "\r\n"
+                                   f"Call-ID: {h['call-id'][0]}\r\nCSeq: {h['cseq'][0]}\r\n\r\n").encode(), addr)
+
+        _, phone = await loop.create_datagram_endpoint(lambda: Phone("127.0.0.1", 0, None), local_addr=("127.0.0.1", 0))
+        port = phone.transport.get_extra_info("sockname")[1]
+        phone.port = port
+        soft, _ = await loop.create_datagram_endpoint(Softphone, local_addr=("127.0.0.1", 0))
+        soft_port = soft.get_extra_info("sockname")[1]
+        with pytest.raises(RuntimeError, match="logged in"):
+            await phone.dial()
+        register = (f"REGISTER sip:x SIP/2.0\r\nVia: SIP/2.0/UDP 127.0.0.1:{soft_port}\r\nFrom: <sip:b@x>;tag=1\r\n"
+                    f"To: <sip:b@x>\r\nCall-ID: r1\r\nCSeq: 1 REGISTER\r\nContact: <sip:b@127.0.0.1:{soft_port}>\r\n\r\n")
+        soft.sendto(register.encode(), ("127.0.0.1", port))
+        for _ in range(50):
+            if phone.phone_at:
+                break
+            await asyncio.sleep(0.02)
+        call = await phone.dial()
+        assert call.remote_audio == ("127.0.0.1", 55901) and call.rtp_port
+        call.hang_up()
+        await asyncio.sleep(0.1)
+        call.sender.cancel()
+        soft.close()
+        phone.transport.close()
+        return seen, call.closed
+
+    seen, closed = asyncio.run(run())
+    seen = [m for m in seen if m != "SIP/2.0"]
+    assert seen[:2] == ["INVITE", "ACK"] and "BYE" in seen and closed

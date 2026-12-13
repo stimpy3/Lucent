@@ -118,6 +118,7 @@ class Call:
         self.hung_up = asyncio.Event()      # the other side ended the call
         self.transport = None
         self.rtp_port = 0
+        self.remote_to = None               # for a call we placed: the To header of the 200 OK (with the phone's tag)
 
     def play(self, pcm):
         """Queue 16-bit, 8 kHz samples to be sent."""
@@ -151,6 +152,8 @@ class Phone(asyncio.DatagramProtocol):
         self.ip, self.port, self.accept, self.ready, self.log = ip, port, accept, ready, log
         self.calls, self.transport = {}, None
         self.rtp_port = 40000
+        self.phone_at = None                # where the softphone said it is (its REGISTER), to call it back
+        self.answers = {}                   # call-id -> future of the reply to a call we placed
 
     def connection_made(self, transport):
         self.transport = transport
@@ -167,7 +170,9 @@ class Phone(asyncio.DatagramProtocol):
 
     def datagram_received(self, data, addr):
         message = parse(data)
-        if not message or message[0].startswith("SIP/2.0"):
+        if message and message[0].startswith("SIP/2.0"):
+            return self.response(message, addr)
+        if not message:
             return
         method = message[0].split(" ", 1)[0]
         needed = ("via", "from", "to", "call-id", "cseq")
@@ -175,6 +180,7 @@ class Phone(asyncio.DatagramProtocol):
             return
         contact = f"Contact: <sip:ava@{self.ip}:{self.port}>"
         if method == "REGISTER":
+            self.phone_at = uri_host_port(message[1].get("contact", [""])[0], addr)
             self.reply(message, 200, "OK", addr, "reg", extra=[f"Contact: <sip:x@{self.ip}>;expires=300"])
         elif method == "OPTIONS":
             self.reply(message, 200, "OK", addr, extra=["Allow: INVITE, ACK, CANCEL, BYE, OPTIONS"])
@@ -228,7 +234,99 @@ class Phone(asyncio.DatagramProtocol):
             call.hang_up()
             sender.cancel()
 
+    def response(self, message, addr):
+        """A reply to something we sent: only the answer to a call we placed matters."""
+        code = int(message[0].split(" ")[1]) if message[0].split(" ")[1:2] and message[0].split(" ")[1].isdigit() else 0
+        wait = self.answers.get(message[1].get("call-id", [""])[0])
+        if wait and not wait.done() and "INVITE" in message[1].get("cseq", [""])[0]:
+            if code == 180 or code == 183:
+                self.log("the phone is ringing")
+            elif code >= 200:
+                wait.set_result((code, message))
+
+    async def open_audio(self, call):
+        """Bind the call's audio port; returns the Rtp, or None if no port is free."""
+        loop = asyncio.get_running_loop()
+        for _ in range(100):
+            self.rtp_port = 40000 + (self.rtp_port - 40000 + 2) % 1000
+            try:
+                call.transport, rtp = await loop.create_datagram_endpoint(
+                    lambda: Rtp(call), local_addr=("0.0.0.0", self.rtp_port))
+                call.rtp_port = self.rtp_port
+                return rtp
+            except OSError:
+                continue
+        return None
+
+    def in_dialog(self, method, call, cseq):
+        headers = call.request[1]
+        return [f"{method} sip:{call.contact[0]}:{call.contact[1]} SIP/2.0",
+                f"Via: SIP/2.0/UDP {self.ip}:{self.port};branch=z9hG4bK{secrets.token_hex(6)};rport", "Max-Forwards: 70",
+                f"From: {headers['from'][0]}", f"To: {call.remote_to}", f"Call-ID: {call.call_id}", f"CSeq: {cseq}",
+                f"Contact: <sip:ava@{self.ip}:{self.port}>", "Content-Length: 0"]
+
+    async def dial(self, user="borrower", ring_s=40):
+        """Ring the registered softphone. Returns the answered Call (audio running), or raises with the reason."""
+        if not self.phone_at:
+            raise RuntimeError("the phone has not logged in: open Linphone and keep it on screen")
+        if self.calls:
+            raise RuntimeError("a call is already going")
+        host, port = self.phone_at
+        call_id, tag, branch = secrets.token_hex(8), secrets.token_hex(4), "z9hG4bK" + secrets.token_hex(6)
+        mine = f"<sip:ava@{self.ip}:{self.port}>;tag={tag}"
+        theirs = f"<sip:{user}@{host}:{port}>"
+        placeholder = ("INVITE", {"call-id": [call_id], "from": [mine], "to": [theirs]}, "")
+        call = Call(self, placeholder, (host, port), Offer("m=audio 1 RTP/AVP 0\nc=IN IP4 0.0.0.0"), tag)
+        call.contact, call.remote_to = (host, port), theirs
+        rtp = await self.open_audio(call)
+        if rtp is None:
+            raise RuntimeError("no free audio port")
+        body = answer_sdp(self.ip, call.rtp_port)
+        lines = [f"INVITE sip:{user}@{host}:{port} SIP/2.0", f"Via: SIP/2.0/UDP {self.ip}:{self.port};branch={branch};rport",
+                 "Max-Forwards: 70", f"From: {mine}", f"To: {theirs}", f"Call-ID: {call_id}", "CSeq: 1 INVITE",
+                 f"Contact: <sip:ava@{self.ip}:{self.port}>", "Content-Type: application/sdp",
+                 f"Content-Length: {len(body)}"]
+        invite = ("\r\n".join(lines) + "\r\n\r\n" + body).encode()
+        wait = self.answers[call_id] = asyncio.get_running_loop().create_future()
+        self.calls[call_id] = call
+        try:
+            self.transport.sendto(invite, (host, port))
+            for _ in range(ring_s):                                    # resend once a second: UDP may lose it
+                try:
+                    code, message = await asyncio.wait_for(asyncio.shield(wait), 1)
+                    break
+                except asyncio.TimeoutError:
+                    self.transport.sendto(invite, (host, port))
+            else:
+                cancel = [f"CANCEL sip:{user}@{host}:{port} SIP/2.0", f"Via: SIP/2.0/UDP {self.ip}:{self.port};branch={branch};rport",
+                          "Max-Forwards: 70", f"From: {mine}", f"To: {theirs}", f"Call-ID: {call_id}", "CSeq: 1 CANCEL",
+                          "Content-Length: 0"]
+                self.transport.sendto(("\r\n".join(cancel) + "\r\n\r\n").encode(), (host, port))
+                raise RuntimeError("nobody picked up")
+            if code != 200:
+                raise RuntimeError(f"the phone refused ({code})")
+            call.remote_to = message[1]["to"][0]
+            offer = Offer(message[2])
+            if (problem := offer.problem()):
+                self.transport.sendto(("\r\n".join(self.in_dialog("ACK", call, "1 ACK"))
+                                       + "\r\n\r\n").encode(), (host, port))
+                call.hang_up()
+                raise RuntimeError(problem)
+            call.remote_audio = (offer.host, offer.port)
+            self.transport.sendto(("\r\n".join(self.in_dialog("ACK", call, "1 ACK")) + "\r\n\r\n").encode(), (host, port))
+        except BaseException:
+            call.close()
+            raise
+        finally:
+            self.answers.pop(call_id, None)
+        call.sender = asyncio.ensure_future(rtp.send_forever())
+        return call
+
     def send_bye(self, call):
+        if call.remote_to:                                    # a call we placed
+            lines = self.in_dialog("BYE", call, "2 BYE")
+            self.transport.sendto(("\r\n".join(lines) + "\r\n\r\n").encode(), call.contact)
+            return
         headers = call.request[1]
         lines = [f"BYE sip:{call.contact[0]}:{call.contact[1]} SIP/2.0",
                  f"Via: SIP/2.0/UDP {self.ip}:{self.port};branch=z9hG4bK{secrets.token_hex(6)};rport",

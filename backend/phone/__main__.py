@@ -231,6 +231,27 @@ class Talk:
         hung_up.cancel()
 
 
+async def ring(phone, accept, stamp):
+    """Wait for the softphone to log in, ring it, and talk when it is answered."""
+    stamp("waiting for the phone to log in (open Linphone and keep it on screen) ...")
+    for _ in range(240):
+        if phone.phone_at:
+            break
+        await asyncio.sleep(0.5)
+    else:
+        raise SystemExit("the phone never logged in")
+    stamp(f"ringing the phone at {phone.phone_at[0]}:{phone.phone_at[1]} ...")
+    try:
+        call = await phone.dial()
+    except RuntimeError as e:
+        raise SystemExit(f"no call: {e}")
+    try:
+        await accept(call)
+    finally:
+        call.hang_up()
+        call.sender.cancel()
+
+
 async def main():
     ap = argparse.ArgumentParser(prog="python -m phone")
     ap.add_argument("--borrower", help="a borrower id from GET /borrowers")
@@ -238,6 +259,7 @@ async def main():
     ap.add_argument("--mac-voice", action="store_true", help="the Mac's own voice (Tara) instead of Kokoro")
     ap.add_argument("--no-barge-in", dest="barge_in", action="store_false", help="Ava is not cut off when the caller talks")
     ap.add_argument("--barge-rms", type=int, default=900, help="how loud counts as talking over Ava (16-bit RMS)")
+    ap.add_argument("--call-me", action="store_true", help="Ava rings the phone once it has logged in, then the program ends")
     ap.add_argument("--port", type=int, default=5090)
     ap.add_argument("--ip", default=own_address(), help="this machine's address on the phone's network")
     args = ap.parse_args()
@@ -272,12 +294,15 @@ async def main():
         if not await ready():
             raise SystemExit(f"the backend is not running at {API}: start it with python -m api")
         loop = asyncio.get_running_loop()
-        await loop.create_datagram_endpoint(lambda: Phone(args.ip, args.port, accept, ready, stamp),
-                                            local_addr=("0.0.0.0", args.port))
+        _, phone = await loop.create_datagram_endpoint(lambda: Phone(args.ip, args.port, accept, ready, stamp),
+                                                       local_addr=("0.0.0.0", args.port))
         stamp(f"Ava answers calls on {args.ip}:{args.port}. In the phone: domain {args.ip}:{args.port}, UDP, "
               f"media encryption off, then call ava. Ctrl+C to stop.")
         try:
-            await asyncio.Event().wait()
+            if args.call_me:
+                await ring(phone, accept, stamp)
+            else:
+                await asyncio.Event().wait()
         finally:
             if kokoro:
                 kokoro.stop()
