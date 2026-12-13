@@ -75,6 +75,19 @@
   }
 }
 
+/* Outside @theme: Tailwind drops keyframes in there unless an animate-* class uses them. */
+@keyframes icon-pop {
+  40% {
+    scale: 1.4;
+  }
+}
+
+@keyframes report-timer {
+  to {
+    transform: scaleX(0);
+  }
+}
+
 @layer base {
   body {
     @apply bg-canvas font-sans text-ink;

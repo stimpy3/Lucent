@@ -1,4 +1,5 @@
 # The backend in a container: `docker compose up --build`, then run the desk as usual (npm run dev).
+# Only the database, for a backend run outside Docker: `docker compose up -d db`.
 services:
   backend:
     build: ./backend
@@ -8,5 +9,20 @@ services:
       - ./backend/models:/app/models        # trained weights and the sound tagger
       - ./backend/data:/app/data            # run logs and saved promises
       - hf-cache:/root/.cache/huggingface   # downloaded models, kept between runs
+    environment:
+      DATABASE_URL: postgresql://lucent:lucent@db:5432/lucent
+    depends_on: [db]
+  db:                                       # saved calls and tickets (lucent/store.py), never audio
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: lucent
+      POSTGRES_USER: lucent
+      POSTGRES_PASSWORD: lucent             # a local demo, reachable from this machine only
+    ports:
+      - "127.0.0.1:5433:5432"               # not 5432, so it never meets a Postgres installed on the machine
+    volumes:
+      - calls:/var/lib/postgresql/data
+      - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
 volumes:
   hf-cache:
+  calls:

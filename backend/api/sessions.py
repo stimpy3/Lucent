@@ -1,17 +1,20 @@
 """Calls whose audio arrives over the API (the dev page, the talk screen, later a phone line)."""
 import itertools
 import threading
+import time
+from datetime import date, timedelta
 
 import numpy as np
 
 from lucent.agent import ANSWERS, ASKS, PAYMENT_MOVES, SOFT_MOVES, TOPICS
-from lucent import closing
+from lucent import closing, profiles
 from lucent.dialog import Dialog
+from lucent.latch import Action
 from lucent.pipeline import SR, Call, make_cry_addon
 
 # How far each of Ava's lines takes the call. Only a step not reached before counts as moving forward.
-STEPS = {"open": 1, "ask_date": 1, "restructure": 2, "gentle": 2, "lastdate": 3, "confirm": 4}
-STUCK_LIMIT = 4             # replies in a row that move nothing forward before a person takes over
+STEPS = {"open": 1, "ask_date": 1, "restructure": 2, "lastdate": 3, "readback": 4, "confirm": 5}
+STUCK_LIMIT = 3             # replies in a row that move nothing forward before the last question
 MAX_CHUNK_BYTES = SR * 4 * 30     # at most 30 s of float32 audio in one request
 MAX_CALLS = 8                     # old ones are dropped; this is a demo server
 PUSH = "push for payment today"
@@ -22,7 +25,12 @@ class Session:
     def __init__(self, call, pushy, record, vulnerable=False):
         self.call = call
         self.record, self.vulnerable = record, vulnerable      # the customer's stored details
-        self.proposed, self.offered, self.gentle_said = None, False, False
+        self.proposed, self.offered = None, False
+        self.last, self.final_asked = "open", False     # Ava's last question, and whether the last question was asked
+        self.traits = record.get("traits", [])
+        self.lock_reason = None                 # why the call was handed over, when the latch only knows it was asked
+        self.saved, self.ticket, self.ticketed = False, None, False
+        self.started = time.monotonic()
         self.agreed, self.ended, self.outcome = None, False, None
         self.states = []                        # the voice state at each of Ava's replies
         self.requested = PUSH if pushy else None
@@ -35,6 +43,7 @@ class Session:
         self.soft = None                        # for a softer question: the labels that count
         self.dodges, self.avoided = [], None       # why each reply was a dodge; the question they dodged
         self.explained, self.pending = [], None    # checklist: questions Ava has answered; one she owes
+        self.queried = set()                    # checklist questions they have asked at least once
         self.state, self.action, self.allowed = None, None, []      # state, action: last second with speech
         self.low, self.mismatch = None, None    # how they sounded low since Ava last replied; a yes said that way
 
@@ -56,16 +65,27 @@ class Session:
                 self.allowed = r["allowed"]
         return records
 
+    def clock(self):
+        return round(time.monotonic() - self.started, 1)
+
+    def hand_off(self, reason):
+        """Closes the latch: a handoff asked for by a button, not heard by the latch itself. The reading
+        is a silent one, so it counts as neither calm nor distress."""
+        if not self.call.guard.latched:
+            self.lock_reason = reason
+            self.call.guard.step({"state": None, "red_flag": "no_response"}, Action.HAND_OFF)
+
     def asked_line(self, line_id, words, how):
         """Ava said a line. It answers the question they just asked if the model worded it (it is told
         to answer), or if it is the fixed date question, which names the amount and the instalment.
-        "repeat" leaves the payment question open."""
+        "repeat" and "thank" ask nothing new, so they leave the payment question open: what is said next
+        is still read."""
         move = line_id.rsplit("_", 1)[0]
         fixed_covers = move in ("open", "ask_date") and self.pending in ("question_amount", "question_loan")
         if self.pending and move != "handoff" and (how == "model" or fixed_covers):
             self.explained.append(self.pending)
         self.pending = None
-        if move != "repeat":
+        if move not in ("repeat", "thank"):
             self.question = words if move in PAYMENT_MOVES or move in SOFT_MOVES else None
             self.soft = SOFT_MOVES.get(move)
             self.asking = ASKS.get(move)
@@ -73,7 +93,11 @@ class Session:
     def judged(self, label):
         """label: agent.judge on a reply to the payment question. An answer clears the count. A dodge is
         off-topic talk, asking to repeat, or asking something on the checklist again. A first question,
-        another question, or None counts for nothing."""
+        another question, or None counts for nothing. True for a first checklist question: a fair thing to ask,
+        so it does not count towards going nowhere either."""
+        fair = label in TOPICS and label not in self.queried
+        if fair:
+            self.queried.add(label)
         if label in ANSWERS:
             self.dodges = []
             return
@@ -86,7 +110,7 @@ class Session:
         else:
             if label in TOPICS:
                 self.pending = label
-            return
+            return fair
         self.dodges.append(why)
         self.avoided = self.asking
 
@@ -99,20 +123,23 @@ class Session:
         self.mismatch = f"agreed in words, but the voice sounded {low}: a person should check"
         return self.mismatch
 
-    def going_nowhere(self, line_id):
+    def going_nowhere(self, line_id, fair=False):
         """line_id: the line Ava is about to say in reply. True on the STUCK_LIMIT-th reply in a row that
-        reaches no new step. It goes by Ava's own lines, so a wrong label cannot reset it."""
+        reaches no new step. It goes by Ava's own lines, so a wrong label cannot reset it. A fair question
+        (see judged) is not counted."""
         step = STEPS.get(line_id.rsplit("_", 1)[0], 0)
         if step > self.step:
             self.step, self.stuck = step, 0
-        else:
+        elif not fair:
             self.stuck += 1
         return self.stuck >= STUCK_LIMIT
 
     def report(self):
-        """What the call came to, for the screen. Not written to disk."""
+        """What the call came to, for the screen and, when saving is on, the ticket."""
         latest = self.record["latest_date"]
         return {"customer": self.record["name"], "amount": self.record["amount"],
+                "ticket": self.ticket and self.ticket["number"],
+                "lock": self.lock_reason or (self.call.guard.reason if self.call.guard.latched else None),
                 "latest_date": latest.isoformat() if latest else None,
                 "agreed_date": self.agreed.isoformat() if self.agreed else None,
                 "outcome": self.outcome or "not completed: no date agreed",
@@ -151,11 +178,18 @@ class Sessions:
         self.ids = itertools.count(1)
         self.lock = threading.Lock()        # one model, so one request uses it at a time
 
-    def start(self, vulnerable=False, pushy=False):
+    def start(self, vulnerable=False, pushy=False, borrower=None, today=date.today):
         with self.lock:
             sid = f"C-{next(self.ids)}"
+            if borrower is None:
+                record = closing.customer(path=self.customers, today=today())
+            else:
+                found = profiles.traits(borrower)
+                days = profiles.UNLIKELY_LATEST_DAYS if "unlikely" in found else closing.LATEST_DAYS
+                record = {"name": borrower.name, "amount": borrower.overdue, "notes": borrower.notes,
+                          "traits": found, "latest_date": today() + timedelta(days=days)}
             self.open[sid] = Session(Call(self.det, self.tagger, trace=True, vulnerable=vulnerable, cry=self.cry), pushy,
-                                     closing.customer(path=self.customers), vulnerable)
+                                     record, vulnerable)
             while len(self.open) > MAX_CALLS:
                 del self.open[next(iter(self.open))]
         return sid

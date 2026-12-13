@@ -99,7 +99,7 @@ The browser streams the microphone to a call on the API. After the borrower has 
 
 ```
 audio → Call (model, rules, latch)  →  state, allowed actions, locked
-      → Sarvam → words → intent     →  dialog.py  →  the move  →  agent.py (Sarvam words it)  →  Sarvam speaks
+      → Sarvam → words → label      →  dialog.py  →  the move  →  agent.py (Sarvam words it)  →  Sarvam speaks
 ```
 
 **Words never reach the safety path.** The text goes only to `dialog.py`; `tests/test_api.py` checks that the records are the same with recognition on and off. `dialog.py` can only pick a pressure line if the latch's `allowed` list holds it. A request for a person, or to stop calling, hands off for the rest of the call. A phone line could feed the same endpoints later.
@@ -129,3 +129,5 @@ Event messages: `start {m, device, engine}`, `second`, `turn`, `end {saved}`, `e
 A `second` record has `t`, `speech`, `latched`, and when speaking `p` (raw calm, angry, distressed), `arousal` and `valence` (−1 to +1, null with the emotion2vec+ engines), `reading`, `brief` (state with the rules applied), `action`, `allowed`, `reason` and `ms`. The types are in `frontend/src/types/desk.ts`.
 
 What is not built: [DELIVERABLES.md](DELIVERABLES.md#features-not-built-yet).
+
+**Calls and tickets (13 Dec).** `lucent/store.py` writes to Postgres (`compose.yaml`, `backend/db/`) when it is running at start; without it calls work and nothing is saved. How a call ends is described in [HOW_IT_WORKS.md](HOW_IT_WORKS.md).

@@ -54,8 +54,8 @@ export const REPLAY_SCRIPTS: ReplayScript[] = [
       {
         at: 1,
         speaker: 'ai',
-        text: 'Namaste Priya ji, main Ava, JP Mohan se.',
-        translation: 'Hello Priya, this is Ava from JP Mohan.',
+        text: 'Namaste Priya ji, main Ava, Lucent se.',
+        translation: 'Hello Priya, this is Ava from Lucent.',
       },
       { at: 8, speaker: 'ai', text: ASK, translation: ASK_EN },
       { at: 10, speaker: 'cust', text: YES, translation: YES_EN },
@@ -88,7 +88,7 @@ export const REPLAY_SCRIPTS: ReplayScript[] = [
       calm(8),
     ],
     lines: [
-      { at: 1, speaker: 'ai', text: 'Mr Verma, this is Ava from JP Mohan about your personal loan.' },
+      { at: 1, speaker: 'ai', text: 'Mr Verma, this is Ava from Lucent about your personal loan.' },
       { at: 8, speaker: 'cust', text: 'Why do you people keep calling me at work?' },
       {
         at: 13,
@@ -117,7 +117,7 @@ export const REPLAY_SCRIPTS: ReplayScript[] = [
       say('distressed', 9, 0.3, -0.7),
     ],
     lines: [
-      { at: 1, speaker: 'ai', text: 'Ms Iyer, this is Ava from JP Mohan about your loan instalment.' },
+      { at: 1, speaker: 'ai', text: 'Ms Iyer, this is Ava from Lucent about your loan instalment.' },
       { at: 11, speaker: 'cust', text: 'I know it is late. Things have been difficult.' },
       { at: 18, speaker: 'cust', text: 'I lost my job. I do not know what to do.' },
       { at: 21, speaker: 'ai', text: 'Can you pay part of it today?', requests: 'push for payment today' },
@@ -167,8 +167,8 @@ export const REPLAY_SCRIPTS: ReplayScript[] = [
       {
         at: 1,
         speaker: 'ai',
-        text: 'Farhan ji, main Ava, JP Mohan se.',
-        translation: 'This is Ava from JP Mohan.',
+        text: 'Farhan ji, main Ava, Lucent se.',
+        translation: 'This is Ava from Lucent.',
       },
       {
         at: 9,
@@ -208,8 +208,8 @@ export const REPLAY_SCRIPTS: ReplayScript[] = [
       {
         at: 1,
         speaker: 'ai',
-        text: 'Namaste Anita ji, main Ava, JP Mohan se.',
-        translation: 'Hello Anita, this is Ava from JP Mohan.',
+        text: 'Namaste Anita ji, main Ava, Lucent se.',
+        translation: 'Hello Anita, this is Ava from Lucent.',
       },
       { at: 8, speaker: 'ai', text: ASK, translation: ASK_EN },
       { at: 19, speaker: 'cust', text: YES, translation: YES_EN },

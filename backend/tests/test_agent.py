@@ -31,7 +31,7 @@ def test_the_model_is_told_the_move_the_state_and_the_conversation():
 @pytest.mark.parametrize("line", ["open_en", "handoff_hi"])
 def test_the_consent_notice_and_the_handoff_are_never_reworded(line):
     llm = Model("something else")
-    assert word(llm, line) == (LINES[line]["text"], "fixed line") and llm.sent is None
+    assert word(llm, line) == (LINES[line]["text"].replace("{amount}", "five thousand"), "fixed line") and llm.sent is None
 
 
 @pytest.mark.parametrize("answer", ["Please pay today.", "We may take legal action.", "आज ही पैसे दीजिए।", "",
@@ -43,7 +43,7 @@ def test_pressure_or_a_failure_falls_back_to_the_fixed_line(answer):
 def test_today_is_said_only_on_the_push_move():
     llm = Model("Can you make the payment today?")
     assert word(llm, "push_en")[1] == "model"
-    assert word(llm, "ask_date_en")[0] == LINES["ask_date_en"]["text"]
+    assert word(llm, "ask_date_en")[0] == LINES["ask_date_en"]["text"].replace("{amount}", "five thousand")
 
 
 @pytest.mark.parametrize("answer, label", [("off_topic", "off_topic"), (" Question_Amount.", "question_amount"),

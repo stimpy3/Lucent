@@ -15,6 +15,8 @@ COPY api api
 COPY lucent lucent
 COPY scripts scripts
 COPY voice_lines.json .
+COPY customers.json .
+COPY db db
 
 ENV PYTHONUNBUFFERED=1
 EXPOSE 8765

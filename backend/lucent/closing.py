@@ -5,7 +5,7 @@ rule written here; no language model picks an edge. The safety latch stays outsi
 The call's context (what was offered, what was said) lives in the server's memory, one Session per call.
 
 Runs after lucent/dialog.py and can only make Ava gentler or end the call: a handoff is never undone,
-nothing is offered unless the voice reads calm, and a vulnerable borrower hears no date and no amount.
+nothing is offered unless the voice reads calm.
 The date limit comes from the customer record (customers.json), never from a language model. Every line
 here is fixed text, so no model words a deadline.
 """
@@ -22,25 +22,43 @@ from langgraph.graph import END, START, StateGraph  # noqa: E402
 CUSTOMERS = Path(__file__).resolve().parent.parent / "customers.json"
 
 TEXT = {
+    "readback_en": "So you will pay {amount} by {date}. Shall I note that?",
+    "readback_hi": "तो आप {date} तक {amount} का भुगतान करेंगे। क्या मैं यह लिख लूँ?",
+    "final_en": "One last question. Will you pay {amount} by {date}?",
+    "final_hi": "एक आख़िरी सवाल। क्या आप {date} तक {amount} का भुगतान करेंगे?",
+    "bye_en": "All right, I have not noted a date. Thank you for your time. Goodbye.",
+    "bye_hi": "ठीक है, मैंने कोई तारीख नहीं लिखी है। आपके समय के लिए धन्यवाद। नमस्ते।",
+    "callback_en": "All right, we will call you tomorrow. Goodbye.",
+    "callback_hi": "ठीक है, हम आपको कल कॉल करेंगे। नमस्ते।",
     "confirm_en": "Thank you. I have noted that you will pay on {date}. We will end the call here.",
     "confirm_hi": "धन्यवाद। मैंने लिख लिया है कि भुगतान {date} को होगा। अब मैं कॉल समाप्त करती हूँ।",
     "lastdate_en": "The latest date I can offer is {date}. Would that work?",
     "lastdate_hi": "मैं ज़्यादा से ज़्यादा {date} तक का समय दे सकती हूँ। क्या यह ठीक रहेगा?",
-    "gentle_en": "That's alright, there's no hurry. Take your time. Shall I connect you to one of my colleagues?",
-    "gentle_hi": "कोई बात नहीं, कोई जल्दी नहीं है। आराम से बताइए। क्या मैं आपको हमारे किसी साथी से जोड़ दूँ?",
     "refused_en": "I understand. I'm connecting you to a colleague who can look at this with you. Please stay on the line.",
     "refused_hi": "मैं समझ सकती हूँ। मैं आपको हमारे एक साथी से जोड़ रही हूँ, जो आपके साथ इस पर बात करेंगे। कृपया लाइन पर बने रहिए।",
 }
-ASKING = ("lastdate", "gentle")      # these lines end in a question
+ASKING = ("lastdate", "readback", "final")      # these lines end in a question
+ENDING = {"confirm": "agreed to pay", "bye": "not agreed", "callback": "asked for a call back"}
+LATEST_DAYS = 10            # the latest pay date, counted from the day of the call
 MONTHS = {"en": "January February March April May June July August September October November December",
           "hi": "जनवरी फ़रवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर"}
 
 
-def customer(key="demo", path=CUSTOMERS):
-    """The record, with latest_date as a date (None if missing: then no date is ever offered)."""
+def customer(key="demo", path=CUSTOMERS, today=None):
+    """The record, with latest_date as a date: the stored one, or latest_days from today. None if it has neither:
+    then no date is ever offered."""
     record = dict(json.loads(Path(path).read_text(encoding="utf-8"))["customers"][key])
-    record["latest_date"] = date.fromisoformat(record["latest_date"]) if record.get("latest_date") else None
+    latest = date.fromisoformat(record["latest_date"]) if record.get("latest_date") else None
+    if latest is None and record.get("latest_days"):
+        latest = (today or date.today()) + timedelta(days=record["latest_days"])
+    record["latest_date"] = latest
     return record
+
+
+def spoken_amount(amount, lang):
+    if amount == 5000:
+        return "five thousand" if lang == "en" else "पाँच हज़ार"
+    return f"{amount:,} {'rupees' if lang == 'en' else 'रुपये'}"
 
 
 def spoken_date(day, lang):
@@ -60,15 +78,13 @@ TENSE = ("slow down and empathise", "offer restructuring")     # the action ladd
 class Turn(TypedDict, total=False):
     """What the graph knows when the borrower has finished a turn."""
     handoff: bool          # dialog.py or the latch already chose a person
-    vulnerable: bool
     state: str | None      # the voice model's state
     action: str | None     # the action ladder's step
     label: str | None      # agent.judge on their words
     day: date | None       # the date they offered
     asked: date | None     # the date Ava's last payment question proposed
     offered: bool          # the latest date has been said
-    gentle_said: bool
-    agreed_words: bool     # the keyword matcher heard yes
+    last: str | None       # Ava's last question: "readback", "final" or another line
     today: date
     latest: date | None
     move: str | None       # out: Ava's line, or None to keep dialog.py's
@@ -87,8 +103,10 @@ def _agreed_day(t):
 def from_listen(t):
     if t.get("handoff"):
         return "hand_off"
-    if t["vulnerable"]:
-        return "vulnerable"
+    if t["label"] == "call_back":       # their own request, so it does not wait for a calm voice
+        return "call_back"
+    if t.get("last") == "final" and t["label"] is not None:
+        return "final_answer"
     if t["state"] != "calm" or t["label"] is None:
         return "keep_line"
     if t["label"] in ("yes", "date"):
@@ -98,17 +116,30 @@ def from_listen(t):
     return "refused" if t["label"] == "no" and t["offered"] else "keep_line"
 
 
-def from_vulnerable(t):
-    return "refused" if t["gentle_said"] and (t["label"] == "yes" or t["agreed_words"]) else "gentle"
-
-
 def from_agreement(t):
     day, latest = _agreed_day(t), t.get("latest")
-    if day is None:
-        return "ask_date" if t["label"] == "yes" else "keep_line"
+    if day is None or day < t["today"]:
+        return "ask_date"
     if latest is not None and day > latest:
         return "more_time"
-    return "confirm" if day >= t["today"] else "keep_line"
+    # A date is noted only after it has been read back and they said yes to it.
+    if t.get("last") == "readback" and (t["label"] == "yes" or day == t.get("asked")):
+        return "confirm"
+    return "read_back"
+
+
+def final_day(t):
+    """The date they agreed to in answer to the last question, or None."""
+    if t["state"] != "calm":
+        return None
+    day = _agreed_day(t)
+    if day is None or day < t["today"] or (t.get("latest") is not None and day > t["latest"]):
+        return None
+    return day
+
+
+def from_final(t):
+    return "confirm" if final_day(t) else "bye"
 
 
 def from_more_time(t):
@@ -124,28 +155,31 @@ def _build():
     g = StateGraph(Turn)
     nodes = {
         "listen": lambda t: {},
-        "vulnerable": lambda t: {},
         "agreement": lambda t: {},
         "more_time": lambda t: {},
+        "final_answer": lambda t: {},
+        "read_back": _say("readback", "read back before it is noted", _agreed_day),
+        "bye": _say("bye", "the last question was not agreed to"),
+        "call_back": _say("callback", "they asked to be called later"),
         "hand_off": _say(None),
         "keep_line": _say(None),
-        "gentle": _say("gentle", "vulnerable borrower: no date, no amount"),
-        "refused": lambda t: {"move": "refused", "date_said": None, "why":
-                              "vulnerable borrower asked for a colleague" if t["vulnerable"]
-                              else "refused the latest date"},
+        "refused": _say("refused", "refused the latest date"),
         "ask_date": _say("ask_date", "they agreed, but no date yet"),
-        "confirm": _say("confirm", "they agreed to a date", _agreed_day),
+        "confirm": _say("confirm", "they agreed to a date",
+                        lambda t: final_day(t) if t.get("last") == "final" else _agreed_day(t)),
         "last_date": _say("lastdate", "they want more time: the latest date on record", lambda t: t["latest"]),
     }
     for name, node in nodes.items():
         g.add_node(name, node)
     g.add_edge(START, "listen")
     g.add_conditional_edges("listen", from_listen,
-                            ["hand_off", "vulnerable", "keep_line", "agreement", "more_time", "refused"])
-    g.add_conditional_edges("vulnerable", from_vulnerable, ["refused", "gentle"])
-    g.add_conditional_edges("agreement", from_agreement, ["ask_date", "keep_line", "more_time", "confirm"])
+                            ["hand_off", "call_back", "final_answer", "keep_line", "agreement",
+                             "more_time", "refused"])
+    g.add_conditional_edges("final_answer", from_final, ["confirm", "bye"])
+    g.add_conditional_edges("agreement", from_agreement, ["ask_date", "read_back", "more_time", "confirm"])
     g.add_conditional_edges("more_time", from_more_time, ["keep_line", "refused", "last_date"])
-    for end in ("hand_off", "keep_line", "gentle", "refused", "ask_date", "confirm", "last_date"):
+    for end in ("hand_off", "keep_line", "refused", "ask_date", "read_back", "confirm", "last_date",
+                "bye", "call_back"):
         g.add_edge(end, END)
     return g.compile()
 
@@ -153,10 +187,24 @@ def _build():
 GRAPH = _build()
 
 
-def decide(label, day=None, *, state, vulnerable, asked, offered, gentle_said, agreed_words, today, latest,
-           action="continue", handoff=False):
-    """One borrower turn through GRAPH. Returns (move, date, why), or None to keep dialog.py's line."""
-    out = GRAPH.invoke(dict(label=label, day=day, state=state, action=action, vulnerable=vulnerable,
-                            asked=asked, offered=offered, gentle_said=gentle_said, agreed_words=agreed_words,
-                            today=today, latest=latest, handoff=handoff))
+def decide(label, day=None, *, state, asked, offered, today, latest,
+           action="continue", handoff=False, path=None, last=None):
+    """One borrower turn through GRAPH. Returns (move, date, why), or None to keep dialog.py's line.
+    path: a list to fill with the boxes this turn went through, in order, for the screen."""
+    turn = dict(label=label, day=day, state=state, action=action, asked=asked, offered=offered,
+                today=today, latest=latest, handoff=handoff, last=last)
+    out = turn
+    for mode, chunk in GRAPH.stream(turn, stream_mode=["updates", "values"]):
+        if mode == "values":
+            out = chunk
+        elif path is not None:
+            path.extend(chunk)
     return (out["move"], out["date_said"], out["why"]) if out.get("move") else None
+
+
+def stalled(*, state, action, latest, today):
+    """The call is going nowhere. One last question if a deadline is fair to put to them, else goodbye. Never a
+    handoff: not answering is not a reason to take a person's time. Returns (move, date, why)."""
+    if state != "calm" or action in TENSE or latest is None or latest < today:
+        return "bye", None, "going nowhere, and a last question would be pressure"
+    return "final", latest, "going nowhere: one last question"

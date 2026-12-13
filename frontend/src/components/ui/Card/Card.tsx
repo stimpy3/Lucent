@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '@/components/ui/Icon/Icon';
 import type { IconName } from '@/components/ui/Icon/paths';
 import { cn } from '@/lib/cn';
@@ -31,14 +31,35 @@ interface CardHeaderProps {
   icon: IconName;
   title: string;
   subtitle?: string;
+  /** Colours for the icon's circle, when it shows a state. */
+  iconClass?: string;
+  iconStyle?: CSSProperties;
+  /** The circle pops each time this changes, to show there is something new. */
+  pulse?: string;
   /** Right-hand slot: a count or a CardAction. */
   children?: ReactNode;
 }
 
-export function CardHeader({ icon, title, subtitle, children }: CardHeaderProps) {
+export function CardHeader({
+  icon,
+  title,
+  subtitle,
+  iconClass,
+  iconStyle,
+  pulse,
+  children,
+}: CardHeaderProps) {
   return (
     <header className="flex items-center gap-2.5 pt-3 pr-3.5 pl-3">
-      <div className="grid size-7.5 flex-none place-items-center rounded-full bg-ink text-surface group-data-[tone=accent]/card:bg-surface group-data-[tone=accent]/card:text-ink group-data-[tone=soft]/card:bg-surface group-data-[tone=soft]/card:text-ink">
+      <div
+        key={pulse} // a new key restarts the animation
+        style={iconStyle}
+        className={cn(
+          'grid size-7.5 flex-none place-items-center rounded-full bg-line-soft transition-colors group-data-[tone=accent]/card:bg-surface group-data-[tone=accent]/card:text-ink group-data-[tone=soft]/card:bg-surface group-data-[tone=soft]/card:text-ink',
+          pulse && 'animate-[icon-pop_0.6s_ease-out] motion-reduce:animate-none',
+          iconClass ?? 'text-ink-subtle', // one text colour only, or the stylesheet's order decides
+        )}
+      >
         <Icon name={icon} size={15} />
       </div>
       <div className="min-w-0 flex-1 leading-tight">

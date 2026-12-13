@@ -67,7 +67,7 @@ Decisions behind these answers live in [HOW_IT_WORKS.md](HOW_IT_WORKS.md) and [D
 | Complaints per 1,000 calls? | A rate a lender measures in a pilot, not something we can measure. |
 | Do you use a paid API? | Yes, declared: Sarvam (speech-to-text `saaras:v3`, chat `sarvam-105b-conversations`, voice `bulbul:v3`) for Ava's side of the call only. Groq (`openai/gpt-oss-120b`) reads what a reply means, with Sarvam as its backup (13 Dec). The voice-state model and the latch are ours and run locally. Without Sarvam the system runs with local Whisper and fixed lines. |
 | Can the language model pressure a distressed borrower? | It cannot choose the move: the latch and ladder do, and the handoff line is fixed. Its wording is checked against a word list and replaced by the fixed line on a match. That list is not a proof for every possible sentence; we say so. |
-| What leaves the laptop? | With Sarvam on, the borrower's audio and the words of the call. With a Groq key, the words of each reply also go to Groq. The opening notice says the call may be shared for quality and analysis; it does not name an outside service. A spoken "stop" is itself recognised by that service. |
+| What leaves the laptop? | With Sarvam on, the borrower's audio and the words of the call. With a Groq key, the words of each reply also go to Groq. The opening notice says the call may be shared; it does not name an outside service. A spoken "stop" is itself recognised by that service. |
 
 # Part 2: what others found, and what Lucent takes from it
 

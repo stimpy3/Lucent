@@ -28,3 +28,4 @@ langgraph==1.3.3
 fastapi==0.166.0
 uvicorn==0.56.0
 httpx==0.29.0  # tests of the API
+psycopg[binary]     # saving calls and tickets (compose.yaml); without it nothing is saved

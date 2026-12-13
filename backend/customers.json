@@ -1,6 +1,6 @@
 {
-  "note": "Made-up demo record, not a real person. latest_date: the last day the lender lets Ava offer.",
+  "note": "Made-up demo record, not a real person. latest_days: how far off the last day is that the lender lets Ava offer.",
   "customers": {
-    "demo": { "name": "Demo customer", "amount": 5000, "latest_date": "2026-12-24" }
+    "demo": { "name": "Demo customer", "amount": 5000, "latest_days": 10 }
   }
 }

@@ -167,6 +167,16 @@ So the safety bar (≥ 95% caught) is measured on distress that listeners can he
 - The desk's copy of the latch (`guard.ts`) is held to `latch.py` by `backend/tests/test_latch_sync.py`: both get the same hand-written and 1,500 random calls and must give the same action, lock, reason and allowed actions.
 - A borrower marked vulnerable is never offered pressure, whatever they sound like.
 
+### How a Talk call ends (13 Dec; `lucent/closing.py`, `api/app.py`)
+
+- A date is **read back** and noted only after a clear yes.
+- The latest date is 10 days from the call, 5 for a borrower with 2 broken promises (`lucent/profiles.py`, made-up borrowers).
+- **Three replies with no progress:** one last question (amount and latest date). Yes is noted; anything else ends the call politely as "not agreed". No last question if they do not sound calm. Dodging never causes a handoff. This replaces the earlier "hand off after 3".
+- **Handoffs:** the safety latch (distress, crying, long bad audio), "stop" or a request for a person, refusing the latest date.
+- **While a borrower has an open ticket marked "needs person", Ava does not call them.** There are no vulnerable, senior or HNI labels: distress heard on a call hands off, and the ticket does the rest.
+- A borrower who asks to be called later gets a call-back note. Nothing is dialled.
+- **Saved** (only with the database on: `docker compose up -d db`, `psycopg`): every line said, the readings each second, and one ticket per call with its report. Audio is never saved. The Tickets page (`/cases`) lists them.
+
 ## 7. How we prove the latch works: fuzz tests
 
 - A program makes up **fake calls**: random lists of states, about 100,000 of them.
@@ -404,6 +414,7 @@ The model is now better at recognising a calm person as calm instead of upset, w
 
 | Challenge | What we did |
 |---|---|
+| A keyword rule read "not Friday" as agreement, because it saw "Friday" (13 Dec voice test) | The keyword matcher is gone. A language model reads the whole reply and gives one label, including "asks to stop or for a person". Without the model Ava understands no words and asks again; after 3 replies with no progress a person takes over. Not re-tested on recognised speech |
 | No public data labels "borrower distress" | Stand-in labels: sad + fear = distressed; angry its own state (DATASETS.md section 3) |
 | Data leakage: the same person in train and test inflates scores | Split by person, 70/15/15; clips with an unknown speaker are **dropped**, never guessed (AI voice-matching was rejected as not defensible). MD5 check: no identical audio in two parts |
 | BhavVani speakers had mixed gender labels | Use each speaker's majority gender; names replaced by codes b1–b5 |
@@ -1187,8 +1198,8 @@ Single clips in Basis Gujarati / Punjabi / Telugu (`test_unheard.py`): calm wron
 | Voice conversation | 12 Dec: Sarvam hears, words and speaks (`lucent/sarvam.py`, `agent.py`). The rules choose the move; the model only words it. Words never reach the model of the voice or the latch. "Pressure more" can be refused |
 | Possibly evading | 13 Dec: Sarvam labels each reply to a payment question, with examples in the prompt (`agent.judge`). Checklist of questions Ava has answered (amount, loan, caller). Dodge = off topic, asked to repeat, or asked a ticked question again; 3 with no answer between them show on the Talk screen with the avoided question and reasons. Uses words, so it is not a voice state and changes no action. 26 made-up typed replies, none in the prompt: 25 right ("what is this about?" read as another question). Not tested on recognised speech |
 | Call ending | 13 Dec: `lucent/closing.py`, record in `backend/customers.json` (made-up demo customer). Agreed date within the lender's latest date: fixed confirm line, call ends. More time wanted or a later date: latest date offered once; refused: a person. Only on a calm voice; a vulnerable borrower gets a gentle line with no date. Report on the Talk screen, not saved. Sarvam read 13 of 14 made-up dates right (it gave today for "thoda time do", which is only asked about when a reply is labelled a date). Not tested on recognised speech |
-| Call going in circles (branch `langgraph-flow`) | 13 Dec: the 4th reply in a row that reaches no new step hands off. Steps in order: ask date, offer help, latest date, confirm. It counts Ava's own lines, so a mislabelled reply cannot reset it; a whole call can still pass 4 replies when it moves on. "at what date?" had been read as a date and never counted. Not tested on recognised speech |
-| Words say yes, voice does not (branch `langgraph-flow`) | 13 Dec: a yes said while the voice was possibly resigned (untuned rule) or distressed shows a note on the Talk screen and in the report. Shown only. Sarvam, typed replies, one run: 7 of 10 short yeses read as yes ("okay", "okay sir", "जी" read as off topic, so the keyword matcher backs up the note); 0 of 4 non-yeses read as yes. Not seen on screen with real speech |
+| Call going in circles (branch `langgraph-flow`) | 13 Dec: the 3rd reply in a row that reaches no new step hands off (was 4th; team, 13 Dec). The first time they ask the amount, which loan or who is calling is not counted. Steps in order: ask date, offer help, latest date, confirm. It counts Ava's own lines, so a mislabelled reply cannot reset it; a whole call can still pass 3 replies when it moves on. "at what date?" had been read as a date and never counted. Not tested on recognised speech |
+| Words say yes, voice does not (branch `langgraph-flow`) | 13 Dec: a yes said while the voice was possibly resigned (untuned rule) or distressed shows a note on the Talk screen and in the report. Shown only. Sarvam, typed replies, one run: 7 of 10 short yeses read as yes ("okay", "okay sir", "जी" read as off topic; these are now examples in the prompt, not re-measured); 0 of 4 non-yeses read as yes. Not seen on screen with real speech |
 | Hand-off card (branch `langgraph-flow`) | 13 Dec: the console's card adds the voice states over time, what is blocked and a fixed first line. No transcript or audio. Seen on screen with a scripted call. Talk-screen calls do not reach the console |
 | Replies to the softer questions (branch `langgraph-flow`) | 13 Dec: the model now reads the reply after every question Ava asks. After "shall I connect you?" only a yes counts; after "what happened?" only a date or a request for time. The rest is talk, not a refusal or a dodge. Sarvam, typed, one run: 7 of 8 replies to the colleague question right (missed "please do"), 25 of 30 on the date question, unchanged |
 | Which model reads the replies (branch `langgraph-flow`) | 13 Dec: Groq `gpt-oss-120b` (`lucent/groq.py`), Sarvam if it fails or there is no `GROQ_API_KEY`. The prompt says what each label means, with no example phrases (they made short yeses read worse). Typed, one run each, Groq: 29 of 30 mixed-language, 24 of 26 from the dodge test, 7 of 8 to the colleague question; no wrong yes. Sarvam on the same prompt: 24, 22, 7. The wording was adjusted after seeing misses on these sets, so treat the scores as optimistic. Not tested on recognised speech |

@@ -8,6 +8,7 @@ Kokoro lives in its own environment so it cannot disturb the model's packages:
 Output (git-ignored): frontend/public/voice/<id>.wav and lines.json, which the desk reads.
 """
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +16,8 @@ import soundfile as sf
 from kokoro import KPipeline
 
 BACKEND = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BACKEND))
+from lucent.closing import spoken_amount  # noqa: E402
 OUT = BACKEND.parent / "frontend" / "public" / "voice"
 REPO = "hexgrad/Kokoro-82M"
 VOICES = {"hi": ("h", "hf_alpha"), "en": ("a", "af_heart")}     # (Kokoro language code, voice)
@@ -28,7 +31,7 @@ def main():
     for line in lines:
         code, voice = VOICES[line["lang"]]
         pipe = pipes.setdefault(code, KPipeline(lang_code=code, repo_id=REPO))
-        audio = np.concatenate([np.asarray(part.audio) for part in pipe(line["text"], voice=voice)])
+        audio = np.concatenate([np.asarray(part.audio) for part in pipe(line["text"].replace("{amount}", spoken_amount(5000, line["lang"])), voice=voice)])
         sf.write(OUT / f"{line['id']}.wav", audio, SR)
         print(f"{line['id']}: {len(audio) / SR:.1f} s", flush=True)
     (OUT / "lines.json").write_text(json.dumps(lines, ensure_ascii=False, indent=1), encoding="utf-8")

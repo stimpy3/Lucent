@@ -2,7 +2,7 @@
 
 Every screen and widget of the call desk, how each one works, and what the words mean. Setup is in [README.md](README.md).
 
-The desk is for a collections specialist at the (fictional) lender JP Mohan. **Ava** is the AI agent on calls; **Jordan Pike** is the signed-in specialist. Borrowers, loans and amounts are made up. There is no login and no database: reloading the page resets everything except promises, which the backend keeps when it is running.
+The desk is for a collections specialist at the (fictional) lender Lucent. **Ava** is the AI agent on calls; **Jordan Pike** is the signed-in specialist. Borrowers, loans and amounts are made up. There is no login and no database: reloading the page resets everything except promises, which the backend keeps when it is running.
 
 ## Two kinds of call
 

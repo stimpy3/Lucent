@@ -256,6 +256,32 @@ Never cut the Hindi + Indian English matched-text recordings: the brief makes th
 - [ ] **Try branch `langgraph-flow` by voice (first thing 14 Dec):** its folder has no voice model or `.env`, so bring it into the main folder first.
 - [ ] **Commitment-credibility score (open, discussed 13 Dec, not built; was cut 7 Dec):** three versions of one points checklist (words only, voice only, both), start 50 of 100 and borrower history, points chosen by us and not validated, no score if distressed, a low score never means pushing harder.
 - [ ] **Agreed on 13 Dec, not built:** confirm who answered before any amount; hand a vulnerable borrower off with no question; fixed offers (earlier date, latest date, late fee only if asked); call outcomes and follow-up list in the database.
+- **Decided 13 Dec, building on `langgraph-flow`** (compared with `origin/demo/soumil`, which stays untouched):
+  1. Hindi and English through Sarvam. A language model reads replies; no word lists. Rules pick Ava's line; tone and pace follow how they sound and who they are.
+  2. "Stop" or "give me a person" hands off at once.
+  3. Three replies with no progress: one last question (amount and latest date). Yes is noted; anything else ends the call politely, saved as "Not agreed", still open. If they do not sound calm, no last question. No handoff and no callback for dodging.
+  4. A date is read back and needs a yes before it is noted. Every saved call leaves a ticket.
+  5. Latest date: 10 days from the call, 5 for someone who has broken 2 promises (his borrower profiles).
+  6. The opening says it is an AI, is recorded and analysed, and that "stop" ends it.
+  7. Handoff pop-up: the call report with "Take the call" and "Send to" a colleague (simulated), no timer. Other endings keep the 15 s report.
+  8. No vulnerable, senior or HNI labels (changed later on 13 Dec): a call that shows distress hands off, and **while a ticket needs a person Ava does not call that borrower**. A callback only if they ask for one.
+  Kept unchanged: refusing the latest date hands off to a person.
+- [ ] **What to store after a call (13 Dec, open).** Check against the database design on `origin/demo/soumil` (`backend/db/schema.sql`, `borrower.sql`; tables `call`, `call_second`, `transcript_line`, `ticket`, `ticket_event`, `borrower`). Tick each once the team has decided. This branch saves nothing yet. Audio is never saved (both agree).
+  - [ ] Outcome of the call (agreed, handed to a person, not completed)
+  - [ ] Why it went to a person, including words ("asked to stop"): the schema has only `latch_reason`
+  - [ ] Agreed date (`ticket.close_by` may cover it)
+  - [ ] Voice state: each second (`call_second`, in the schema) or only at each reply?
+  - [ ] Flags: evasive count and reasons, no-progress count, words say yes but voice does not: not in the schema
+  - [ ] Time of the call and model version (`call`, in the schema)
+  - [ ] Transcript: the schema saves every line (`transcript_line`). Keep it? For how long, and who can read it?
+  - [ ] Health or personal reasons the borrower mentions: suggested not to save; check `ticket.words` and `borrower.notes`
+  - [ ] Does the opening consent line cover whatever is kept? How is it deleted if they ask?
+  - [x] **Saving built and tested with stand-ins (13 Dec):** lines, readings, one ticket per call with its report, in Postgres (`docker compose up -d db`). Not tried on a live call. Start Docker before the backend, or nothing is saved
+  - [ ] Per borrower: `evasive` as a field (did they dodge the payment question)
+  - [ ] Per borrower: is the case still open (a call that made no progress leaves it open)
+  - [ ] Per borrower: how many calls so far
+  - [ ] Per borrower: how many delays (times the payment was put off)
+  - [ ] Later, after the above: the main dashboard shows who to deal with first (a priority list). How it is ranked is not decided
 - [ ] **Answer delay (optional extra, decided 12 Dec, not built):** in the after-call analysis, show the caller's average delay before answering, and the question that took longest, with its delay. Count from when Ava finishes the question to the caller's first speech. Display only: no "evasive" label, no effect on pressure or handoff. Store it or show it as a metric.
 - [ ] **Bot demo (later, not built yet):** a voice bot that talks to the borrower, so Mode A can be shown live. When building it: keep the bot's voice and the borrower's voice on **separate channels**, and feed Lucent only the borrower's. Today the demo averages a stereo file into one channel (`scripts/phone_sim.py`, `_load`), which would mix the bot into the borrower; add a channel choice then (added 10 Dec).
 - Architecture diagram doesn't yet show: crying/sigh audio tagger, low-confidence → human handoff. (Adversarial head was cut; remove it if drawn.)
