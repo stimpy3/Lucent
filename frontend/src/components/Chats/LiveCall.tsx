@@ -97,7 +97,6 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
     overdue: borrower.overdue as number | undefined,
     speed: 1,
     /** As this call was started, whatever the box says now. */
-    vulnerable: false,
     started: 0,
     over: true,
     busy: false,
@@ -105,7 +104,6 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
   });
   const [ticket, setTicket] = useState<Ticket | null>();
   /** For the next call. */
-  const [vulnerable, setVulnerable] = useState(false);
   const list = useRef<HTMLUListElement | null>(null);
 
   const add = (from: Line['from'], text: string, alert?: boolean) => {
@@ -193,15 +191,7 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
     setLock(null);
     setTicket(undefined);
     setPhase('starting');
-    const info = await session.start(
-      {
-        pushy: true,
-        save: true,
-        vulnerable: vulnerable || borrower.vulnerable,
-        borrower: borrower.borrower_id,
-      },
-      true,
-    );
+    const info = await session.start({ pushy: true, save: true, borrower: borrower.borrower_id }, true);
     if (!info) return setPhase('idle');
     const { id, handoff, greeting, overdue, speed } = info;
     const now = {
@@ -210,7 +200,6 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
       borrower: info.borrower,
       overdue,
       speed,
-      vulnerable: vulnerable || borrower.vulnerable,
       started: Date.now(),
       over: false,
       busy: false,
@@ -281,17 +270,6 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
   const elsewhere = busyWith && (
     <p className="text-xs font-semibold text-muted">On a call with {busyWith}.</p>
   );
-  const vulnerableBox = (
-    <label className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-      <input
-        type="checkbox"
-        checked={vulnerable || borrower.vulnerable}
-        disabled={borrower.vulnerable}
-        onChange={(e) => setVulnerable(e.target.checked)}
-      />
-      Vulnerable borrower
-    </label>
-  );
 
   return (
     <>
@@ -324,7 +302,6 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
                 {phase === 'starting' ? PHASES.starting : 'Start talking live'}
               </Button>
               {elsewhere}
-              {vulnerableBox}
               {session.error && (
                 <p
                   role="alert"
@@ -359,7 +336,6 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
                 </>
               ) : (
                 <>
-                  {vulnerableBox}
                   <Button
                     size="sm"
                     onClick={begin}
@@ -419,7 +395,7 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
             tone: locked ? 'none, locked' : last?.tone?.tone,
             speed: locked ? undefined : last?.tone?.speed,
             why: lock?.reason ?? last?.reason ?? heard?.reason,
-            vulnerable: phase !== 'saved' && call.current.vulnerable,
+            vulnerable: phase !== 'saved' && borrower.vulnerable,
           }}
         >
           <ProfileCard borrower={borrower} />

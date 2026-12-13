@@ -401,6 +401,7 @@ The model is now better at recognising a calm person as calm instead of upset, w
 
 | Challenge | What we did |
 |---|---|
+| The small reply model makes things up when its instructions grow (dates, "last call") (13 Dec) | Counted over 40 replies per wording. Telling it not to mention earlier calls, or to use simple words in the tone, made it invent more (10 of 40 against 4), so history is kept out of the prompt and a senior's tone changes pace only. Some invention remains |
 | No public data labels "borrower distress" | Stand-in labels: sad + fear = distressed; angry its own state (DATASETS.md section 3) |
 | Data leakage: the same person in train and test inflates scores | Split by person, 70/15/15; clips with an unknown speaker are **dropped**, never guessed (AI voice-matching was rejected as not defensible). MD5 check: no identical audio in two parts |
 | BhavVani speakers had mixed gender labels | Use each speaker's majority gender; names replaced by codes b1–b5 |
@@ -1150,7 +1151,7 @@ A small version that shows one idea: the voice alone changes the agent's tone, o
 
 | What | Decision |
 |---|---|
-| Screens | Chats (two samples, one live call), Tickets, Talk, Matrix, Dev. The call desk, promises, borrower pages and scripted calls stay on `main` |
+| Screens | Chats (two samples, three borrowers to call), Tickets, Talk, Matrix, Dev. The call desk, promises, borrower pages and scripted calls stay on `main` |
 | Agent's words | A small free model on Ollama (`qwen2.5:1.5b`), in English. It replaces the fixed lines. It never decides anything |
 | Agent's voice | The browser's own speech, because it has a speed setting |
 | Tone | New: each decision also gives a tone and a speed (`lucent/matrix.py`). One distressed or unsure second, before the one that locks, gets a slower, reassuring tone |
@@ -1161,4 +1162,6 @@ A small version that shows one idea: the voice alone changes the agent's tone, o
 | Tickets | Every call ends in one, new or updated. Ava reads it back, waits for a plain yes, gives its number and ends the call, so fewer calls need a person. The latch was not loosened for this |
 | Turn flow | 13 Dec: a LangGraph graph (`lucent/flow.py`), taken in shape from `origin/langgraph-flow`. A latest pay date is offered once, and a call going in circles gets a ticket for a person, never a handoff |
 | What the words are for | Ava's replies and the tickets. Nothing else: the emotion model and the matrix never get them. One indirect link was found and cut on 13 Dec: silence was counted only after a line of Ava's with a "?" in it, and her line depends on the words. It now counts after every line |
-| Brought back from `main` | 13 Dec: a handoff popup and banner, the allowed actions, a graph of the voice over time, turns, update time, red flags, a vulnerable borrower switch and an ethics note rewritten for this branch. Screens only; the one backend change is that a new call also returns the borrower and amount. Tried with a synthetic tone, not yet a real voice |
+| Brought back from `main` | 13 Dec: a handoff popup and banner, the allowed actions, a graph of the voice over time, turns, update time, red flags, a vulnerable borrower switch (since replaced by the profile) and an ethics note rewritten for this branch. Screens only; the one backend change is that a new call also returns the borrower and amount. Tried with a synthetic tone, not yet a real voice |
+| Borrower profiles | 13 Dec: three made-up borrowers, seeded in Postgres. The profile is a second input to the matrix (pace, firmness, latest date, an early handoff for HNI). It never changes a score, opens pressure earlier or locks later, and `latch.py` is unchanged |
+| Early handoff for HNI | 5 speaking seconds in a row stressed, angry, resigned, distressed or unsure. The number is a starting value, not tested with a real voice; a neutral voice often reads as angry, so it may fire too soon |

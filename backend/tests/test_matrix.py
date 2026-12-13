@@ -162,3 +162,12 @@ def test_a_calm_second_starts_the_count_again_and_a_silent_one_does_not():
 def test_another_cause_keeps_its_own_reason():
     matrix, decision = heard(BORROWERS[0], "angry", "angry", "angry", "distressed", "distressed")
     assert decision.reason == matrix.reason == "distress or unsure in 2 of the last 3 windows"
+
+
+def test_the_matrix_screen_runs_with_a_profile():
+    priya, rahul, suresh = BORROWERS
+    assert [run(["angry"] * 5, b)[-1]["latched"] for b in (None, priya, rahul, suresh)] == [False, True, False, False]
+    calm = {b.borrower_id: run(["calm"] * 5, b)[-1] for b in BORROWERS}
+    assert calm["rahul"]["tone"]["tone"] == FIRM and calm["priya"]["action"] == "push for payment today"
+    assert calm["suresh"]["action"] == "continue" and calm["suresh"]["tone"]["speed"] == 0.85
+    assert run(["calm"] * 5) == run(["calm"] * 5, None) and len(rows(False)["traits"]) == 4

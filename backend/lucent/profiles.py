@@ -63,6 +63,18 @@ TRAITS = {          # id -> label shown
 }
 
 
+def table():
+    """The traits for the Matrix screen: (trait, from which stored fact, what it changes)."""
+    return [{"trait": TRAITS[name], "from": found, "changes": changed} for name, found, changed in (
+        ("senior", f"Age {SENIOR_AGE} or more", f"Every tone at {SENIOR_SPEED:.0%} of the pace, never under {SLOWEST}"),
+        ("unlikely", f"{UNLIKELY_BROKEN} or more broken promises",
+         f"Firm once pressure is allowed, to the point before. Latest pay date {UNLIKELY_LATEST_DAYS} days"),
+        ("hni", "Priority segment",
+         f"A person after {HNI_TENSE_S} tense seconds in a row. Respectful, unhurried"),
+        ("vulnerable", "Recorded on the borrower",
+         "Never pressure, not asked for a pay day, no pay-by date. Wins over anything that asks harder"))]
+
+
 def traits(b):
     """Each worked out from stored facts, so it can be explained."""
     return [name for name, on in (("senior", b.age >= SENIOR_AGE), ("unlikely", b.broken_promises >= UNLIKELY_BROKEN),

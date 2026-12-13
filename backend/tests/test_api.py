@@ -483,3 +483,9 @@ def test_an_hni_who_stays_tense_gets_a_person_and_the_reason_is_kept(store):
     c.post(f"/calls/{call}/stop")          # the screen went away before saying so
     time.sleep(0.5)             # writes wait in a queue
     assert c.get("/calls/latest?borrower=priya").json()["latch_reason"] == why
+
+
+def test_the_matrix_screen_takes_a_borrower(client):
+    body = {"inputs": ["angry"] * 5, "borrower": "priya"}
+    assert client.post("/matrix/run", json=body).json()["seconds"][-1]["latched"]
+    assert client.post("/matrix/run", json={**body, "borrower": "nobody"}).status_code == 404

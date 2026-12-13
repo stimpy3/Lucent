@@ -547,7 +547,7 @@ Also not tried: the banner on a locked call reloaded from the database, a call p
 
 ## V3: the borrower's profile joins the matrix
 
-Status: **approved 13 Dec with its three defaults. Built: tasks 36 to 40 (13 Dec). Not built: 41 and 42 (the Matrix screen, docs).** Tasks 36 to 42 in [tasks/todo.md](../tasks/todo.md). Everything above still holds unless this section changes it.
+Status: **approved 13 Dec with its three defaults. Built: tasks 36 to 42 (13 Dec), results below. No real voice tried yet.** Tasks 36 to 42 in [tasks/todo.md](../tasks/todo.md). Everything above still holds unless this section changes it.
 
 ### Objective
 
@@ -698,3 +698,19 @@ Approved 13 Dec with the defaults.
 1. **HNI handoff** after 5 tense speaking seconds in a row.
 2. **Unlikely to pay** as in the table. Ava never warns about consequences.
 3. **The Vulnerable box goes;** the profile carries it.
+
+### Results (13 Dec)
+
+263 backend tests, typecheck and build pass. Screens tried with a stand-in voice model and synthetic tones, saving off.
+
+| Done when | Result |
+|---|---|
+| 1. Three rows, no duplicates, calls and tickets kept | Met (test and the demo database) |
+| 2. Five "angry" on the Matrix screen hands off Priya only | Met |
+| 3. Same calm run: Rahul firm, Priya persistent, Suresh no pressure | Met |
+| 4. Suresh spoken to more slowly in every tone | Met (0.85; his slow tones 0.75) |
+| 5. One live call to each: greeting, amount in the read-back, ticket under their name | **Partly:** greetings seen in the browser; amount and ticket tested in the API only. No real voice, no saved call from the screen |
+| 6. No profile behaves as before | Met (tests) |
+
+Also not tried: whether a real neutral voice sounds angry to the model for 5 s and hands Priya off. The reply model still sometimes invents a date, and can ask Suresh for one in its own words.
+

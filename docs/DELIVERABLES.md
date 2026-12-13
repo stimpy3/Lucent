@@ -23,7 +23,7 @@ What we owe the finals (15–18 Dec 2026), from the [problem statement](Perfios_
 | Play or stream at least one call | Done | |
 | Include one matched-text pair, through the real model | No: scripted takes only | T17 |
 | Affect track, alerts and recommended action updating live | Partly: arousal and valence need our trained model | T6–T9 |
-| Ethics and fairness note on how distress leads to handoff in code | Done, to be refreshed | T19 |
+| Ethics and fairness note on how distress leads to handoff in code | Done on `demo/soumil`, with the borrower profile (13 Dec) | T19 |
 
 ## Minimum Viable
 

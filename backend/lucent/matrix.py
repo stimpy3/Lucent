@@ -11,7 +11,7 @@ from lucent.flags import NO_RESPONSE_S
 from lucent.latch import (ALERT_NEEDED, ALERT_WINDOWS, BAD_AUDIO_LIMIT, CALM_RUN_FOR_ESCALATION,
                           ESCALATE_CONFIDENCE, MIN_CONFIDENCE, Action, CallGuard)
 from lucent.policy import CALM_RESET_S, COOL_DOWN_S, TENSE_STEP_S, ActionLadder
-from lucent.profiles import HNI_TENSE_S, SENIOR_SPEED, SLOWEST, traits
+from lucent.profiles import HNI_TENSE_S, SENIOR_SPEED, SLOWEST, table, traits
 
 PUSH, SLOW = Action.PUSH_PAYMENT_TODAY, Action.SLOW_DOWN_EMPATHISE
 TENSE = ("stressed", "angry", "resigned", "distressed")      # and unsure: what counts towards an early handoff
@@ -154,24 +154,26 @@ def rows(crying):
             "tone": "same as before", "speed": None}
     tones = [asdict(t) for t in TONES]
     tones.insert(TONES.index(COOLING), hold)
-    return {"inputs": [*INPUTS, *SKIPPED], "tones": tones, "handoffs": [
+    return {"inputs": [*INPUTS, *SKIPPED], "tones": tones, "traits": table(), "handoffs": [
         {"trigger": "Distressed or unsure", "off": None,
          "rule": f"{ALERT_NEEDED} of the last {ALERT_WINDOWS} speaking seconds. Unsure is under {MIN_CONFIDENCE:.0%} confidence"},
+        {"trigger": "Stressed, angry, resigned, distressed or unsure, HNI only",
+         "rule": f"{HNI_TENSE_S} speaking seconds in a row", "off": None},
         {"trigger": "Unusable audio", "rule": f"{BAD_AUDIO_LIMIT} poor seconds in a row", "off": None},
         {"trigger": "Error in the safety code", "rule": "At once", "off": None},
         {"trigger": "Crying", "rule": "2 speaking seconds in a row", "off": None if crying else "no model files"},
         {"trigger": "Talk to a person button, or a lost connection", "rule": "At once", "off": None}]}
 
 
-def run(seconds):
-    """A list of inputs, one per second -> what a live call would do at each. The agent always wants to
-    ask for payment, as on a live call."""
-    matrix, out = Matrix(), []
+def run(seconds, profile=None):
+    """A list of inputs, one per second -> what a live call with that borrower would do at each. The agent
+    always wants to ask for payment, as on a live call."""
+    matrix, out = Matrix(profile), []
     for name in seconds:
         if name in SKIPPED:
             decision = matrix.skip(SKIPPED[name])
         else:
             decision, _ = matrix.hear(INPUTS[name], PUSH)
         out.append({"input": name, "action": None if name in SKIPPED and not decision.latched else decision.action.value,
-                    "tone": matrix.tone and asdict(matrix.tone), "latched": decision.latched, "reason": decision.reason})
+                    "tone": matrix.spoken and asdict(matrix.spoken), "latched": decision.latched, "reason": decision.reason})
     return out

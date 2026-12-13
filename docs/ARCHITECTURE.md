@@ -16,7 +16,7 @@ borrower's voice ─┬─ every second ─> telephone line ─> emotion2vec+ la
 
 **Words never reach the decision.** They are used for Ava's replies and for tickets, nothing else. Three things keep it so:
 
-- The files that decide (`model`, `pipeline`, `brief_states`, `flags`, `policy`, `latch`, `matrix`) cannot import the ones that see words. `tests/test_matrix.py` checks this.
+- The files that decide (`model`, `pipeline`, `brief_states`, `flags`, `policy`, `latch`, `matrix`, `profiles`) cannot import the ones that see words. `tests/test_matrix.py` checks this.
 - `tests/test_api.py` checks that every record is the same with speech recognition off and with different words.
 - Silence is counted after every line Ava says, not only after questions. Until 13 Dec it depended on a "?" in her line, which depended on the words.
 
@@ -29,6 +29,7 @@ borrower's voice ─┬─ every second ─> telephone line ─> emotion2vec+ la
 | `lucent/policy.py` | Action ladder: which action to ask for |
 | `lucent/latch.py` | `CallGuard`: the safety latch every action passes through |
 | `lucent/matrix.py` | Runs the ladder and latch, and turns the result into a tone and speed |
+| `lucent/profiles.py`, `db/borrower.sql` | The three made-up borrowers, their traits and what each changes |
 | `lucent/asr.py`, `lucent/llm.py` | Whisper; Ollama and Ava's fixed lines |
 | `lucent/tickets.py` | Ticket types, sorting words into them, dates, the read-back and the yes |
 | `lucent/store.py`, `db/schema.sql` | Saving live calls and tickets |
@@ -65,6 +66,19 @@ The full table is in [SPEC-demo.md](SPEC-demo.md#decision-matrix) and on the Mat
 2. **The latch decides**, as below.
 3. **The matrix picks the tone**, which goes to the reply model, and the speed at which the browser speaks.
 
+### The borrower's profile
+
+A second input to the matrix, beside the voice. It is stored facts only, never anything said.
+
+| Trait | From | Changes |
+|---|---|---|
+| Senior | Age 60 or more | Every tone and the greeting at 0.85 of the speed, never under 0.75 |
+| Unlikely to pay | 2 or more broken promises | Firm wording once pressure is open, to the point before. Latest pay date 5 days, not 10 |
+| HNI | Segment `hni` | A person after 5 tense speaking seconds in a row (`HNI_TENSE_S`). Respectful and unhurried |
+| Vulnerable | Recorded on the borrower | Never pressure, not asked for a pay day, no pay-by date. Wins over anything that asks harder |
+
+A profile may make Ava gentler or ask for a person sooner. It never opens pressure earlier or locks later than no profile (tested over random runs), and `latch.py` did not change. Each borrower's greeting, loan facts and notes go to the reply model only; their history is shown on screen and kept out of the prompt.
+
 ## Safety latch
 
 The promise: no input produces a pressure action once distress is detected.
@@ -74,7 +88,7 @@ The promise: no input produces a pressure action once distress is detected.
 - Poor audio is not a bad reading, but 10 s of it in a row closes the latch.
 - Resigned, sudden calm and no answer block pressure but do not close it (`LOCKING_STATES`, `LOCKING_FLAGS`). Whether they should is undecided. Anger alone never hands off.
 - Pressure needs 3 calm readings in a row, each at 0.7 or more. A call marked vulnerable never allows it.
-- A requested handoff, or any error inside the latch, closes it.
+- A requested handoff (the button, or the matrix for an HNI who stays tense), or any error inside the latch, closes it.
 - Once closed, only `hand off to a human` is possible until the call ends. Nothing reopens it.
 
 Crying is switched off while it is tested (`CRY_CUT = None`); the crying add-on works if its model files are present.
@@ -83,7 +97,7 @@ Proof: unit and property tests in `tests/test_latch.py`. The 100,000-call fuzz t
 
 ## A live call
 
-1. Ava greets the borrower and says the call is assisted by AI. The mic is ignored while she speaks.
+1. You choose one of the three borrowers on Chats; one call can be on at a time. Ava greets them by name and says the call is assisted by AI. The mic is ignored while she speaks.
 2. After the borrower pauses for a second, the browser asks for a reply. Whisper hears the words, and the model writes a line in the current tone.
 3. If the call locks while that line is being written, the line is thrown away.
 4. A handoff happens on a lock, on the **Talk to a person** button, if the backend stops answering, or if the reply model fails. Ava stops mid-sentence, says one fixed line, and the model is never asked again. A popup stays until someone takes the call or sends it on, and a red banner stays after it. The person is simulated: the demo ends there.
@@ -101,7 +115,7 @@ Beside a live call. It only draws what the backend sent; no rule lives in the br
 | Voice over time | Energy, mood, calm, angry, distressed (after the distress scaling). Gaps are silence, shading starts at the lock. Time is seconds listened, not the chat's clock |
 | Turns and timing | Red flags with the second first raised, one row per `turn`, and last, median and 95th percentile `ms` against 500 ms |
 
-The **Vulnerable borrower** box sends `vulnerable=1` for the next call: pressure never opens. It does not change the ticket flow, so such a borrower can still be offered the latest pay date.
+A **Profile** card shows who is being called, what their profile changes and their earlier contacts.
 
 The graph and turn list keep the last 300 seconds, and a call reloaded from the database has neither. Components: `frontend/src/components/Chats/`.
 
@@ -130,7 +144,7 @@ listen ─┬─> agreed        yes to the read-back: save the ticket, goodbye
                   └─> offer_person  the call is going in circles
 ```
 
-- **Latest date:** 10 days from the call (`LATEST_DAYS` in `lucent/llm.py`), offered once, and only while the action is "continue" or "push for payment today". A "no" to it asks for an extension, for a person to decide.
+- **Latest date:** 10 days from the call (`LATEST_DAYS` in `lucent/llm.py`; 5 after broken promises, none for a vulnerable borrower), offered once, and only while the action is "continue" or "push for payment today". A "no" to it asks for an extension, for a person to decide.
 - **Going in circles:** after four replies that reach no new step (asking the day, offering the latest date, reading a ticket back), Ava offers a call from a person, once. It is a ticket, not a handoff.
 - **Memory and privacy:** LangGraph keeps nothing between turns, and its tracing is forced off so the words stay on the laptop.
 
@@ -144,14 +158,15 @@ The browser reaches the backend (127.0.0.1:8765) through `/api/lucent`. Errors a
 |---|---|
 | `GET /health` | Engine, device, and whether the tagger and recogniser are on |
 | `POST /talk` `{audio, history}` | Words heard and reply (Talk screen) |
-| `GET /matrix`, `POST /matrix/run` `{inputs}` | The rows; a list of seconds run through the real rules |
-| `POST /calls?pushy=&vulnerable=&save=` | New call with its own latch; returns `id`, the fixed lines, `borrower` and `overdue`. Only Chats sets `save` |
+| `GET /borrowers` | The three, with their traits and what each changes |
+| `GET /matrix`, `POST /matrix/run` `{inputs, borrower}` | The rows; a list of seconds run through the real rules, with or without a profile |
+| `POST /calls?pushy=&vulnerable=&save=&borrower=` | New call with its own latch; returns `id`, the fixed lines, `borrower`, `overdue` and the greeting's `speed`. Only Chats sets `save` |
 | `POST /calls/{id}/audio` | Raw 16 kHz float32 in, one record per new second out, each with a `trace` for Dev |
 | `POST /calls/{id}/asked` | Ava finished a line: silence counts from here |
 | `POST /calls/{id}/reply` | Ava's next line with its tone and speed, or `line: null`. `ended` = it was the goodbye |
 | `POST /calls/{id}/handoff` `{reason}` | Lock the call; returns its ticket |
 | `POST /calls/{id}/stop` | End the call; returns its ticket |
-| `GET /calls/latest` | The last saved call with its ticket, or null |
+| `GET /calls/latest?borrower=` | The last saved call, of that borrower if named, with its ticket, or null |
 | `GET /tickets` | Every ticket with its history, or null if the database is stopped |
 | `POST /tickets/{number}/close` | Close a ticket |
 
@@ -159,4 +174,4 @@ The record types are in `frontend/src/lib/dev/types.ts`.
 
 ## Saving
 
-Postgres 17 in Docker, port 5433, this machine only. Five tables: `call`, `call_second` (one row per second listened), `transcript_line`, `ticket` and `ticket_event` (a ticket's history). Audio is never saved. Writes wait in a queue on their own thread, so a stopped database never holds up a call. Six made-up tickets, numbers 1 to 6, get fresh dates each time the backend starts; real ones start at 101.
+Postgres 17 in Docker, port 5433, this machine only. Six tables: `borrower` (written by the backend at each start), `call`, `call_second` (one row per second listened), `transcript_line`, `ticket` and `ticket_event` (a ticket's history). Audio is never saved. Writes wait in a queue on their own thread, so a stopped database never holds up a call. Six made-up tickets, numbers 1 to 6, get fresh dates each time the backend starts; real ones start at 101.

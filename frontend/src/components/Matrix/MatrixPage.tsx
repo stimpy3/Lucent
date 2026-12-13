@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button/Button';
 import { Tag } from '@/components/ui/Tag/Tag';
 import { get, post } from '@/lib/api';
+import type { Borrower } from '@/lib/borrowers';
 import { cn } from '@/lib/cn';
 
 interface ToneRow {
@@ -18,6 +19,7 @@ interface Rows {
   inputs: string[];
   tones: ToneRow[];
   handoffs: { trigger: string; rule: string; off: string | null }[];
+  traits: { trait: string; from: string; changes: string }[];
 }
 
 interface Second {
@@ -38,24 +40,43 @@ export function MatrixPage() {
   const [seconds, setSeconds] = useState<Second[]>([]);
   const [step, setStep] = useState(1);
   const [error, setError] = useState<string | null>(null);
+  const [borrowers, setBorrowers] = useState<Borrower[]>([]);
+  /** Whose profile the strip runs with; '' = no profile. */
+  const [who, setWho] = useState('');
   const inputs = useRef<string[]>([]);
+  const chosen = useRef('');
 
   useEffect(() => {
     get<Rows>('matrix')
       .then(setRows)
       .catch((e: Error) => setError(e.message));
+    get<Borrower[]>('borrowers')
+      .then(setBorrowers)
+      .catch(() => {}); // without them the strip still runs with no profile
   }, []);
 
   const run = async (next: string[]) => {
     inputs.current = next;
     try {
-      const reply = await post<{ seconds: Second[] }>('matrix/run', { inputs: next });
-      if (inputs.current !== next) return; // a later click has already replaced this one
+      const borrower = chosen.current;
+      const reply = await post<{ seconds: Second[] }>('matrix/run', {
+        inputs: next,
+        borrower: borrower || null,
+      });
+      // a later click has already replaced this one
+      if (inputs.current !== next || chosen.current !== borrower) return;
       setSeconds(reply.seconds);
       setError(null);
     } catch (e) {
       setError((e as Error).message);
     }
+  };
+
+  /** The same seconds again, for someone else. */
+  const choose = (id: string) => {
+    chosen.current = id;
+    setWho(id);
+    void run(inputs.current);
   };
 
   const last = seconds.at(-1);
@@ -85,7 +106,20 @@ export function MatrixPage() {
           <>
             <section className={cn(PANEL, 'flex flex-col gap-3')}>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="mr-auto text-sm font-bold">Try it</h2>
+                <h2 className="text-sm font-bold">Try it</h2>
+                <div className="mr-auto flex flex-wrap gap-1.5" role="group" aria-label="Borrower profile">
+                  {[{ borrower_id: '', name: 'No profile' }, ...borrowers].map((b) => (
+                    <Button
+                      key={b.borrower_id}
+                      size="sm"
+                      variant={b.borrower_id === who ? 'primary' : 'outline'}
+                      aria-pressed={b.borrower_id === who}
+                      onClick={() => choose(b.borrower_id)}
+                    >
+                      {b.name}
+                    </Button>
+                  ))}
+                </div>
                 <span className="text-2xs text-muted">Each click adds</span>
                 {STEPS.map((n) => (
                   <Button
@@ -194,6 +228,33 @@ export function MatrixPage() {
                   </tbody>
                 </table>
               </div>
+            </section>
+
+            <section className={PANEL}>
+              <h2 className="text-sm font-bold">What a borrower&apos;s profile changes</h2>
+              <p className="mb-2 text-2xs text-muted">
+                Never the scores, and never when pressure opens. Nothing here makes a handoff harder to reach.
+              </p>
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="text-2xs text-muted">
+                    {['Trait', 'From', 'Changes'].map((title) => (
+                      <th key={title} className="px-2 pb-1.5 text-left font-bold">
+                        {title}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.traits?.map(({ trait, from, changes }) => (
+                    <tr key={trait}>
+                      <td className={cn(CELL, 'font-semibold')}>{trait}</td>
+                      <td className={CELL}>{from}</td>
+                      <td className={CELL}>{changes}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </section>
 
             <section className={PANEL}>

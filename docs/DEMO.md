@@ -20,15 +20,18 @@ Five screens, set up as in the [README](README.md). Only a team member's own voi
 Open **Ethics & fairness** (top bar) when asked how distress leads to a handoff in code.
 
 1. **Chats:** open the two samples and say they are written by us. One ends in a payment date, the other in a handoff; each has its ticket on the right.
-2. **Live call, calm:** answer Ava normally. The right pane stays calm, and after three calm seconds she gets more persistent: the two pressure actions open and the graph draws. Say "I will pay on Friday", then a plain "yes": she gives a ticket number, says goodbye and ends the call. Or "Call me back in thirty minutes".
-3. **Live call, tense:** raise your voice. Her tone turns apologetic, her speech slows to 0.85 and the pressure actions are struck through.
-4. **Live call, upset:** two distressed seconds out of three lock the call. She stops, says the handoff line, and never answers again. A popup asks someone to **Take the call**; the graph is shaded from the lock. The ticket says "Handed off". If the voice does not trigger it, use **Talk to a person**.
-5. **Matrix:** click distressed twice, then calm: it stays locked. This always works, so it is the fallback for step 4.
-6. **Tickets:** show the new ticket in the table, then the board. Close one and it moves.
-7. **Dev:** for questions about how a second is scored.
-8. **If asked about vulnerable borrowers:** tick **Vulnerable borrower** and start a call. Calm as you like, pressure stays struck through.
+2. **Say who is who:** three made-up borrowers. Each has a profile card with "What this changes".
+3. **Rahul, calm:** answer Ava normally. After three calm seconds she turns firm and asks for a date and the full amount. Say "I will pay next month": she offers a date 5 days away, not 10. "I will pay on Friday", then a plain "yes", gives a ticket number and ends the call.
+4. **Suresh, calm:** he is 63 and vulnerable. She greets and speaks more slowly, the pressure actions stay struck through, and she does not ask for a day.
+5. **Priya, tense:** raise your voice. After 5 tense seconds in a row the call goes to a person, with "priority customer" as the reason. A popup asks someone to **Take the call**; the graph is shaded from the lock. If the voice does not trigger it, use **Talk to a person**.
+6. **Anyone, upset:** two distressed seconds out of three lock any call. Ava says the handoff line and never answers again.
+7. **Matrix:** choose a borrower, then click angry five times: only Priya is handed off. The same calm run gives Rahul the firm tone and Suresh no pressure. This always works, so it is the fallback for steps 3 to 6.
+8. **Tickets:** show the new ticket in the table, then the board. Close one and it moves.
+9. **Dev:** for questions about how a second is scored.
 
-The ticket always says 5,000: Ava does not pick up another amount, such as "two thousand". A plain "yes" works best; "yes, but" is not a yes.
+Each ticket carries that borrower's overdue amount: Ava does not pick up another one, such as "two thousand". A plain "yes" works best; "yes, but" is not a yes.
+
+**If asked whether it is fair:** age and wealth do change the treatment, and a priority customer reaches a person sooner. Nobody gets less protection than the default: no profile opens pressure earlier or locks later.
 
 Say out loud that the person taking over is simulated, and that stressed and resigned are untuned rules.
 
@@ -36,7 +39,7 @@ Not in this version, so shown from `main` or a video: the matched pair, the coll
 
 **Before going on stage**
 
-- [ ] Everyone who will speak has made a calm and an upset call on this laptop. Neutral computer voices often read as angry ([HOW_IT_WORKS.md](HOW_IT_WORKS.md), section 14), so check that calm people read as calm.
+- [ ] Everyone who will speak has made a calm and an upset call on this laptop, and a calm one to Priya, who is handed off after 5 angry-sounding seconds. Neutral computer voices often read as angry ([HOW_IT_WORKS.md](HOW_IT_WORKS.md), section 14), so check that calm people read as calm.
 - [ ] Docker Desktop, Ollama, backend and frontend are running, and one call has been made so that everything is loaded.
 - [ ] Headphones on, and Chrome allowed to use the microphone.
 - [ ] Window at least 1280 px wide, so the right pane is readable. It scrolls: the graph is below the actions.

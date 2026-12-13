@@ -10,7 +10,7 @@ const SECTIONS: { title: string; points: string[] }[] = [
     points: [
       'Every action passes through the safety latch. Once it locks, the only action left is hand off to a human, and nothing reopens it for that call.',
       'It locks on 2 distressed or unsure seconds out of the last 3, or after 10 seconds of unusable audio. A lost connection, a failed reply or the Talk to a person button hands over too.',
-      'Pressure opens only after 3 calm, confident seconds in a row, and never for a borrower marked vulnerable.',
+      'Pressure opens only after 3 calm, confident seconds in a row, and never for a borrower recorded as vulnerable.',
       'Resigned, sudden calm after anger and no reply after Ava speaks are shown and block pressure, but do not lock the call. Whether they should is undecided.',
     ],
   },
@@ -20,6 +20,15 @@ const SECTIONS: { title: string; points: string[] }[] = [
       'The words are heard on this laptop and used for two things: Ava’s replies and tickets. They never reach the scores, the action, the tone or the handoff.',
       'So asking for a person by voice does not hand the call over. It can only make a ticket for one; the button hands over at once.',
       'A borrower who calmly says they cannot pay can still get the persistent tone. The reply model is told not to push, which is an instruction, not a guarantee.',
+    ],
+  },
+  {
+    title: 'What a borrower’s profile changes',
+    points: [
+      'The matrix also reads the stored profile: age, broken promises, segment and the vulnerable mark. Never the transcript, and it never changes a score.',
+      'Age 60 or more: Ava speaks more slowly. Two broken promises: firmer wording once pressure is open, and a latest pay date of 5 days, not 10. HNI: a person after 5 tense seconds in a row. Vulnerable: never pressure, no pay-by date.',
+      'No profile opens pressure earlier or locks later than a call without one.',
+      'Is it fair? Age and wealth do change the treatment: a priority customer reaches a person sooner than others would. Nobody gets less protection than the default.',
     ],
   },
   {

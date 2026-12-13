@@ -33,6 +33,7 @@ class Said(BaseModel):
 
 class Seconds(BaseModel):
     inputs: list[Literal[tuple([*matrix.INPUTS, *matrix.SKIPPED])]]
+    borrower: str | None = None     # whose profile; none = no profile
 
 
 class Handoff(BaseModel):
@@ -84,7 +85,7 @@ def create_app(det, tagger=None, recognizer=None, store=None):
 
     @app.post("/matrix/run")
     def matrix_run(body: Seconds):
-        return {"seconds": matrix.run(body.inputs)}
+        return {"seconds": matrix.run(body.inputs, borrower(body.borrower))}
 
     # ---- borrowers ----
 

@@ -355,18 +355,20 @@ Every task also passes `cd backend && .venv/bin/python -m pytest tests`; fronten
   - Files: `lucent/matrix.py`, `lucent/pipeline.py`, `api/app.py`, `tests/test_matrix.py`, `tests/test_api.py`
   - Status 13 Dec: done, built before a real call at the user's choice. 261 backend tests pass; `latch.py` and `policy.py` unchanged. Seen in the browser with a stand-in model that always hears anger: Priya's popup opened with the reason. Not tried: whether a real neutral voice reads as angry for 5 s and hands her off. Try that first; raise `HNI_TENSE_S` in `profiles.py` if so.
 
-- [ ] **41. Profile on the Matrix screen** (S, needs: 40)
+- [x] **41. Profile on the Matrix screen** (S, needs: 40)
   - "No profile" or one of the three beside Try it, and a table of the traits. `POST /matrix/run` takes `borrower`.
   - Done when: five "angry" clicks hand off for Priya only; the same calm run gives Rahul the firm tone and Suresh no pressure.
   - Check: by hand.
   - Files: `Matrix/MatrixPage.tsx`, `api/app.py`, `lucent/matrix.py`
+  - Status 13 Dec: done. Seen in the browser: five angry hands off Priya only; the calm run gives Rahul the firm tone and Suresh "Continue" at 0.85.
 
 **Checkpoint P:** the spec's points 2, 3 and 4 show on the Matrix screen.
 
 ## Phase Q: finish
 
-- [ ] **42. Ethics note, docs, full run** (S, needs: 41)
+- [x] **42. Ethics note, docs, full run** (S, needs: 41)
   - Remove the Vulnerable box. Add the profile to the ethics note (what it may and may not change, age and wealth). README, ARCHITECTURE, DEMO, JUDGE_QA, DELIVERABLES, HOW_IT_WORKS; results in the spec.
   - Done when: the spec's six points are checked, with any miss written down.
   - Check: typecheck, build, one call to each borrower.
   - Files: `Chats/LiveCall.tsx`, `layout/EthicsNote.tsx`, the docs named above
+  - Status 13 Dec: box removed from Chats (Dev keeps its own flag), ethics note and docs updated, results in the spec. Still open: a real call to each borrower.
