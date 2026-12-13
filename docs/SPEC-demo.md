@@ -547,7 +547,7 @@ Also not tried: the banner on a locked call reloaded from the database, a call p
 
 ## V3: the borrower's profile joins the matrix
 
-Status: **approved 13 Dec with its three defaults, not built.** Tasks 36 to 42 in [tasks/todo.md](../tasks/todo.md). Everything above still holds unless this section changes it.
+Status: **approved 13 Dec with its three defaults. Built: tasks 36 to 38 (13 Dec). Not built: 39 to 42 (pace and firmness, the HNI handoff, the Matrix screen, docs).** Tasks 36 to 42 in [tasks/todo.md](../tasks/todo.md). Everything above still holds unless this section changes it.
 
 ### Objective
 
