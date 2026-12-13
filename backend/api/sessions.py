@@ -5,6 +5,7 @@ import uuid
 
 import numpy as np
 
+from lucent import llm
 from lucent.model import SR
 from lucent.pipeline import Call, make_cry_addon
 from lucent.flow import Closing
@@ -16,8 +17,12 @@ KEPT_S = 60                       # audio kept in memory per call, for speech re
 
 
 class Session:
-    def __init__(self, call, pushy, saved):
+    def __init__(self, call, pushy, saved, borrower=None, vulnerable=False):
         self.call, self.saved = call, saved
+        self.borrower = borrower                # a profile, or None for the plain demo call
+        self.name = borrower.name if borrower else llm.BORROWER
+        self.amount = borrower.overdue if borrower else llm.OVERDUE
+        self.vulnerable = vulnerable
         self.started = time.monotonic()
         self.requested = PUSH if pushy else None
         self.audio, self.start_s = np.zeros(0, np.float32), 0.0      # the last KEPT_S seconds
@@ -27,7 +32,7 @@ class Session:
         self.tone = "calm"                      # of the last reply
         self.heard = None, None                 # state and red flag of the last speaking second
         self.check_ins = 0                      # in a row without an answer
-        self.closing = Closing()                # the ticket being agreed
+        self.closing = Closing(self.amount)     # the ticket being agreed
         self.ticketed, self.ticket = None, None         # what the call ended in, once it has: type, and as saved
 
     def clock(self):
@@ -73,11 +78,12 @@ class Sessions:
         self.open = {}
         self.lock = threading.Lock()        # one model, so one request uses it at a time
 
-    def start(self, vulnerable=False, pushy=False, saved=False):
+    def start(self, vulnerable=False, pushy=False, saved=False, borrower=None):
+        vulnerable = vulnerable or bool(borrower and borrower.vulnerable)
         with self.lock:
             sid = uuid.uuid4().hex[:12]
             call = Call(self.det, self.tagger, trace=True, vulnerable=vulnerable, cry=self.cry)
-            self.open[sid] = Session(call, pushy, saved)
+            self.open[sid] = Session(call, pushy, saved, borrower, vulnerable)
             while len(self.open) > MAX_CALLS:
                 del self.open[next(iter(self.open))]
         return sid

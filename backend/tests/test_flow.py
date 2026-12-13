@@ -111,3 +111,9 @@ def test_an_unreachable_model_is_still_reported(monkeypatch):
 
 def test_the_words_are_never_traced():
     assert not utils.tracing_is_enabled()
+
+
+def test_the_amount_read_back_is_the_borrowers(monkeypatch):
+    monkeypatch.setattr(tickets, "sort", lambda said, asked="": ("promise", "on Friday"))
+    line, _ = Closing(16800).hear("I will pay on Friday", "Hello?", True, datetime(2026, 12, 14, 10))
+    assert line == "You will pay 16,800 rupees by Friday 18 December. Shall I note that?"

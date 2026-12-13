@@ -27,6 +27,7 @@ class Turn(TypedDict, total=False):
     said: str
     asked: str              # Ava's last line
     now: datetime
+    amount: int             # what is overdue, as read back
     may_ask: bool           # False when the tone says not to ask for money
     may_offer_date: bool    # False unless the action is to carry on: a deadline is pressure
     offered: bool           # the latest date has been offered on this call
@@ -104,7 +105,7 @@ def sort(t):
 
 def last_date(t):
     close = datetime.combine(latest_day(t["now"]), time(23, 59))
-    line = tickets.LATEST.format(day=tickets.spoken(close, t["now"]), amount=llm.OVERDUE)
+    line = tickets.LATEST.format(day=tickets.spoken(close, t["now"]), amount=t["amount"])
     offer = Offer("promise", t["said"], close, line, latest=True)
     return {"line": line, "keep": offer, "offered": True, "step": "last_date"}
 
@@ -119,7 +120,7 @@ def read_back(t):
         kind = "promise"
     if kind != t["kind"]:
         close = tickets.close_by(kind, t["words"], t["now"])
-    offer = Offer(kind, t["said"], close, tickets.read_back(kind, close, t["now"]))
+    offer = Offer(kind, t["said"], close, tickets.read_back(kind, close, t["now"], t["amount"]))
     return {"line": offer.line, "keep": offer, "step": "read_back"}
 
 
@@ -163,7 +164,8 @@ GRAPH = _build()
 class Closing:
     """One per call. Turns what the borrower says into a ticket they agreed to."""
 
-    def __init__(self):
+    def __init__(self, amount=llm.OVERDUE):
+        self.amount = amount
         self.offer = None           # read back, not answered yet
         self.wants_day = False      # they will pay, but have not said when
         self.offered = False        # the latest date has been offered: once a call
@@ -176,7 +178,7 @@ class Closing:
         -> (her next line, or None to let the reply model talk; the offer they just agreed to, or None)"""
         offer, wants_day = self.offer, self.wants_day
         self.offer, self.wants_day = None, False       # forgotten even if the model cannot be reached
-        out = GRAPH.invoke({"said": said, "asked": asked, "may_ask": may_ask, "now": now,
+        out = GRAPH.invoke({"said": said, "asked": asked, "may_ask": may_ask, "now": now, "amount": self.amount,
                             "offer": offer, "wants_day": wants_day,
                             "may_offer_date": may_offer_date, "offered": self.offered,
                             "reached": self.reached, "stuck": self.stuck, "person_offered": self.person_offered})

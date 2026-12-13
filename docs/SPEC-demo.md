@@ -599,7 +599,7 @@ All fictional. The names come from `main`.
 | Latest date | 10 days | 5 days | none |
 | Ava's manner | Short, courteous reminder | Direct, wants a date | Slow, patient, instalments first |
 
-Each has their own greeting (with their name and "This call is assisted by AI"), loan facts in the reply model's instructions, their own amount in every read-back and ticket, and two or three earlier contacts. Ava is told not to bring up their history unless they do.
+Each has their own greeting (with their name and "This call is assisted by AI"), loan facts in the reply model's instructions, their own amount in every read-back and ticket, and two or three earlier contacts. Their history is not given to the reply model, so she cannot repeat it (telling her not to made it invent some).
 
 ### Screens
 

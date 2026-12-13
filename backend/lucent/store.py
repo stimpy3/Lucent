@@ -75,12 +75,14 @@ class Store:
         self._write("update call set ended_at = now(), status = case status when 'ai' then 'ended' else status end "
                     "where call_id = %s", (call_id,))
 
-    def latest(self):
-        """The last call with its lines and its ticket, or None if there is none or the database is stopped."""
+    def latest(self, borrower=None):
+        """The last call, of one borrower if named, with its lines and its ticket, or None if there is none or the
+        database is stopped."""
         try:
             with self._connect() as db:
                 call = db.execute("select call_id, started_at, status, latch_reason from call "
-                                  "order by started_at desc limit 1").fetchone()
+                                  "where %(name)s::text is null or borrower_name = %(name)s "
+                                  "order by started_at desc limit 1", {"name": borrower}).fetchone()
                 return call and {**call, "lines": db.execute(
                     "select at_s, speaker, text from transcript_line where call_id = %s order by line_id",
                     (call["call_id"],)).fetchall(), "ticket": db.execute(

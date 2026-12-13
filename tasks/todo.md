@@ -316,17 +316,19 @@ Every task also passes `cd backend && .venv/bin/python -m pytest tests`; fronten
 
 ## Phase O: three people
 
-- [ ] **36. Profiles in code and database** (S, needs: nothing)
+- [x] **36. Profiles in code and database** (S, needs: nothing)
   - `profiles.py` holds the three rows and the four traits. `db/borrower.sql` makes the table; the backend upserts the rows at start. `GET /borrowers` returns them with their traits and "what this changes".
   - Done when: a restart leaves three rows and keeps calls and tickets; with the database stopped the list still comes, from code; each trait has a test.
   - Check: `pytest tests/test_profiles.py tests/test_store.py`, then `psql` on the demo database.
   - Files: `lucent/profiles.py` (new), `db/borrower.sql` (new), `lucent/store.py`, `api/app.py`, `tests/test_profiles.py` (new)
+  - Status 13 Dec: done. `/borrowers` returns traits; the "what this changes" lines come with task 39, when they are true. The demo database is seeded when the backend is restarted.
 
-- [ ] **37. Each borrower's call** (M, needs: 36)
+- [x] **37. Each borrower's call** (M, needs: 36)
   - `POST /calls?borrower=`: own greeting, facts and notes in the reply model's instructions, own amount in every read-back and ticket, call and tickets under their name. `GET /calls/latest?borrower=`.
   - Done when: each has these in a test; an unknown borrower is a plain error; without one, calls are as today; 10 real replies for each are read and name no history unasked.
   - Check: `pytest tests`, then the replies by hand with Ollama.
   - Files: `lucent/llm.py`, `lucent/tickets.py`, `lucent/flow.py`, `api/app.py`, `api/sessions.py`
+  - Status 13 Dec: done. 243 backend tests pass. The vulnerable rule (never pushed, no latest date) is in already, brought forward from 39 so Suresh is never pushed meanwhile. In small runs of 20 replies, a made-up date or "last call" showed in 0 to 2 with a profile and in the plain call.
 
 - [ ] **38. Choose a borrower on Chats** (M, needs: 37)
   - The three replace "Live call" in the list; the samples stay. A Profile card with details, history and "What this changes". While a call is on, the other two cannot start one. The popup shows the right name and amount.

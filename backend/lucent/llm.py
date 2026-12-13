@@ -14,8 +14,12 @@ BORROWER, OVERDUE = "Demo borrower", 5000        # fictional
 LATEST_DAYS = 10        # the latest pay date the lender allows, counted from the day of the call
 KEPT_LINES = 12         # older lines are dropped: the model is small
 
-PROMPT = f"""You are Ava, a polite phone agent for a lender, calling a borrower about a late loan instalment
-of {OVERDUE} rupees.
+def prompt_for(borrower=None):
+    """The reply model's instructions. borrower: a lucent/profiles.py row, or None for the plain demo call."""
+    about = f"about a late loan instalment\nof {OVERDUE} rupees." if borrower is None else (
+        f"about a late {borrower.loan_type} instalment.\n{borrower.overdue} rupees are overdue, "
+        f"by {borrower.days_late} days.")
+    prompt = f"""You are Ava, a polite phone agent for a lender, calling a borrower {about}
 This is spoken aloud: answer in one or two short, plain sentences, with no lists, symbols or emojis.
 If asked who you are, say you are Ava, an AI assistant calling about their loan.
 Ask at most one question. Never threaten. Never ask for account, card or personal details.
@@ -23,6 +27,12 @@ If they give a date, thank them and confirm it. If they cannot pay, say you are 
 payment, and ask whether a later date or smaller instalments would help.
 A promise to pay is not a payment yet: thank them for the date, not for paying.
 Never invent other amounts or dates."""
+    if borrower:    # no history in here. Telling it not to mention any made it invent some (13 Dec)
+        prompt += f"\n{borrower.notes}"
+    return prompt
+
+
+PROMPT = prompt_for()
 
 
 # The model sometimes says "Mr. [Borrower's Name]" or makes a name up. Telling it not to did not help
@@ -65,9 +75,9 @@ def ask(prompt, messages, temperature, shape=None):
     return r.json()["message"]["content"]
 
 
-def reply(history, tone=None):
+def reply(history, tone=None, borrower=None):
     """history: [{"role": "user" or "assistant", "content": ...}] -> the agent's next line."""
-    prompt = PROMPT
+    prompt = prompt_for(borrower)
     if tone:
         prompt += f"\n\nThe borrower's voice calls for this tone, and your next reply must show it: {tone}."
     return NAMES.sub("", ask(prompt, history[-KEPT_LINES:], temperature=0.4)).strip()

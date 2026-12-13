@@ -8,7 +8,7 @@ from dataclasses import asdict
 from datetime import datetime
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -98,6 +98,15 @@ def create_app(det, tagger=None, recognizer=None, store=None):
         return [{**{k: v for k, v in asdict(b).items() if k not in hidden}, "traits": profiles.traits(b)}
                 for b in borrowers()]
 
+    def borrower(borrower_id):
+        """That borrower's row, None without an id, or 404."""
+        if borrower_id is None:
+            return None
+        found = next((b for b in borrowers() if b.borrower_id == borrower_id), None)
+        if found is None:
+            raise HTTPException(404, f"no such borrower: {borrower_id}")
+        return found
+
     # ---- tickets ----
 
     def shown(ticket):
@@ -113,7 +122,7 @@ def create_app(det, tagger=None, recognizer=None, store=None):
             words = offer.said if offer else next(
                 (line["content"] for line in reversed(s.lines) if line["role"] == "user"), "")
             state, flag = s.heard
-            saved = store.ticket(call_id, llm.BORROWER, llm.OVERDUE, kind, words, state, needs_person(kind, state, flag),
+            saved = store.ticket(call_id, s.name, s.amount, kind, words, state, needs_person(kind, state, flag),
                                  offer.close_by if offer else close_by(kind, words, datetime.now()))
             s.ticket = saved and shown(saved)
         return s.ticket
@@ -136,20 +145,23 @@ def create_app(det, tagger=None, recognizer=None, store=None):
     # ---- calls: audio in, one record per second out ----
 
     @app.post("/calls")
-    def start_call(vulnerable: bool = False, pushy: bool = False, save: bool = False):
-        call_id = sessions.start(vulnerable, pushy, saved=save and store is not None)
+    def start_call(vulnerable: bool = False, pushy: bool = False, save: bool = False,
+                   borrower_id: str | None = Query(None, alias="borrower")):
+        b = borrower(borrower_id)
+        call_id = sessions.start(vulnerable, pushy, saved=save and store is not None, borrower=b)
         s = sessions.get(call_id)
-        s.greeting = llm.GREETING
+        s.greeting = opening = b.greeting if b else llm.GREETING
         if s.saved:
-            store.start(call_id, llm.BORROWER, llm.OVERDUE, det.name)
-            s.greeting = greeting(llm.GREETING, store.agreed_ticket(llm.BORROWER), datetime.now())
+            store.start(call_id, s.name, s.amount, det.name)
+            s.greeting = greeting(opening, store.agreed_ticket(s.name), datetime.now())
             note(call_id, s, "ai", s.greeting)
         return {"id": call_id, "greeting": s.greeting, "handoff": llm.HANDOFF,
-                "borrower": llm.BORROWER, "overdue": llm.OVERDUE, **health()}
+                "borrower": s.name, "overdue": s.amount, **health()}
 
     @app.get("/calls/latest")
-    def latest():
-        call = store and store.latest()
+    def latest(borrower_id: str | None = Query(None, alias="borrower")):
+        b = borrower(borrower_id)
+        call = store and store.latest(b and b.name)
         return call and {**call, "ticket": call["ticket"] and shown(call["ticket"])}
 
     @app.post("/calls/{call_id}/audio")
@@ -197,11 +209,11 @@ def create_app(det, tagger=None, recognizer=None, store=None):
                 line = llm.NOT_HEARD
             elif not guard.latched:
                 line, agreed = s.closing.hear(text, asked, "do not ask for money" not in tone.tone, datetime.now(),
-                                              may_offer_date=tone.action in CARRY_ON)
+                                              may_offer_date=tone.action in CARRY_ON and not s.vulnerable)
                 if agreed and not guard.latched:
                     line, ended = goodbye(leave_ticket(call_id, s, agreed.kind, agreed)), True
                 elif line is None and not guard.latched:
-                    line = llm.reply(s.lines, tone.tone)
+                    line = llm.reply(s.lines, tone.tone, s.borrower)
         elif tone is matrix.CHECK_IN:
             s.check_ins += 1
             ended = s.check_ins > CHECK_INS

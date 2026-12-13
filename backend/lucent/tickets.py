@@ -25,7 +25,7 @@ class Type:
 
 TYPES = {t.id: t for t in (
     Type("promise", "Pay by date", "will pay", "check the payment", False, None,
-         read=f"You will pay {llm.OVERDUE:,} rupees by {{day}}."),
+         read="You will pay {amount} rupees by {day}."),
     Type("call_back", "Call back", "busy now, or wants a call at another time", "Ava calls", False, 1, time(11),
          read="We will call you {day} at {time}."),
     Type("person", "Call from a person", "wants to talk to a human or a manager", "a person calls", True, 1,
@@ -234,9 +234,10 @@ def spoken(moment, now):
     return {0: "today", 1: "tomorrow"}.get(days) or f"{moment:%A} {moment.day} {moment:%B}"
 
 
-def read_back(kind, close, now):
+def read_back(kind, close, now, amount=llm.OVERDUE):
     clock = f"{close.hour % 12 or 12}{f':{close:%M}' if close.minute else ''} {'am' if close.hour < 12 else 'pm'}"
-    return f"{TYPES[kind].read.format(day=spoken(close, now), time=clock)} {SHALL_I}"
+    line = TYPES[kind].read.format(day=spoken(close, now), time=clock, amount=f"{amount:,}")
+    return f"{line} {SHALL_I}"
 
 
 def says_yes(said, offer, now):

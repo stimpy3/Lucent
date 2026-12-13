@@ -1,5 +1,6 @@
 """The backend API (api/app.py), with a stand-in model."""
 import base64
+import time
 
 import httpx
 import numpy as np
@@ -10,6 +11,7 @@ from api.app import create_app
 from api.sessions import Sessions
 from lucent import llm, tickets
 from lucent.model import SR, Detector
+from lucent.profiles import BORROWERS
 from lucent.store import Store
 
 
@@ -149,7 +151,7 @@ def test_a_finished_turn_is_handed_over_once():
 
 # ---- the live call ----
 
-def live(monkeypatch, recognizer, reply=lambda history, tone=None: "I see."):
+def live(monkeypatch, recognizer, reply=lambda history, tone=None, borrower=None: "I see."):
     """Two seconds of calm speech, then quiet to end the turn -> (client, call id, records)."""
     monkeypatch.setattr(llm, "reply", reply)
     c = TestClient(create_app(detector(), recognizer=recognizer))
@@ -159,7 +161,7 @@ def live(monkeypatch, recognizer, reply=lambda history, tone=None: "I see."):
 
 def test_a_reply_uses_the_words_and_the_tone(monkeypatch):
     asked = []
-    c, call, _ = live(monkeypatch, Hears("On Friday"), lambda history, tone=None: asked.append((list(history), tone)) or "Good.")
+    c, call, _ = live(monkeypatch, Hears("On Friday"), lambda history, tone=None, borrower=None: asked.append((list(history), tone)) or "Good.")
     answer = c.post(f"/calls/{call}/reply").json()
     assert (answer["text"], answer["line"], answer["tone"]["id"]) == ("On Friday", "Good.", "calm")
     assert asked == [([{"role": "user", "content": "On Friday"}], "warm, normal")]
@@ -206,7 +208,7 @@ def test_after_a_lock_the_model_is_never_asked_again(monkeypatch):
 
 
 def test_a_line_being_written_when_the_call_locks_is_thrown_away(monkeypatch):
-    def lock_meanwhile(history, tone=None):
+    def lock_meanwhile(history, tone=None, borrower=None):
         c.post(f"/calls/{call}/handoff", json={})
         return "So when can you pay?"
     c, call, _ = live(monkeypatch, Hears("hello"), lock_meanwhile)
@@ -242,7 +244,7 @@ class Notebook(Store):
 
 
 def test_only_a_live_call_is_saved(monkeypatch):
-    monkeypatch.setattr(llm, "reply", lambda history, tone=None: "I see.")
+    monkeypatch.setattr(llm, "reply", lambda history, tone=None, borrower=None: "I see.")
     book = Notebook()
     c = TestClient(create_app(detector(), recognizer=Hears("hello"), store=book))
     for save in (False, True):
@@ -259,7 +261,7 @@ def test_only_a_live_call_is_saved(monkeypatch):
 
 
 def test_a_stopped_database_does_not_break_a_call(monkeypatch):
-    monkeypatch.setattr(llm, "reply", lambda history, tone=None: "I see.")
+    monkeypatch.setattr(llm, "reply", lambda history, tone=None, borrower=None: "I see.")
     store = Store("postgresql://lucent:lucent@127.0.0.1:1/lucent")
     c = TestClient(create_app(detector(), recognizer=Hears("hello"), store=store))
     call = start(c, save=True)
@@ -286,7 +288,7 @@ def the_ticket(c):
 
 
 def test_ending_a_call_leaves_a_no_outcome_ticket(store, monkeypatch):
-    monkeypatch.setattr(llm, "reply", lambda history, tone=None: "I see.")
+    monkeypatch.setattr(llm, "reply", lambda history, tone=None, borrower=None: "I see.")
     c, call = saved_call(store)
     send(c, call, audio(2) + np.zeros(SR, "<f4").tobytes())
     c.post(f"/calls/{call}/reply")
@@ -401,3 +403,37 @@ def test_a_handoff_gets_its_own_ticket_even_just_after_a_yes(store):
     said(c, call), said(c, call)
     assert c.post(f"/calls/{call}/handoff", json={}).json()["ticket"]["type"] == "handed_off"
     assert {t["type"] for t in c.get("/tickets").json()} == {"promise", "handed_off"}
+
+
+# ---- the borrowers ----
+
+@pytest.mark.parametrize("who", BORROWERS, ids=lambda b: b.borrower_id)
+def test_each_borrower_gets_their_own_call(client, who):
+    info = client.post("/calls", params={"borrower": who.borrower_id}).json()
+    assert (info["borrower"], info["overdue"], info["greeting"]) == (who.name, who.overdue, who.greeting)
+    prompt = llm.prompt_for(who)
+    assert f"{who.overdue} rupees" in prompt and who.loan_type in prompt
+    assert not any(c["summary"] in prompt for c in who.history)        # nothing for the model to repeat
+
+
+def test_an_unknown_borrower_is_an_error(client):
+    r = client.post("/calls", params={"borrower": "nobody"})
+    assert (r.status_code, r.json()["error"]) == (404, "no such borrower: nobody")
+
+
+def test_a_vulnerable_borrower_is_never_pushed(client):
+    records = send(client, start(client, borrower="suresh", pushy=True), audio(6)).json()["records"]
+    assert not any(r["action"] == "push for payment today" for r in records)
+    records = send(client, start(client, borrower="priya", pushy=True), audio(6)).json()["records"]
+    assert any(r["action"] == "push for payment today" for r in records)
+
+
+def test_a_ticket_and_the_last_call_belong_to_the_borrower(store):
+    c = TestClient(create_app(detector(), store=store))
+    first = c.post("/calls?save=1&borrower=rahul").json()
+    ticket = c.post(f"/calls/{first['id']}/stop").json()["ticket"]
+    assert (ticket["borrower_name"], ticket["amount"]) == ("Rahul Verma", 16800)
+    c.post(f"/calls/{c.post('/calls?save=1&borrower=priya').json()['id']}/stop")
+    time.sleep(0.5)             # writes wait in a queue
+    assert c.get("/calls/latest?borrower=rahul").json()["ticket"]["number"] == ticket["number"]
+    assert c.get("/calls/latest?borrower=suresh").json() is None
