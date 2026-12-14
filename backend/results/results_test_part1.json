@@ -1,0 +1,114 @@
+{
+ "split": "test",
+ "part": 1,
+ "engine": "emotion2vec+ features + our GRU (calls_e2v_s42)",
+ "device": "cuda",
+ "m": 0.4,
+ "overall": {
+  "clips": 2824,
+  "uar": 0.414,
+  "distress_recall_at_5pct_false_alarm": 0.253,
+  "cut": 0.11
+ },
+ "ccc_arousal_vs_audeering": 0.884,
+ "ccc_valence_vs_audeering": 0.41,
+ "latency_ms": {
+  "median": 56,
+  "p95": 65,
+  "updates": 12028
+ },
+ "by_noise": {
+  "clean": {
+   "clips": 2824,
+   "uar": 0.414,
+   "distress_recall_at_5pct_false_alarm": 0.253,
+   "cut": 0.11
+  },
+  "phone": {
+   "clips": 2825,
+   "uar": 0.407,
+   "distress_recall_at_5pct_false_alarm": 0.187,
+   "cut": 0.142
+  },
+  "phone 20 dB": {
+   "clips": 2825,
+   "uar": 0.394,
+   "distress_recall_at_5pct_false_alarm": 0.183,
+   "cut": 0.15
+  },
+  "phone 10 dB": {
+   "clips": 2825,
+   "uar": 0.375,
+   "distress_recall_at_5pct_false_alarm": 0.164,
+   "cut": 0.188
+  }
+ },
+ "by_gender": {
+  "F": {
+   "clips": 2235,
+   "uar": 0.407,
+   "distress_recall_at_5pct_false_alarm": 0.237,
+   "cut": 0.113
+  },
+  "M": {
+   "clips": 579,
+   "uar": 0.435,
+   "distress_recall_at_5pct_false_alarm": 0.362,
+   "cut": 0.066
+  }
+ },
+ "by_dataset_language": {
+  "bhavvani": {
+   "clips": 857,
+   "uar": 0.429,
+   "distress_recall_at_5pct_false_alarm": 0.189,
+   "cut": 0.152
+  },
+  "crema-d": {
+   "clips": 203,
+   "uar": 0.596,
+   "distress_recall_at_5pct_false_alarm": 0.631,
+   "cut": 0.055
+  },
+  "emota": {
+   "clips": 222,
+   "uar": 0.373,
+   "distress_recall_at_5pct_false_alarm": 0.256,
+   "cut": 0.216
+  },
+  "hindi_kaggle": {
+   "clips": 250,
+   "uar": 0.357,
+   "distress_recall_at_5pct_false_alarm": 0.42,
+   "cut": 0.009
+  },
+  "maserc": {
+   "clips": 10,
+   "uar": 0.583,
+   "distress_recall_at_5pct_false_alarm": 0.5,
+   "cut": 0.323
+  },
+  "rasa_tamil": {
+   "clips": 988,
+   "uar": 0.38,
+   "distress_recall_at_5pct_false_alarm": 0.147,
+   "cut": 0.009
+  },
+  "ravdess": {
+   "clips": 44,
+   "uar": 0.742,
+   "distress_recall_at_5pct_false_alarm": 0.312,
+   "cut": 0.615
+  },
+  "subesco": {
+   "clips": 250,
+   "uar": 0.41,
+   "distress_recall_at_5pct_false_alarm": 0.54,
+   "cut": 0.129
+  }
+ },
+ "by_age_band": "not attempted",
+ "matched_text_vs_text_only": "not attempted",
+ "word_probe": "not attempted",
+ "seconds_taken": 39994
+}

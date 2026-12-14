@@ -40,11 +40,19 @@ def test_resigned_blocks_pressure_without_locking():
     assert all(not (x.allowed & ESCALATION) and x.action is Action.SLOW_DOWN_EMPATHISE for x in d[3:])
 
 
-@pytest.mark.parametrize("flag", ["sudden_calm", "no_response"])
+@pytest.mark.parametrize("flag", ["sudden_calm"])
 def test_flags_that_are_only_noted_block_pressure_without_locking(flag):
     noted = {"state": "calm", "confidence": 0.9, "red_flag": flag}
     g, d = run([calm] * 3 + [noted] * 5)
     assert not g.latched and all(flag in x.reason and not (x.allowed & ESCALATION) for x in d[3:])
+
+
+def test_silence_after_a_question_changes_nothing():
+    silence = {"state": None, "red_flag": "no_response"}
+    _, d = run([calm] * 3 + [silence] * 5)
+    assert all(x.allowed & ESCALATION and x.action is PUSH for x in d[3:])
+    _, d = run([calm] * 2 + [silence] * 5)      # and it opens nothing that was shut
+    assert all(not (x.allowed & ESCALATION) for x in d)
 
 
 def test_silence_after_a_question_is_not_a_bad_window():
@@ -181,7 +189,8 @@ def test_escalation_only_after_three_confident_calm_windows(steps):
     hist = []
     for r, req in steps:
         w = _clean(r)
-        hist.append(w.state == "calm" and w.confidence >= 0.7 and not w.red_flag)
+        if not w.silent:
+            hist.append(w.state == "calm" and w.confidence >= 0.7 and not w.red_flag)
         d = g.step(r, req)
         if d.action in ESCALATION or d.allowed & ESCALATION:
             assert len(hist) >= 3 and all(hist[-3:]) and not d.latched

@@ -2,7 +2,7 @@
 
 Every screen and widget of the call desk, how each one works, and what the words mean. Setup is in [README.md](README.md).
 
-The desk is for a collections specialist at the (fictional) lender JP Mohan. **Ava** is the AI agent on calls; **Jordan Pike** is the signed-in specialist. Borrowers, loans and amounts are made up. There is no login and no database: reloading the page resets everything except promises, which the backend keeps when it is running.
+The desk is for a collections specialist at the (fictional) lender Lucent. **Ava** is the AI agent on calls; **Jordan Pike** is the signed-in specialist. Borrowers, loans and amounts are made up. There is no login and no database: reloading the page resets everything except promises, which the backend keeps when it is running.
 
 ## Two kinds of call
 
@@ -80,7 +80,7 @@ The desk is for a collections specialist at the (fictional) lender JP Mohan. **A
 
 ## Promises (`/tickets`)
 
-A promise is what a borrower said they will pay. It is never treated as certain: **credibility is "not attempted"**.
+A promise is what a borrower said they will pay. It is never treated as certain. A live call scores each one (`lucent/credibility.py`, in the report and ticket); the sample Promises page still shows **"not attempted"**.
 
 | Widget | How it works |
 |---|---|
@@ -136,18 +136,18 @@ Some cards are empty with `e2v-base` or `e2v-large`: they have no GRU of ours, a
 
 ## Talk to Ava (`/talk`)
 
-A spoken call. Needs the backend, speech recognition (`python -m lucent.asr small`) and Ava's audio files. Nothing is saved.
+A spoken call. With `SARVAM_API_KEY` in `.env`, Sarvam hears, words and speaks each reply, and your voice and words are sent to it. With `GROQ_API_KEY` too, Groq reads what each reply means, and gets its words. Without it (or with `--offline`) it needs speech recognition (`python -m lucent.asr small`) and Ava's audio files. The call is not saved; only the audio of the fixed lines is cached.
 
 | Widget | How it works |
 |---|---|
 | Hindi / English | The language Ava speaks and listens for |
 | Start / End call | Ava opens by asking when the payment will be made |
-| **Pressure more** | Asks Ava to press for payment. Allowed only after 3 calm, confident seconds, never on a locked call or for a stressed voice; a refusal is shown |
+| **Pressure more** | Asks Ava to press for payment. Allowed only after 3 calm, confident seconds, never on a locked call or for an angry voice; a refusal is shown |
 | **Calm down** | Withdraws that request. Always accepted |
 | State tags | How you sound, locked or not, whether pressure is allowed |
 | Conversation | Her lines with the reason, and your words **as heard** |
 
-Speak, then pause for a second. While she talks you are not heard. Your words choose which line fits (cannot pay, later, a date, yes, a request for a person); how you sound decides what she may do. Staying silent for 8 s after a question is noted and blocks pressure; it does not lock the call.
+Speak, then pause for a second. While she talks you are not heard. Your words choose which line fits (cannot pay, later, a date, yes, a request for a person); how you sound decides what she may do. Staying silent for 8 s after a question is only noted; it changes nothing.
 
 ## How one second is processed
 
@@ -156,7 +156,7 @@ Speak, then pause for a second. While she talks you are not heard. Your words ch
 3. Cut the last 3 seconds to telephone quality.
 4. The encoder and GRU give P(calm, angry, distressed), arousal and valence.
 5. Checks can add: poor audio, or a red flag.
-6. Rules can turn "calm" into stressed or resigned.
+6. Rules can show "calm" as stressed or resigned (shown only; actions go by the model).
 7. The ladder **proposes** an action.
 8. The safety latch **decides**.
 
@@ -178,7 +178,7 @@ Speak, then pause for a second. While she talks you are not heard. Your words ch
 | **Safety latch** | The one piece of code every action passes through (`lucent/latch.py`) |
 | **Locked / latched** | Only "hand off to a human" is possible, for the rest of the call. Nothing reopens it |
 | **Handoff** | A person takes the call |
-| **Red flag** | `no_response` (8 s silent after a question) and `sudden_calm` (anger, then much quieter calm) are shown and block pressure, without locking. `crying` would lock; it is switched off while it is tested |
+| **Red flag** | `sudden_calm` (anger, then much quieter calm) is shown and blocks pressure, without locking. `no_response` (8 s silent after a question) is only noted. `crying` locks: crying hands off through the crying add-on (adult crying, 2 speaking seconds in a row) |
 | **Pressure action** | "Push for payment today", "warn about consequences". Needs 3 calm readings in a row at 70% or more, and never for a vulnerable borrower |
 | Other actions | Continue, slow down and empathise, offer restructuring, hand off |
 | **Action ladder** | Suggests slowing down, then restructuring if tension lasts. It can only suggest |
@@ -190,7 +190,7 @@ Speak, then pause for a second. While she talks you are not heard. Your words ch
 | **Escalation (bar)** | The distressed probability |
 | **m** | Factor on the distressed probability. Lower means fewer handoffs |
 | **Engine** | Which encoder and model the server runs |
-| **Speech recognition** | Whisper turning speech into text, only for Ava's reply |
+| **Speech recognition** | Sarvam (or Whisper, offline) turning speech into text, only for Ava's reply |
 | **Intent** | What the words ask for: a person, more time, "cannot pay" and so on |
 | **emotion2vec+** | Pretrained speech-emotion network used as the encoder |
 | **WavLM** | The encoder of the older v1 model |

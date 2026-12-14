@@ -10,7 +10,7 @@ Demo grade: one laptop, basic tests, no database or login. A task is done when i
 
 - **Words never reach the safety path.** Speech recognition is only for what Ava says back. The state, reading and latch keep using sound alone, and a test proves it.
 - **The latch controls Ava.** She says a pressure line only when the latch allows it. "Pressure more" is a request that can be refused; "calm down" is always allowed.
-- **Fixed lines, no language model.** A small intent matcher picks from the sales lines. A language model can be added behind the same interface later.
+- **A language model reads each reply** (13 Dec; it replaced the keyword matcher): one label per reply, then plain rules pick the line.
 - **Recognition:** Whisper small through `transformers` (already installed), on the GPU when there is one. It runs after each turn, outside the 500 ms update budget.
 - **The browser holds the microphone** and streams to the API. The container then needs no audio device, and a real phone line can connect to the same socket later.
 - **API:** FastAPI and uvicorn replace `http.server`, keeping today's record shape. The old server goes only once the desk and dev page work on the new one.

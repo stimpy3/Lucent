@@ -1,12 +1,13 @@
 """The results table: every clip goes through the same `Call` the live system uses.
 
     python scripts/evaluate.py --engine e2v-base --cpu               # validation: run as often as needed
-    python scripts/evaluate.py --engine e2v-gru --split test --final # the locked test set, ONCE
+    python scripts/evaluate.py --engine e2v-gru --split test --part 1 --final   # locked test, quarter 1, ONCE
+    (parts 1-4 come from data/test_parts.csv, made once by scripts/make_test_parts.py; each part runs once)
 
 Reads data/splits.csv (and data/feats/audeering.csv for arousal/valence, data/phone_copies.csv for
 noisy phone copies, both optional). Writes results/results_<split>.json and prints a table. A row whose
-data or method does not exist reads "not attempted". The test split needs --final and refuses to run
-twice: it is never used to choose anything.
+data or method does not exist reads "not attempted". The test split needs --final and a --part (1-4), and each
+part refuses to run twice: it is never used to choose anything.
 """
 import argparse
 import csv
@@ -45,11 +46,24 @@ def read(path):
     return list(csv.DictReader(open(path, encoding="utf-8"))) if path.exists() else []
 
 
-def evaluate(det, data, split, limit=0, copy=None):
+def people_in_part(data, part):
+    """(dataset, speaker) pairs of one test part, from data/test_parts.csv."""
+    rows = read(data / "test_parts.csv")
+    if not rows:
+        sys.exit("data/test_parts.csv is missing: run scripts/make_test_parts.py once.")
+    from lucent.testcalls import EXCLUDED_FROM_TEST      # BhavVani dropped from the test on 12 Dec
+    return {(r["dataset"], r["speaker"]) for r in rows
+            if r["part"] == str(part) and r["dataset"] not in EXCLUDED_FROM_TEST}
+
+
+def evaluate(det, data, split, limit=0, copy=None, part=None):
     """Scores every clip of `split` (in the given phone copy). Returns a list of per-clip rows."""
     phone = {p["path"]: p["phone_path"] for p in read(data / "phone_copies.csv") if p["copy"] == copy}
     rows = [r for r in read(data / "splits.csv")
             if r["split"] == split and r["dataset"] not in SKIP and r["state"] in MODEL_STATES]
+    if part:
+        keep = people_in_part(data, part)
+        rows = [r for r in rows if (r["dataset"], r["speaker"]) in keep]
     if limit:
         rows = rows[:: max(1, len(rows) // limit)][:limit]
     out = []
@@ -80,11 +94,11 @@ def by_group(clips, key):
     return {g: scores([c for c in clips if c[key] == g]) for g in groups} if len(groups) > 1 else NOT_ATTEMPTED
 
 
-def table(det, data, split, limit=0):
-    results = {"split": split, "engine": det.name, "device": det.dev, "m": det.m}
+def table(det, data, split, limit=0, part=None):
+    results = {"split": split, "part": part, "engine": det.name, "device": det.dev, "m": det.m}
     by_noise, clean = {}, []
     for name, copy in NOISE.items():
-        clips = evaluate(det, data, split, limit, copy)
+        clips = evaluate(det, data, split, limit, copy, part)
         by_noise[name] = scores(clips) if clips else NOT_ATTEMPTED
         if name == "clean":
             clean = clips
@@ -117,19 +131,22 @@ def main():
     ap.add_argument("--cpu", action="store_true")
     ap.add_argument("--split", choices=["val", "test"], default="val")
     ap.add_argument("--final", action="store_true", help="really run the locked test set")
+    ap.add_argument("--part", type=int, choices=[1, 2, 3, 4], help="test only: which quarter of the test people")
     ap.add_argument("--limit", type=int, default=0, help="a spread of this many clips, for a quick look")
     ap.add_argument("--data", type=Path, default=ROOT / "data")
     ap.add_argument("--out", type=Path, default=ROOT / "results")
     a = ap.parse_args()
-    out = a.out / f"results_{a.split}.json"
-    if a.split == "test" and (not a.final or a.limit or out.exists()):
-        sys.exit("The test set is run once, whole, with --final. "
+    out = a.out / (f"results_test_part{a.part}.json" if a.split == "test" else f"results_{a.split}.json")
+    if a.split == "test" and (not a.final or a.limit or not a.part or out.exists()):
+        sys.exit("A test quarter is run once, whole, with --part N --final. "
                  + (f"It already ran: {out}" if out.exists() else "Nothing was run."))
+    if a.split != "test" and a.part:
+        sys.exit("--part is for the test split only.")
     det = make_detector(a.engine, a.model, "cpu" if a.cpu else None)
     if a.m is not None:
         det.m = a.m
     started = time.time()
-    results = table(det, a.data, a.split, a.limit)
+    results = table(det, a.data, a.split, a.limit, a.part)
     results["seconds_taken"] = round(time.time() - started)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(results, indent=1), encoding="utf-8")

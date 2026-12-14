@@ -61,7 +61,7 @@ export function useDevSession() {
   useEffect(() => stop, [stop]);
 
   const start = useCallback(
-    async (pushy: boolean, vulnerable: boolean) => {
+    async (pushy: boolean, vulnerable: boolean, borrower?: string) => {
       stop();
       const id = run.current;
       setRunning(true);
@@ -121,6 +121,7 @@ export function useDevSession() {
         const flags = new URLSearchParams();
         if (pushy) flags.set('pushy', '1');
         if (vulnerable) flags.set('vulnerable', '1');
+        if (borrower) flags.set('borrower', borrower);
         const info = await post<DevEngine & { id: string }>(`calls?${flags}`);
         if (id !== run.current) return;
         callId.current = info.id;
@@ -134,9 +135,10 @@ export function useDevSession() {
   );
 
   /** Plays one of the agent's lines. After a question, the backend is told silence now counts. */
-  const say = useCallback(async (url: string, id: string, asks: boolean) => {
+  const say = useCallback(async (url: string, id: string, asks: boolean, speed = 1) => {
     player.current?.pause();
     const audio = new Audio(url);
+    audio.defaultPlaybackRate = speed;
     player.current = audio;
     muted.current = true;
     setSpeaking(id);

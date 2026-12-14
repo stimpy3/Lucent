@@ -1,0 +1,155 @@
+import { ActionLadder } from '@/components/Talk/ActionLadder';
+import { CallFlow, type Flow } from '@/components/Talk/CallFlow';
+import { Card, CardBody, CardHeader } from '@/components/ui/Card/Card';
+import type { DevRecord } from '@/lib/dev/types';
+import { STATES } from '@/lib/states';
+
+/** The model's three outputs, in order, with their colours. Stressed and resigned are rules, not scores. */
+const OUTPUTS = [
+  { name: 'calm', colour: 'var(--color-accent-strong)' },
+  { name: 'angry', colour: 'var(--color-alert)' },
+  { name: 'distressed', colour: '#d13b3b' },
+];
+const W = 300;
+const H = 90;
+
+/** What the models say while the call goes on, second by second. */
+export function TalkPanel({
+  records,
+  flow,
+  now,
+  running,
+  pressure,
+  onPressure,
+}: {
+  records: DevRecord[];
+  flow: Flow | null;
+  now: string;
+  running: boolean;
+  pressure: boolean;
+  onPressure: (on: boolean) => void;
+}) {
+  const latest = records.at(-1);
+  // The first 2 spoken seconds act on nothing (the backend marks them), so they are not shown either.
+  const heard = records.findLast((r) => r.speech && r.reading && !r.warming);
+  const scores = heard?.trace?.p_scaled ?? heard?.p;
+  const allowed = records.findLast((r) => r.allowed)?.allowed;
+  // The one state shown on top: crying first, then a rule (stressed, resigned), then the model's.
+  // Crying comes from the sound tagger, not from the three scores, so it moves none of the lines.
+  // A spoken second carries the flag in its reading; a silent one on the record.
+  const cried = (r: DevRecord) => (r.reading?.red_flag ?? r.red_flag) === 'crying';
+  const crying = records.slice(-5).some(cried);
+  const state = heard?.brief?.state ?? heard?.reading?.state;
+  const own = OUTPUTS.findIndex((o) => o.name === state);
+  const top = crying
+    ? { label: 'Crying', colour: OUTPUTS[2].colour, score: null }
+    : state
+      ? {
+          label: STATES[state].label,
+          colour: OUTPUTS[own]?.colour,
+          score: own < 0 ? null : (scores?.[own] ?? null),
+        }
+      : null;
+  // One line per output over the whole call; a silent second leaves a gap.
+  const seconds = records.at(-1)?.t ?? 1;
+  const at = (t: number) => 3 + ((t - 1) / Math.max(seconds - 1, 1)) * (W - 6);
+  const line = (k: number) => {
+    let path = '';
+    let drawing = false;
+    for (const r of records) {
+      const v = r.speech && !r.warming ? (r.trace?.p_scaled ?? r.p)?.[k] : undefined;
+      const x = at(r.t);
+      if (v !== undefined)
+        path += `${drawing ? 'L' : 'M'}${x.toFixed(1)} ${(H - 3 - v * (H - 6)).toFixed(1)}h0`;
+      drawing = v !== undefined;
+    }
+    return path;
+  };
+
+  return (
+    <aside
+      aria-label="What the models say"
+      className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto [scrollbar-width:none]"
+    >
+      <CallFlow flow={flow} now={now} />
+
+      <div className="grid grid-cols-2 items-start gap-3">
+        <Card>
+          {/* The circle takes the colour of the state; stressed and resigned, which are rules, are dark grey. */}
+          <CardHeader
+            icon="voice"
+            title="How you sound"
+            subtitle="From the voice only, never the words"
+            iconClass={top ? 'text-surface' : undefined}
+            iconStyle={top ? { backgroundColor: top.colour ?? 'var(--color-ink-subtle)' } : undefined}
+            pulse={top?.label}
+          />
+          <CardBody>
+            <p className="text-2xl font-bold" style={{ color: top?.colour }}>
+              {top ? top.label : 'Nothing heard yet'}
+              {top?.score != null && (
+                <span className="ml-2 font-mono text-base">{Math.round(top.score * 100)}%</span>
+              )}
+            </p>
+            <ul className="flex flex-col gap-1">
+              {OUTPUTS.map((o, i) => (
+                <li
+                  key={o.name}
+                  className="flex justify-between text-xs font-semibold"
+                  style={{ color: o.colour }}
+                >
+                  <span className="capitalize">● {o.name}</span>
+                  <span className="font-mono">{scores ? `${Math.round(scores[i] * 100)}%` : '–'}</span>
+                </li>
+              ))}
+            </ul>
+            {records.some(cried) && (
+              <p className="text-2xs font-semibold" style={{ color: OUTPUTS[2].colour }}>
+                ┆ Crying heard: a separate sound detector, so the lines do not move.
+              </p>
+            )}
+            <svg
+              viewBox={`0 0 ${W} ${H}`}
+              className="w-full rounded-md bg-surface-soft"
+              role="img"
+              aria-label="Calm, angry and distressed over the call, with the seconds crying was heard"
+            >
+              {records.filter(cried).map((r) => (
+                <line
+                  key={r.t}
+                  x1={at(r.t)}
+                  x2={at(r.t)}
+                  y1={0}
+                  y2={H}
+                  stroke={OUTPUTS[2].colour}
+                  strokeWidth={2}
+                  strokeDasharray="4 3"
+                />
+              ))}
+              {OUTPUTS.map((o, k) => (
+                <path
+                  key={o.name}
+                  d={line(k)}
+                  fill="none"
+                  stroke={o.colour}
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                />
+              ))}
+            </svg>
+          </CardBody>
+        </Card>
+
+        <ActionLadder
+          current={latest?.action ?? null}
+          allowed={allowed}
+          calmRun={latest?.trace?.latch.calm_run ?? 0}
+          lockedBy={latest?.latched ? (latest.reason ?? 'a person takes over') : null}
+          running={running}
+          pressure={pressure}
+          onPressure={onPressure}
+        />
+      </div>
+    </aside>
+  );
+}

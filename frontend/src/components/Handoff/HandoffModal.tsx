@@ -5,12 +5,15 @@ import { Icon } from '@/components/ui/Icon/Icon';
 import { Modal } from '@/components/ui/Modal/Modal';
 import { StateTag } from '@/components/ui/StateTag/StateTag';
 import { borrowerOf, callerInitials, callerName, clock } from '@/lib/desk';
+import { blockedActions, opener, timeline } from '@/lib/handoff-brief';
 import { rupees } from '@/lib/format';
 import type { Handoff } from './use-handoff';
 
 export function HandoffModal({ handoff }: { handoff: Handoff }) {
   const { call, alsoWaiting } = handoff;
   const borrower = borrowerOf(call);
+  const stretches = timeline(call).slice(-6);
+  const blocked = blockedActions(call);
 
   return (
     <Modal className="max-w-140">
@@ -44,6 +47,31 @@ export function HandoffModal({ handoff }: { handoff: Handoff }) {
         </div>
 
         <p className="rounded-md bg-surface-soft px-2.5 py-2 text-body leading-snug">Why: {call.reason}.</p>
+
+        {stretches.length > 0 && (
+          <div>
+            <h3 className="mb-1.5 text-xs font-bold text-muted">How the voice went</h3>
+            <ol className="flex flex-wrap gap-1.5">
+              {stretches.map((s) => (
+                <li key={s.from} className="flex items-center gap-1.5 font-mono text-xs">
+                  {clock(s.from)}
+                  <StateTag state={s.state} />
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+
+        {blocked.never.length > 0 && (
+          <p className="text-body leading-snug">
+            <b>Blocked:</b> {blocked.never.join(', ')}.
+            {blocked.tried.map((b) => ` Ava tried to ${b.what} at ${clock(b.at)} and was stopped.`)}
+          </p>
+        )}
+
+        <p className="rounded-md bg-surface-soft px-2.5 py-2 text-body leading-snug">
+          <b>You could start with:</b> “{opener(call)}”
+        </p>
 
         {borrower && (
           <div className="flex flex-wrap gap-1.5">

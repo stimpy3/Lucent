@@ -1,0 +1,96 @@
+{
+ "split": "test",
+ "part": 4,
+ "engine": "emotion2vec+ features + our GRU (calls_e2v_s42)",
+ "device": "cuda",
+ "m": 0.4,
+ "overall": {
+  "clips": 810,
+  "uar": 0.557,
+  "distress_recall_at_5pct_false_alarm": 0.506,
+  "cut": 0.097
+ },
+ "ccc_arousal_vs_audeering": 0.814,
+ "ccc_valence_vs_audeering": 0.476,
+ "latency_ms": {
+  "median": 33,
+  "p95": 45,
+  "updates": 2264
+ },
+ "by_noise": {
+  "clean": {
+   "clips": 810,
+   "uar": 0.557,
+   "distress_recall_at_5pct_false_alarm": 0.506,
+   "cut": 0.097
+  },
+  "phone": {
+   "clips": 810,
+   "uar": 0.524,
+   "distress_recall_at_5pct_false_alarm": 0.38,
+   "cut": 0.187
+  },
+  "phone 20 dB": {
+   "clips": 810,
+   "uar": 0.508,
+   "distress_recall_at_5pct_false_alarm": 0.286,
+   "cut": 0.267
+  },
+  "phone 10 dB": {
+   "clips": 810,
+   "uar": 0.483,
+   "distress_recall_at_5pct_false_alarm": 0.192,
+   "cut": 0.389
+  }
+ },
+ "by_gender": {
+  "F": {
+   "clips": 292,
+   "uar": 0.509,
+   "distress_recall_at_5pct_false_alarm": 0.536,
+   "cut": 0.101
+  },
+  "M": {
+   "clips": 508,
+   "uar": 0.581,
+   "distress_recall_at_5pct_false_alarm": 0.505,
+   "cut": 0.085
+  }
+ },
+ "by_dataset_language": {
+  "crema-d": {
+   "clips": 272,
+   "uar": 0.505,
+   "distress_recall_at_5pct_false_alarm": 0.473,
+   "cut": 0.102
+  },
+  "emota": {
+   "clips": 234,
+   "uar": 0.349,
+   "distress_recall_at_5pct_false_alarm": 0.237,
+   "cut": 0.153
+  },
+  "maserc": {
+   "clips": 10,
+   "uar": 0.667,
+   "distress_recall_at_5pct_false_alarm": 1.0,
+   "cut": 0.008
+  },
+  "ravdess": {
+   "clips": 44,
+   "uar": 0.717,
+   "distress_recall_at_5pct_false_alarm": 0.625,
+   "cut": 0.043
+  },
+  "subesco": {
+   "clips": 250,
+   "uar": 0.77,
+   "distress_recall_at_5pct_false_alarm": 0.75,
+   "cut": 0.035
+  }
+ },
+ "by_age_band": "not attempted",
+ "matched_text_vs_text_only": "not attempted",
+ "word_probe": "not attempted",
+ "seconds_taken": 351
+}

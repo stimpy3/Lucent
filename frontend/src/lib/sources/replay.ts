@@ -35,7 +35,7 @@ function segmentAt(script: ReplayScript, t: number) {
 /** P(calm, angry, distressed) as the model would put it for a scripted state. */
 function probabilities({ state, confidence }: Segment): [number, number, number] {
   const rest = (1 - confidence) / 2;
-  const index = state === 'angry' ? 1 : state === 'distressed' || state === 'resigned' ? 2 : 0;
+  const index = state === 'angry' ? 1 : state === 'distressed' ? 2 : 0;
   const p: [number, number, number] = [rest, rest, rest];
   p[index] = confidence;
   return p;
@@ -73,8 +73,10 @@ export function advanceReplay(call: ReplayCall): ReplayCall {
     const turn = closingTurn(call.records, t - 1);
     record = { t, speech: false, action: null, latched: guard.latched, turn };
   } else {
+    // As in the backend: stressed and resigned are shown, while the latch hears the model (calm).
+    const rule = segment.state === 'stressed' || segment.state === 'resigned';
     const reading = {
-      state: segment.state,
+      state: rule ? ('calm' as const) : segment.state,
       confidence: segment.confidence,
       audio_ok: true,
       red_flag: segment.redFlag,
@@ -90,6 +92,7 @@ export function advanceReplay(call: ReplayCall): ReplayCall {
       arousal: segment.arousal,
       valence: segment.valence,
       reading,
+      brief: rule ? { state: segment.state, why: '' } : undefined,
       action: result.decision.action,
       allowed: [...result.decision.allowed],
       latched: result.decision.latched,

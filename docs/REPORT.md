@@ -16,9 +16,9 @@ Public datasets only: CREMA-D, RAVDESS, BhavVani, Hindi SER, Basis, MaSERC, SUBE
 
 ## 3. Approach
 
-Every second, the last 3 s are cut to telephone quality and passed to a pretrained speech-emotion encoder (emotion2vec+), then to our small GRU, which remembers the call and gives probabilities for calm, angry and distressed plus arousal and valence. The distressed probability is scaled by a factor `m`. Checks skip poor audio and note red flags (no answer to a question, sudden calm after anger; crying is off). An action ladder proposes; the latch decides.
+Every second, the last 3 s are cut to telephone quality and passed to a pretrained speech-emotion encoder (emotion2vec+), then to our small GRU, which remembers the call and gives probabilities for calm, angry and distressed plus arousal and valence. The distressed probability is scaled by a factor `m`. Checks skip poor audio and note red flags (no answer to a question, sudden calm after anger; a crying add-on raises the crying flag, and a sigh or breathing tips raised distress over). An action ladder proposes; the latch decides.
 
-The latch closes after 2 bad readings of 3 (distressed or unsure), a crying flag (off for now) or 10 s of poor audio. Resigned, sudden calm and silence after a question block pressure without closing it. Closed, only a handoff is possible, and nothing reopens it. Pressure needs 3 calm, confident readings and is never allowed for a vulnerable borrower. Any error closes it.
+The latch closes after 2 bad readings of 3 (distressed or unsure), a crying flag or 10 s of poor audio. Stressed and resigned are indicators only; sudden calm blocks pressure without closing it; silence after a question is only recorded. Closed, only a handoff is possible, and nothing reopens it. Pressure needs 3 calm, confident readings and is never allowed for a vulnerable borrower. Any error closes it.
 
 For spoken calls, Whisper transcribes each finished turn so the agent can answer with a fitting fixed line. The words choose the line only; they never reach the model or the latch, and a test checks this.
 

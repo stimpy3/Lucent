@@ -38,8 +38,14 @@ describe('latch', () => {
     expect(decisions.slice(3).every((d) => !d.allowed.includes(PUSH))).toBe(true);
   });
 
-  it('notes sudden calm and no response without latching', () => {
-    for (const red_flag of ['sudden_calm', 'no_response']) {
+  it('lets silence after a question change nothing', () => {
+    const silence = { state: null, red_flag: 'no_response' };
+    const { decisions } = run([calm, calm, calm, silence, silence]);
+    expect(decisions.slice(3).every((d) => d.allowed.includes(PUSH))).toBe(true);
+  });
+
+  it('notes sudden calm without latching', () => {
+    for (const red_flag of ['sudden_calm']) {
       const { guard, decisions } = run([calm, calm, calm, { ...calm, red_flag }]);
       expect(guard.latched).toBe(false);
       expect(decisions[3].reason).toContain(`${red_flag} noted`);

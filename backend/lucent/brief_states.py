@@ -7,15 +7,15 @@ Brief's 7 states -> our 5 (decided 6 Dec, docs/ARCHITECTURE.md):
 
 STATUS: first version, for the dashboard. The thresholds below are starting values from the
 section 4 definitions, NOT tuned on validation data yet, and no human labels exist to score them.
-Both go to the latch (10 Dec): either one blocks pressure. Resigned is shown but does not lock the
-call; whether it should is undecided (lucent/latch.py, LOCKING_STATES). The thresholds are untuned.
+Both go to the latch (10 Dec): either one blocks pressure. Resigned is shown but never locks the
+call (decided 12 Dec; lucent/latch.py, LOCKING_STATES). The thresholds are untuned.
 """
 from collections import deque
 
 import numpy as np
 
-BASELINE_S = 15          # speaking seconds that define the borrower's own normal
-BASELINE_PARTS = 3       # ... split into 3 parts of 5 s; the odd part out is dropped (majority of 3)
+BASELINE_S = 6           # speaking seconds that define their normal (15 until 13 Dec: calls are too short)
+BASELINE_PARTS = 3       # ... split into 3 parts of 2 s; the odd part out is dropped (majority of 3)
 STRESS_AROUSAL_UP = 0.15  # arousal this far above their normal (−1..+1 scale)
 STRESS_VALENCE_MAX = 0.05  # mood neutral or below
 RESIGN_AROUSAL_DOWN = 0.15  # arousal this far below their normal ...
@@ -26,7 +26,7 @@ STRESS_AVG_S, RESIGN_AVG_S = 3, 5  # averaged over the last N speaking seconds
 def majority_of_parts(values, parts=BASELINE_PARTS, avg=np.mean):
     """Split the baseline seconds into `parts` equal parts, summarise each, drop the part that
     disagrees most with the others, and average the parts that agree (2 of 3).
-    So one odd 5 s stretch (a shout, a cough fit, a quiet aside) cannot shift the borrower's normal."""
+    So one odd 2 s stretch (a shout, a cough fit, a quiet aside) cannot shift the borrower's normal."""
     vals = np.array([avg(c) for c in np.array_split(np.asarray(values, float), parts)])
     mid = np.median(vals)
     keep = np.argsort(np.abs(vals - mid))[:parts - 1]          # drop the 1 farthest from the middle
@@ -52,7 +52,7 @@ class BriefStates:
         self.recent.append((arousal, valence, speech_db))
         if model_state != "calm":          # trained states win: angry / distressed come from the model
             return {"state": model_state, "why": "model", "baseline_s": BASELINE_S}
-        if self.base is None:              # computed once, when the 15 s are in
+        if self.base is None:              # computed once, when the baseline is in
             self.base = (majority_of_parts(self.base_a),
                          majority_of_parts(self.base_db, avg=np.median))
         ba, bdb = self.base

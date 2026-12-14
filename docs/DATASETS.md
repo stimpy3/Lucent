@@ -40,6 +40,15 @@ No team recordings: the team decided on 6 Dec not to record itself. Demo audio c
 
 The Kaggle details sheet holds actors' names: never copy them into docs, code or slides.
 
+Added 12 Dec, **test only, after the locked test** (unheard-language checks; results in HOW_IT_WORKS.md section 14). Never trained on.
+
+| Set | What was used | Licence |
+|---|---|---|
+| Kannada emotional speech (Zenodo 6345107) | 216 clips, 6 adults (3 F, 3 M); ages 10–12 excluded | CC BY 4.0 |
+| Basis Global Emotions, Gujarati, Punjabi, Telugu | single clips only: too few per person for calls | Basis Data License 1.0 |
+| EmoDB (German, acted) | 10 actors, 535 clips | listed as CC0 by audeering (v2.0); the original download carries no formal licence |
+| CaFE (Canadian French, acted; Zenodo 1478765) | 11 actors (actor 07, aged 15, excluded) | CC BY-NC-SA 4.0 (non-commercial) |
+
 ## 2. Data rules
 
 - Split by speaker. No speaker appears in two of train, validation and test (section 4).
@@ -170,6 +179,20 @@ Rules for every licensed dataset: never put data or weights trained on licensed 
 | EMNS, Emozionalmente, EmoGator, ESCorpus-PE | Single speaker, Italian, no cry/sigh category, or Spanish |
 | Rasa, other languages | Only 2 speakers per language. Only if a third language is attempted; fetch one language at a time (full set is 388 GB) |
 
+### Search for real, labelled collection-call audio (13 Dec)
+
+Looked for real debt-collection or finance calls, labelled with our states, in Indian languages. **Found none we can use.** A web search, not a full survey: absence here is not proof.
+
+| Found | What it is | Why we can't use it |
+|---|---|---|
+| CC-Debt ([Martín-Doñas et al. 2024](https://aclanthology.org/2024.icnlsp-1.14.pdf)) | Real **Spanish** debt-collection calls, 30.5 h labelled (emotion, arousal, valence), from a company | The paper gives no release or request route |
+| [MeghanaKap/speech-to-speech-collections](https://huggingface.co/datasets/MeghanaKap/speech-to-speech-collections) | Real **Hindi/Hinglish** collection-bot calls (176), call outcomes (promise, refuse, dispute) | No emotion labels; gated, "internal research on speech-to-speech models" only; publisher not named |
+| NSED ([Abhishek & Bhattacharyya 2023](https://arxiv.org/abs/2308.03150)) | Real Hindi-English customer-care calls (car servicing), emotion + arousal/valence | Paper says it "remains a proprietary dataset" |
+| CusEmo ([Feng & Devillers 2023](https://arxiv.org/abs/2310.02281)) | Real French call-centre calls, arousal/valence | Not public |
+| [AxonData](https://huggingface.co/datasets/AxonData/multilingual-call-center-speech-dataset) call-centre sets | Sold call audio, some finance | Cards list no emotion labels |
+
+None has calm / angry / distressed / stressed / resigned together. Open routes: ask Perfios for sample calls; record our own consented role-play collection calls over a real phone line and label them by ear (still acted, but the right domain and channel).
+
 ## 8. Citations
 Cite every dataset above that is used, in the report and on a credits slide.
 
@@ -199,6 +222,7 @@ Every data problem we hit, what we did, and whether it is fixed. Numbers are mea
 | Acted emotion is stronger than real emotion | | Test on natural speech at the locked test (OMG-Emotion, Svarah for false alarms) | Partly |
 | Studio audio, but real calls are phone audio | | Phone simulation (8 kHz, phone band, G.711/AMR-NB codec, noise from the clip's own split) | Fixed (simulated, not real phone lines) |
 | Each recording set sounds different (studio, microphone) | | Not measured on its own. Possible that some of the language gap is a studio gap | Open, hypothesis |
+| **BhavVani test labels are unreliable** | 12 Dec, after test quarter 1. Sohan listened to `b4`'s clips: movie-clip style, loud and over-acted, random music and sound effects, clips cut mid-word, a single word labelled distressed. Of `b4`'s 570 "calm" clips, 410 are original label "enjoyment" (happy), only 160 neutral, and we file enjoyment under calm | **Dropped from the locked test entirely (both test people).** Decided after seeing quarter 1, for data quality, not for the score: quarter 1 shown with and without it (PLAN.md). Not yet checked: whether the same labels hurt training (BhavVani is in training) | Open |
 
 ### Practice calls (made from clips)
 | Challenge | What we did | Status |

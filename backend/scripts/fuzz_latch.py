@@ -83,7 +83,8 @@ def check_call(steps):
             bad_run = bad_run + 1 if w.bad_audio else 0
         if not (w.bad_audio or w.silent):
             recent = (recent + [w.state in LOCKING_STATES or w.state is None])[-3:]
-        calm_hist = (calm_hist + [w.state == "calm" and w.confidence >= 0.7 and not w.red_flag])[-3:]
+        if not w.silent:
+            calm_hist = (calm_hist + [w.state == "calm" and w.confidence >= 0.7 and not w.red_flag])[-3:]
         try:
             d = g.step(reading, req)
         except Exception as e:  # noqa: BLE001

@@ -18,7 +18,7 @@ export const STAGES = {
   },
   tagger: {
     title: 'Sound tagger',
-    info: 'A separate model that listens for crying, sighs, coughs and similar sounds. It does not change the emotion reading. Crying does not yet raise a red flag.',
+    info: 'A separate model that listens for crying, sighs, coughs and similar sounds. Adult crying raises a red flag, and a sigh or heavy breathing tips raised distress over.',
   },
   encoder: {
     title: 'Speech encoder features',
@@ -50,7 +50,7 @@ export const STAGES = {
   },
   brief: {
     title: 'Rules for stressed and resigned',
-    info: 'Compares energy, mood and loudness with this speaker’s own first 15 speaking seconds. Resigned and stressed block pressure; neither locks the call. The thresholds are not tuned yet.',
+    info: 'Compares energy, mood and loudness with this speaker’s own first 6 speaking seconds. Both are shown only and change no action. The thresholds are not tuned yet.',
   },
   ladder: {
     title: 'Action ladder',

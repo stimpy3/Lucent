@@ -1,5 +1,5 @@
 export const BRAND = {
-  name: 'JP Mohan',
+  name: 'Lucent',
   product: 'AI call desk',
 };
 

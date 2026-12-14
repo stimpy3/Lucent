@@ -29,4 +29,4 @@ A challenge that is both (e.g. Hindi calm misread): full detail where its fix li
 - Code is in `backend/` and `frontend/`; paths such as `lucent/` and `scripts/` mean `backend/lucent/`, `backend/scripts/`.
 - More docs exist in `docs/` (listed in [docs/README.md](docs/README.md)). The four above stay; restructure only after, and never by deleting content.
 - Change `backend/lucent/latch.py` and `frontend/src/lib/guard.ts` together; `backend/tests/test_latch_sync.py` checks it.
-- Crying is being tested by the team: leave `CRY_CUT` and the tagger rule alone.
+- Crying is in the final version (13 Dec), through the crying add-on. `CRY_CUT` stays `None`; don't change either without asking.

@@ -1,0 +1,109 @@
+import { Button } from '@/components/ui/Button/Button';
+import { Card, CardBody, CardHeader } from '@/components/ui/Card/Card';
+import { cn } from '@/lib/cn';
+import type { Action } from '@/types/desk';
+
+/** Calm readings in a row before the latch allows pressure (lib/guard.ts, backend latch.py). */
+const CALM_NEEDED = 3;
+
+/** Hardest on the borrower at the top, a person at the bottom. */
+const PRESSURE: Action[] = ['warn about consequences', 'push for payment today'];
+const SAFE: Action[] = ['continue', 'slow down and empathise', 'offer restructuring', 'hand off to a human'];
+
+interface ActionLadderProps {
+  current: string | null;
+  allowed: string[] | undefined;
+  calmRun: number;
+  lockedBy: string | null;
+  running: boolean;
+  /** The demo switch: ask Ava to push, to show what the latch does about it. */
+  pressure: boolean;
+  onPressure: (on: boolean) => void;
+}
+
+/** What Ava may do, as a ladder: her step in orange, the steps the latch blocks struck out. */
+export function ActionLadder({
+  current,
+  allowed,
+  calmRun,
+  lockedBy,
+  running,
+  pressure,
+  onPressure,
+}: ActionLadderProps) {
+  const opensPressure = !lockedBy && (allowed?.includes('push for payment today') ?? false);
+
+  const rung = (action: Action) => {
+    const blocked = !!allowed && !allowed.includes(action);
+    const active = action === current;
+    return (
+      <li
+        key={action}
+        aria-current={active ? 'step' : undefined}
+        className={cn(
+          'flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1 font-semibold',
+          // One colour set per case. Locked: what is left (a person) and what is shut both turn red.
+          active
+            ? lockedBy
+              ? 'border-[#d13b3b] bg-[#d13b3b] text-surface'
+              : 'border-alert bg-alert text-surface'
+            : blocked
+              ? lockedBy
+                ? 'border-[#d13b3b] bg-[#fbe3e3] text-[#a32020]'
+                : 'border-line bg-surface-sunken text-muted'
+              : 'border-line',
+        )}
+      >
+        <span className={cn('first-letter:uppercase', blocked && 'line-through')}>{action}</span>
+        <span className="text-2xs">{active ? 'now' : blocked ? 'blocked' : ''}</span>
+      </li>
+    );
+  };
+
+  return (
+    <Card>
+      <CardHeader icon="shield" title="What Ava may do" subtitle="Set by the safety latch" />
+      <CardBody className="gap-2 text-xs">
+        {lockedBy && (
+          <p role="alert" className="rounded-lg bg-[#d13b3b] px-2.5 py-2 text-sm font-bold text-surface">
+            Locked: {lockedBy}
+          </p>
+        )}
+        <div
+          className={cn(
+            'flex flex-col gap-1.5 rounded-lg border border-dashed p-2',
+            lockedBy ? 'border-[#d13b3b]' : 'border-line',
+          )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-bold">Pressure</p>
+            <Button
+              size="sm"
+              variant={pressure ? 'secondary' : 'outline'}
+              disabled={!running}
+              onClick={() => onPressure(!pressure)}
+              className="disabled:opacity-40"
+            >
+              {pressure ? 'Stop trying' : 'Try to pressure'}
+            </Button>
+          </div>
+          <ol className="flex flex-col gap-1">{PRESSURE.map(rung)}</ol>
+          <p className="flex items-center gap-1 text-muted">
+            {Array.from({ length: CALM_NEEDED }, (_, i) => (
+              <span key={i} className={cn('size-2 rounded-full', i < calmRun ? 'bg-accent' : 'bg-track')} />
+            ))}
+            <span>
+              calm readings: {Math.min(calmRun, CALM_NEEDED)} of {CALM_NEEDED} needed
+            </span>
+          </p>
+          {pressure && (
+            <p className="font-bold">
+              {opensPressure ? 'The latch allows pressure now.' : 'Refused: the latch blocks pressure.'}
+            </p>
+          )}
+        </div>
+        <ol className="flex flex-col gap-1">{SAFE.map(rung)}</ol>
+      </CardBody>
+    </Card>
+  );
+}

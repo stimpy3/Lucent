@@ -11,6 +11,8 @@ export interface DevEngine {
   tagger: boolean;
   /** Name of the speech recogniser, or null when Ava cannot hear words. */
   recognizer: string | null;
+  /** Name of the hosted voice service wording and speaking Ava's replies, or null for the fixed lines. */
+  voice?: string | null;
 }
 
 export interface DevTrace {
@@ -45,6 +47,12 @@ export interface DevTrace {
 export interface DevRecord {
   t: number;
   speech: boolean;
+  /** One of the call's first spoken seconds: read, but it acts on nothing. */
+  warming?: boolean;
+  /** A sigh or breathing heard in the last few spoken seconds. */
+  sound_near?: string;
+  /** Set when that sound made this second read as distressed. */
+  sound_helped?: string;
   skipped?: string;
   red_flag?: string;
   p?: number[];

@@ -24,8 +24,8 @@ const ALERT_NEEDED = 2; // ... and 2 bad ones close the latch
 const CALM_RUN_FOR_ESCALATION = 3;
 const BAD_AUDIO_LIMIT = 10; // poor-audio readings (about seconds) in a row that hand off; to be tested
 
-// What closes the latch by itself. Resigned, sudden calm and no response are left out on purpose: they
-// are shown and block pressure, and whether they lock is undecided.
+// What closes the latch by itself. Resigned, sudden calm and no response are left out on purpose
+// (decided 12 Dec): the first two only block pressure, and silence does nothing.
 const LOCKING_STATES: readonly State[] = ['distressed'];
 const LOCKING_FLAGS: readonly RedFlag[] = ['crying'];
 
@@ -118,7 +118,7 @@ export function stepGuard(guard: Guard, reading: unknown, requested?: Action) {
   if (guard.latched) return handOff(guard, guard.reason);
 
   const { state, confidence, redFlag, unsure, badAudio, silent } = clean(reading);
-  // Poor audio and silence are skipped: they are not bad readings, and neither opens pressure.
+  // Poor audio and silence are skipped: they are not bad readings. Silence changes nothing at all.
   const skipped = badAudio || silent;
   const calm = state === 'calm' && confidence >= ESCALATE_CONFIDENCE && !redFlag;
   const next: Guard = {
@@ -127,7 +127,7 @@ export function stepGuard(guard: Guard, reading: unknown, requested?: Action) {
     recent: skipped
       ? guard.recent
       : [...guard.recent, state === null || LOCKING_STATES.includes(state)].slice(-ALERT_WINDOWS),
-    calmRun: calm ? guard.calmRun + 1 : 0,
+    calmRun: silent ? guard.calmRun : calm ? guard.calmRun + 1 : 0,
   };
 
   if (redFlag && LOCKING_FLAGS.includes(redFlag)) return handOff(next, `red flag: ${redFlag}`);
@@ -140,8 +140,10 @@ export function stepGuard(guard: Guard, reading: unknown, requested?: Action) {
 
   const pressureOpen = next.calmRun >= CALM_RUN_FOR_ESCALATION && !next.vulnerable;
   const allowed = pressureOpen ? [...SAFE_ACTIONS, ...ESCALATION] : SAFE_ACTIONS;
-  let action: Action = state === 'calm' ? 'continue' : 'slow down and empathise';
-  let reason = state === 'calm' ? 'calm' : `${state ?? unsure}: slow down`;
+  // After silence, carry on as before it: 'continue' only if the last thing heard was calm.
+  const settled = silent ? next.calmRun > 0 : state === 'calm';
+  let action: Action = settled ? 'continue' : 'slow down and empathise';
+  let reason = silent ? 'silence' : state === 'calm' ? 'calm' : `${state ?? unsure}: slow down`;
   if (redFlag) reason += `; ${redFlag} noted, not locked`;
 
   // Anything that is not one of the six actions is ignored, as the backend ignores it.
