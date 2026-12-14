@@ -40,6 +40,17 @@ def client():
     return TestClient(create_app(detector()))
 
 
+def hear(client, call, det, distressed_s):
+    """Calm speech, `distressed_s` distressed seconds, calm again long enough to leave the latch's window, a pause."""
+    calm = det.infer
+    send(client, call, audio(3))
+    if distressed_s:
+        det.infer = lambda window, n_new, hidden: (np.array((0.05, 0.05, 0.9)), None, None)
+        send(client, call, audio(distressed_s))
+        det.infer = calm
+    send(client, call, audio(6) + np.zeros(SR, "<f4").tobytes())
+
+
 def start(client, **params):
     return client.post("/calls", params=params).json()["id"]
 
@@ -573,3 +584,14 @@ def test_a_call_from_the_browser_is_not_offered_as_a_phone_call(client):
 
 def test_following_a_call_that_is_gone_says_so(client):
     assert client.get("/calls/nope/follow").status_code == 404
+
+
+@pytest.mark.parametrize("distressed_s, offered", [(0, True), (1, False)])
+def test_no_latest_date_once_distress_has_been_heard(monkeypatch, distressed_s, offered):
+    monkeypatch.setattr(tickets, "sort", lambda said, asked="": ("promise", "next month"))
+    det = detector()
+    c = TestClient(create_app(det, recognizer=Says("I can pay next month"), store=None))
+    call = start(c)
+    hear(c, call, det, distressed_s)
+    answer = c.post(f"/calls/{call}/reply").json()
+    assert answer["line"].startswith("The latest date I can offer is") == offered and not answer["latched"]

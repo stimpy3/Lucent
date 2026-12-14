@@ -43,6 +43,7 @@ def test_trace_shows_every_second_without_changing_the_decision():
     assert all("trace" not in r for r in plain)
     last = records[-1]["trace"]
     assert len(last["frames_db"]) == 10 and last["latch"]["recent_bad"] == [False, False]
+    assert last["latch"]["distress_heard"] is False     # the screens show this; they do not work it out
     assert last["p_scaled"] == [0.9, 0.05, 0.05]
 
 

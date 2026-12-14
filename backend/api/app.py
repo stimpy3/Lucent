@@ -269,7 +269,8 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
             elif not guard.latched:
                 may_ask = "do not ask for money" not in tone.tone and not s.vulnerable     # no asking for a day
                 line, agreed = s.closing.hear(text, asked, may_ask, datetime.now(),
-                                              may_offer_date=tone.action in CARRY_ON and not s.vulnerable)
+                                              may_offer_date=(tone.action in CARRY_ON and not s.vulnerable
+                                                              and not guard.distress_heard))
                 if agreed:
                     s.low_yes = s.low
                 s.low = False
@@ -304,6 +305,8 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
             clip = None if guard.latched else s.unanswered()
         text, ended, words, how, move, day, agreed_words = "", False, None, "fixed line", None, None, False
         state, action = s.heard[0] or "calm", s.action or "continue"       # none yet: still in the first seconds
+        if guard.distress_heard:        # no deadline and no last question from here: as if still slowing down
+            action = matrix.SLOW.value
         if clip is not None:
             with asr_lock:
                 text = ava.hear(clip, talk.lang)

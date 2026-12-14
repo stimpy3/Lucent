@@ -7,7 +7,7 @@ Why a finite walk covers every call:
 - Inputs: `_clean` turns anything into a Window, and `_step` reads only its state, red flag, poor-audio and
   silent marks, and whether confidence reaches ESCALATE_CONFIDENCE. The readings below cover each value of
   each, both sides of both thresholds, and junk. The request is nothing, each Action, or junk.
-- States: latched, vulnerable, the last ALERT_WINDOWS bad/good marks, and two counters. The poor-audio
+- States: latched, vulnerable, distress heard, the last ALERT_WINDOWS bad/good marks, and two counters. The poor-audio
   count stops at BAD_AUDIO_LIMIT because the latch closes there. The calm count grows without limit, but
   `_step` only asks whether it is zero or at least CALM_RUN_FOR_ESCALATION, so it is capped there.
 
@@ -34,14 +34,16 @@ def readings():
 
 
 def key(g):
-    return (g._latched, g._vulnerable, tuple(g._recent), min(g._calm_run, CALM_RUN_FOR_ESCALATION), g._bad_audio_run)
+    return (g._latched, g._vulnerable, tuple(g._recent), min(g._calm_run, CALM_RUN_FOR_ESCALATION), g._bad_audio_run,
+            g._distress_heard)
 
 
 def guard_in(state):
-    latched, vulnerable, recent, calm_run, bad_audio_run = state
+    latched, vulnerable, recent, calm_run, bad_audio_run, distress_heard = state
     g = CallGuard(vulnerable)
     g._recent.extend(recent)
-    for name, value in (("_latched", latched), ("_calm_run", calm_run), ("_bad_audio_run", bad_audio_run)):
+    for name, value in (("_latched", latched), ("_calm_run", calm_run), ("_bad_audio_run", bad_audio_run),
+                        ("_distress_heard", distress_heard)):
         object.__setattr__(g, name, value)
     return g
 
@@ -63,7 +65,9 @@ def test_no_reachable_state_and_no_input_breaks_a_promise():
             if d.latched:
                 assert d.action is Action.HAND_OFF and d.allowed == HANDOFF_ONLY, where
             assert d.action in d.allowed or d.action in (Action.CONTINUE, Action.SLOW_DOWN_EMPATHISE), where
-            if vulnerable or d.latched:
+            # a call already latched is not read again, so it cannot newly hear distress
+            assert g.distress_heard == (before[5] or (not was_latched and window.state == "distressed")), where
+            if vulnerable or d.latched or g.distress_heard:     # once heard, never again
                 assert d.action not in ESCALATION and not d.allowed & ESCALATION, where
             if window.red_flag == "crying":
                 assert d.latched, where

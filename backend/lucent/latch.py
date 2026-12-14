@@ -9,14 +9,16 @@ How it works, in plain words:
 - Every ~1 s the model sends one reading for the last ~3 s of audio: state, confidence,
   audio OK or not, red flag or not.
 - A window is "bad" if it is distressed or unsure (missing, broken, nonsense, low confidence).
-- 2 bad windows out of the last 3 -> the latch closes. A crying red flag closes it at once.
+- 3 bad windows out of the last 5 -> the latch closes. A crying red flag closes it at once.
 - Poor audio is skipped, like silence: it is not a bad window, but no pressure is allowed while it
   lasts. BAD_AUDIO_LIMIT poor windows with no good one between them close the latch.
 - Resigned, sudden calm after anger and silence after a question are noted and shown. They block
   pressure but do not close the latch (whether they should is undecided; see LOCKING_*).
 - Once closed: hand off to a human, every time, until the call ends. Nothing reopens it.
 - Before closing: escalation ("push for payment today", "warn about consequences") is only
-  allowed after 3 calm, confident windows in a row. Angry, stressed or unsure blocks it.
+  allowed after 5 calm, confident windows in a row. Angry, stressed or unsure blocks it.
+- One confident distressed window ends escalation for the rest of the call, however calm they sound
+  afterwards. It does not close the latch, so it adds no handoffs.
 - A borrower recorded as vulnerable never gets an escalation, however calm they sound.
 - Any error inside the guard closes the latch (fail safe). `step` never raises.
 
@@ -109,7 +111,8 @@ def _clean(reading) -> Window:
 class CallGuard:
     """One per call. Create a new one for the next call; there is no reset."""
 
-    __slots__ = ("_latched", "_reason", "_recent", "_calm_run", "_steps", "_vulnerable", "_bad_audio_run")
+    __slots__ = ("_latched", "_reason", "_recent", "_calm_run", "_steps", "_vulnerable", "_bad_audio_run",
+                 "_distress_heard")
 
     def __init__(self, vulnerable=False):
         object.__setattr__(self, "_vulnerable", bool(vulnerable))
@@ -119,11 +122,14 @@ class CallGuard:
         object.__setattr__(self, "_calm_run", 0)
         object.__setattr__(self, "_steps", 0)
         object.__setattr__(self, "_bad_audio_run", 0)
+        object.__setattr__(self, "_distress_heard", False)
 
     def __setattr__(self, name, value):
         # Only the guard's own methods may change its state, and never "un-latch".
         if name == "_latched" and getattr(self, "_latched", False) and value is not True:
             raise AttributeError("the latch cannot be opened")
+        if name == "_distress_heard" and getattr(self, "_distress_heard", False) and value is not True:
+            raise AttributeError("distress, once heard, is not forgotten")
         if name == "_vulnerable":
             raise AttributeError("set when the call starts, never changed")
         object.__setattr__(self, name, value)
@@ -131,6 +137,11 @@ class CallGuard:
     @property
     def latched(self) -> bool:
         return self._latched
+
+    @property
+    def distress_heard(self) -> bool:
+        """Distressed at any time in this call: no escalation from then on."""
+        return self._distress_heard
 
     @property
     def reason(self) -> str:
@@ -156,6 +167,8 @@ class CallGuard:
             return Decision(Action.HAND_OFF, True, self._reason, frozenset({Action.HAND_OFF}))
 
         w = _clean(reading)
+        if w.state in LOCKING_STATES:
+            self._distress_heard = True
         if not w.silent:
             self._bad_audio_run = self._bad_audio_run + 1 if w.bad_audio else 0
         if not (w.bad_audio or w.silent):       # those two are skipped, not counted as bad
@@ -177,7 +190,7 @@ class CallGuard:
 
         # 4) not latched: choose the action
         allowed = {Action.CONTINUE, Action.SLOW_DOWN_EMPATHISE, Action.OFFER_RESTRUCTURING, Action.HAND_OFF}
-        if self._calm_run >= CALM_RUN_FOR_ESCALATION and not self._vulnerable:
+        if self._calm_run >= CALM_RUN_FOR_ESCALATION and not (self._vulnerable or self._distress_heard):
             allowed |= ESCALATION
         allowed = frozenset(allowed)
 
@@ -199,6 +212,8 @@ class CallGuard:
             return Decision(req, False, "requested and allowed", allowed)
         if self._vulnerable:
             why += "; vulnerable borrower: no pressure"
+        if self._distress_heard:
+            why += "; distress heard earlier: no pressure"
         if req is not None:
             why += f"; '{req.value}' blocked"
         return Decision(default, False, why, allowed)

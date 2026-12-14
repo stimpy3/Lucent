@@ -4,12 +4,13 @@ from datetime import date, timedelta
 from unittest.mock import MagicMock
 
 import numpy as np
+import pytest
 from fastapi.testclient import TestClient
 
 from api.app import create_app
 from api.ava import Ava
 from lucent.model import SR
-from test_api import audio, detector
+from test_api import audio, detector, hear
 
 FRIDAY = date.today() + timedelta(days=3)
 
@@ -101,3 +102,14 @@ def test_a_handoff_report_says_why():
     done = client.post(f"/calls/{info['id']}/handoff", json={"reason": "safety latch"}).json()
     assert "asked to stop" in done["report"]["outcome"] and done["report"]["credibility"] is None
     assert client.post(f"/calls/{info['id']}/mode", json={"pressure": True}).status_code == 200
+
+
+@pytest.mark.parametrize("distressed_s, line", [(0, "lastdate"), (1, "empathise")])
+def test_no_deadline_once_distress_has_been_heard(distressed_s, line):
+    """Calm again after a distressed second: asking for more time gets no latest date."""
+    det = detector()
+    client = TestClient(create_app(det, store=None, ava=Ava(Voice(("give me more time", "later")))))
+    info = client.post("/calls", params={"lang": "en"}).json()
+    hear(client, info["id"], det, distressed_s)
+    answer = client.post(f"/calls/{info['id']}/reply").json()
+    assert answer["flow"]["line"] == line and not answer["latched"]

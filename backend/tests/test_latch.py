@@ -231,3 +231,26 @@ def test_vulnerable_call_never_escalates(steps):
     for r, req in steps:
         d = g.step(r, req)
         assert d.action not in ESCALATION and not (d.allowed & ESCALATION)
+
+
+def test_one_distressed_second_ends_pressure_for_the_rest_of_the_call():
+    distressed = {"state": "distressed", "confidence": 0.9}
+    guard, before = run([calm] * 6, PUSH)
+    assert before[-1].action is PUSH and not guard.distress_heard
+    guard.step(distressed, PUSH)
+    for _ in range(600):                    # long after it left the window of the last readings
+        d = guard.step(calm, PUSH)
+        assert d.action not in ESCALATION and not d.allowed & ESCALATION
+    assert guard.distress_heard and not d.latched           # no handoff, only no pressure
+    assert "distress heard" in d.reason
+
+
+def test_an_unsure_second_does_not_end_pressure():
+    guard, _ = run([calm] * 6 + [{"state": "distressed", "confidence": 0.4}], PUSH)
+    assert not guard.distress_heard
+
+
+def test_distress_heard_cannot_be_unset():
+    guard, _ = run([{"state": "distressed", "confidence": 0.9}])
+    with pytest.raises(AttributeError):
+        guard._distress_heard = False

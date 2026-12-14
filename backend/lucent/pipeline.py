@@ -185,7 +185,7 @@ class Call:
             trace["turn_so_far"] = [MODEL_STATES[int(self.det.scaled(p).argmax())] for _, p in self.turn]
             # read only: the guard's own memory, to show why it decided
             trace["latch"] = {"recent_bad": list(self.guard._recent), "calm_run": self.guard._calm_run,
-                              "latched": self.guard.latched, "reason": self.matrix.reason}
+                              "distress_heard": self.guard.distress_heard, "latched": self.guard.latched, "reason": self.matrix.reason}
         return rec
 
     def _tag(self, rec, t0):
