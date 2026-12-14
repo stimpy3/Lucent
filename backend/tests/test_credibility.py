@@ -4,7 +4,7 @@ from lucent.credibility import score
 def test_calm_scores_higher_than_giving_up():
     assert score({"calm": 10})["score"] == 0.7
     low = score({"calm": 5, "resigned": 5})
-    assert low == {"score": 0.3, "reasons": ["-20 sounded possibly giving up"]}
+    assert low == {"score": 0.3, "reasons": ["-20 sounded possibly resigned"]}
 
 
 def test_stressed_angry_and_a_low_yes():

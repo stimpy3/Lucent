@@ -171,6 +171,7 @@ class Phone(asyncio.DatagramProtocol):
     def datagram_received(self, data, addr):
         message = parse(data)
         if message and message[0].startswith("SIP/2.0"):
+            self.log(f"the phone answered: {message[0]}")
             return self.response(message, addr)
         if not message:
             return
@@ -180,7 +181,10 @@ class Phone(asyncio.DatagramProtocol):
             return
         contact = f"Contact: <sip:ava@{self.ip}:{self.port}>"
         if method == "REGISTER":
-            self.phone_at = uri_host_port(message[1].get("contact", [""])[0], addr)
+            said = uri_host_port(message[1].get("contact", [""])[0], addr)
+            if (addr[0], addr[1]) != self.phone_at:
+                self.log(f"the phone signed in from {addr[0]}:{addr[1]} (it says it is at {said[0]}:{said[1]})")
+            self.phone_at = (addr[0], addr[1])      # where its packets really come from: that can be reached
             self.reply(message, 200, "OK", addr, "reg", extra=[f"Contact: <sip:x@{self.ip}>;expires=300"])
         elif method == "OPTIONS":
             self.reply(message, 200, "OK", addr, extra=["Allow: INVITE, ACK, CANCEL, BYE, OPTIONS"])

@@ -5,6 +5,8 @@ import type { State } from '@/types/desk';
 export interface VoiceReport {
   heard?: Record<string, number>;
   credibility?: { score: number | null; reasons: string[] } | null;
+  /** A promise that may have been given up on rather than meant. */
+  possibly_resigned?: boolean;
   broken_promises?: number;
 }
 

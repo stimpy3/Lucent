@@ -51,6 +51,11 @@ def spoken_date(day, lang):
     return f"{day.day} {MONTHS[lang].split()[day.month - 1]}"
 
 
+def asked_by(today, lang):
+    """The date the opening line asks them to pay by, spoken: a date, never a weekday's name."""
+    return spoken_date(proposed("open", today, None), lang)
+
+
 def proposed(move, today, latest):
     """The date Ava's line asks them to agree to, or None."""
     if move in ("open", "ask_date"):
@@ -59,6 +64,9 @@ def proposed(move, today, latest):
 
 
 TENSE = ("slow down and empathise", "offer restructuring")     # the action ladder is above "continue"
+# Their own "yes" or date is taken in every voice but distressed. Ava does not push them in these, but a borrower who
+# agrees unasked is not ignored: it is read back to them before it is noted.
+CAN_AGREE = ("calm", "angry", "stressed", "resigned")
 
 
 class Turn(TypedDict, total=False):
@@ -93,10 +101,10 @@ def from_listen(t):
         return "call_back"
     if t.get("last") == "final" and t["label"] is not None:
         return "final_answer"
+    if t["label"] in ("yes", "date") and t["state"] in CAN_AGREE:
+        return "agreement"
     if t["state"] != "calm" or t["label"] is None:
         return "keep_line"
-    if t["label"] in ("yes", "date"):
-        return "agreement"
     if t["label"] == "later":
         return "more_time"
     return "refused" if t["label"] == "no" and t["offered"] else "keep_line"
@@ -116,7 +124,7 @@ def from_agreement(t):
 
 def final_day(t):
     """The date they agreed to in answer to the last question, or None."""
-    if t["state"] != "calm":
+    if t["state"] not in CAN_AGREE:
         return None
     day = _agreed_day(t)
     if day is None or day < t["today"] or (t.get("latest") is not None and day > t["latest"]):

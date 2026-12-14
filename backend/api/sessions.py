@@ -73,6 +73,7 @@ class Session:
         return {"heard": dict(self.spoken),
                 "credibility": credibility.score(self.spoken, low_yes=self.low_yes, locked=self.call.guard.latched)
                 if kind == "promise" else None,
+                "possibly_resigned": kind == "promise" and credibility.possibly_resigned(self.spoken, self.low_yes),
                 "broken_promises": self.borrower.broken_promises if self.borrower else 0}   # our records, not scored
 
     def screen_report(self, why=None):

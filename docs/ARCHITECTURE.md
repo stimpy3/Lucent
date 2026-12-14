@@ -14,7 +14,7 @@ borrower's voice ─┬─ every second ─────────────�
                                                           └─> tickets ─> read back, a yes, saved
 ```
 
-**Words never reach the scores, the tone or pressure.** They are used for Ava's replies and for tickets. With the Sarvam Ava they can also send a call to a person (asking to stop, or refusing the latest date). Three things keep the rest so:
+**Words never reach the scores, the tone or pressure.** (The one line about consequences needs both: a second refusal in words, and a calm voice the latch has already cleared for pressure.) They are used for Ava's replies and for tickets. With the Sarvam Ava they can also send a call to a person (asking to stop, or refusing the latest date). Three things keep the rest so:
 
 - The files that decide (`model`, `pipeline`, `brief_states`, `flags`, `policy`, `latch`, `matrix`, `profiles`) cannot import the ones that see words. `tests/test_matrix.py` checks this.
 - `tests/test_api.py` checks that every record is the same with speech recognition off and with different words.
@@ -157,7 +157,7 @@ Limits: the reply model is small, so its wording does not always match the tone,
 
 ## A phone call
 
-`python -m phone` (from `backend/`, with the backend running) lets a real phone call Ava. A softphone on the same Wi-Fi (Linphone) logs in to the laptop and dials `ava`. The call is the same as a Chats call, run through the same routes:
+`python -m phone` (from `backend/`, with the backend running) lets a real phone call Ava. A softphone on the same Wi-Fi (Linphone) logs in to the laptop and dials `ava`. The call is the same as a Chats call, run through the same routes: Ava's voice on the call is Sarvam's when the backend sends it, else Kokoro or the Mac's voice.
 
 1. `backend/phone/sip.py` is a small SIP phone: it accepts any login, answers an INVITE, and carries G.711 mu-law audio over plain RTP, 8 kHz, in 20 ms packets, as 16-bit samples. One call at a time. No encryption and no login check: a trusted network only.
 2. Half a second of the caller's audio at a time goes to `/calls/{id}/audio`, turned to 16 kHz. A pause after speech asks `/reply`. A lock calls `/handoff`.
@@ -196,7 +196,7 @@ Postgres 17 in Docker, port 5434, this machine only. Six tables: `borrower` (wri
 
 ## Hindi, English and the Talk screen
 
-- **Ava speaks Hindi and English through Sarvam** when `SARVAM_API_KEY` is set (environment or `.env` at the repository root); `GROQ_API_KEY` lets Groq read the replies. The borrower's **audio and words then leave the laptop**. Without a key, or with `python -m api --offline`, the English Ava on Ollama runs. Code: `api/ava.py`, rules in `lucent/dialog.py` and `lucent/closing.py`.
+- **Ava speaks Hindi and English through Sarvam** when `SARVAM_API_KEY` is set (environment or `.env` at the repository root); `GROQ_API_KEY` lets Groq read the replies. The borrower's **audio and words then leave the laptop**. Without a key, or with `python -m api --offline`, the English Ava on Ollama runs. Code: `api/ava.py`, rules in `lucent/dialog.py` and `lucent/closing.py`. With a Sarvam key, each step has a backup: Sarvam, then Groq, then the Ollama model (which words English lines only; a Hindi line falls back to the fixed one). Groq reads the replies first, then Sarvam, then Ollama. Whisper hears if Sarvam cannot.
 - **Latest date:** every borrower has a last date the money is due (10 days; 5 after two broken promises; none for a vulnerable borrower). If they keep pushing it out, the Sarvam Ava offers that date once; refusing it hands the call to a person.
 - **Talk is the first page (`/`)** and needs Sarvam. It shows the borrower and language, the call's route, what the voice reads, the latch ladder and the end-of-call report. It runs on the same calls as Chats (`/calls`, `/reply`, `/handoff`, plus `/calls/{id}/mode` for the pressure switch). `/talk`, the old plain conversation, is not used by a screen.
-- **Commitment credibility** (`lucent/credibility.py`): on a promise to pay, from the voice only. Start 50 of 100; calm for 8 seconds in 10 +20, stressed -10, angry -10, possibly giving up -20; divided by 100. Not scored if distressed or locked. We chose the points and nothing has checked them against payments. Kept on the ticket with the seconds heard per state.
+- **Commitment credibility** (`lucent/credibility.py`): on a promise to pay, from the voice only. Start 50 of 100; calm for 8 seconds in 10 +20, stressed -10, angry -10, possibly resigned -20; divided by 100. Not scored if distressed or locked. We chose the points and nothing has checked them against payments. Kept on the ticket with the seconds heard per state.
