@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Avatar } from '@/components/ui/Avatar/Avatar';
 import { Button } from '@/components/ui/Button/Button';
+import { Icon } from '@/components/ui/Icon/Icon';
 import { SegmentedControl } from '@/components/ui/SegmentedControl/SegmentedControl';
 import { ChatLine } from '@/components/ui/ChatLine/ChatLine';
 import { Tag } from '@/components/ui/Tag/Tag';
@@ -70,7 +72,7 @@ interface Locked {
   takenBy?: string;
 }
 
-const PANEL = 'rounded-card border border-line bg-surface';
+const PANEL = 'rounded-card bg-surface';
 /** The room still rings with the agent's last word for a moment after it ends. */
 const ECHO_MS = 300;
 
@@ -315,6 +317,9 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
         {phase === 'idle' || phase === 'starting' ? (
           <section className={cn(PANEL, 'grid place-items-center p-6')}>
             <div className="flex max-w-sm flex-col items-center gap-3 text-center">
+              <Avatar size="2xl" tone="accent">
+                <Icon name="user" size={28} />
+              </Avatar>
               <h1 className="text-lg font-extrabold">{borrower.name}</h1>
               <p className="text-xs text-muted">
                 Ava talks, you answer. How you sound changes her tone, or hands the call to a person.
@@ -331,11 +336,8 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
                 />
               )}
               <TalkOverSwitch on={talkOver} onChange={setTalkOver} />
-              <Button
-                onClick={begin}
-                disabled={phase === 'starting' || busyWith !== null}
-                className="disabled:opacity-40"
-              >
+              <Button variant="accent" onClick={begin} disabled={phase === 'starting' || busyWith !== null}>
+                <Icon name="phone" />
                 {phase === 'starting' ? PHASES.starting : 'Start talking live'}
               </Button>
               {elsewhere}
@@ -357,7 +359,20 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
                   ? `Last call, ${new Date(saved.started_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`
                   : `Call with ${borrower.name}`}
               </h1>
-              <Tag tone={phase === 'person' ? 'alert' : phase === 'listening' ? 'accent' : 'neutral'}>
+              <Tag
+                dot={live}
+                tone={
+                  phase === 'person'
+                    ? 'alert'
+                    : phase === 'listening'
+                      ? 'calm'
+                      : phase === 'speaking'
+                        ? 'accent'
+                        : phase === 'thinking'
+                          ? 'stressed'
+                          : 'neutral'
+                }
+              >
                 {PHASES[phase]}
               </Tag>
               {phase === 'saved' && locked && <Tag tone="alert">Handed to a person</Tag>}
@@ -374,12 +389,7 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
                 </>
               ) : (
                 <>
-                  <Button
-                    size="sm"
-                    onClick={begin}
-                    disabled={busyWith !== null}
-                    className="disabled:opacity-40"
-                  >
+                  <Button size="sm" variant="accent" onClick={begin} disabled={busyWith !== null}>
                     Start a new call
                   </Button>
                   {elsewhere}
@@ -387,7 +397,7 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
               )}
             </header>
             {lock && (
-              <p className="bg-alert-soft px-3 py-2 text-xs font-semibold text-alert-ink">
+              <p className="enter bg-alert-soft px-3 py-2 text-xs font-semibold text-alert-ink">
                 Locked to a person at {lock.at} · {lock.reason}
                 {lock.takenBy && ` · taken by ${lock.takenBy} (simulated)`}
               </p>

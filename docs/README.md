@@ -8,8 +8,8 @@ This is a small demo of that one idea, built on `demo/soumil` and merged into `m
 
 | Screen | What it does |
 |---|---|
-| **Talk** (`/`) | The call screen: pick a borrower and Hindi or English, speak with Ava, and watch the call's route, the voice reading and what she may do. A report comes up at the end. Needs `SARVAM_API_KEY` |
-| **Chats** (`/chats`) | Two sample chats and three made-up borrowers you can call, with scores, tone, allowed actions, a graph of the voice and the ticket beside it. A handoff opens a popup |
+| **Chats** (`/chats`, where the app opens) | Two sample chats and three made-up borrowers you can call, with scores, tone, allowed actions, a graph of the voice and the ticket beside it. A handoff opens a popup |
+| **Talk** (`/talk`) | The call screen: pick a borrower and Hindi or English, speak with Ava, and watch the call's route, the voice reading and what she may do. A report comes up at the end. Needs `SARVAM_API_KEY` |
 | **Tickets** | What every call ended in, as a table or a board by closing date |
 | **Matrix** | The decision table, and a strip to try it second by second |
 | **Dev** | Every stage of the pipeline, live from the microphone |

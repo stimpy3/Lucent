@@ -28,7 +28,7 @@ export function ActionGrid({
               aria-current={action === current || undefined}
               className={cn(
                 'flex flex-col items-start gap-1 rounded-control border px-2 py-1.5 text-xs font-semibold',
-                action === current ? 'border-ink bg-ink text-surface' : 'border-line',
+                action === current ? 'border-ink bg-ink text-surface' : 'border-transparent bg-surface-soft',
                 !open && 'bg-surface-sunken text-muted line-through',
               )}
             >

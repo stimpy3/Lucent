@@ -19,7 +19,7 @@ interface CardProps {
 
 export function Card({ icon, title, subtitle, children }: CardProps) {
   return (
-    <section className="flex min-w-0 flex-none flex-col rounded-card border border-line bg-surface">
+    <section className="flex min-w-0 flex-none flex-col rounded-card bg-surface">
       <header className="flex items-center gap-2.5 pt-3 pr-3.5 pl-3">
         <span className="grid size-7.5 flex-none place-items-center rounded-full bg-ink text-surface">
           <svg

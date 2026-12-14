@@ -1,5 +1,6 @@
 import { Card } from '@/components/ui/Card/Card';
 import { LineChart } from '@/components/ui/LineChart/LineChart';
+import { STATES } from '@/lib/states';
 import type { DevRecord } from '@/lib/dev/types';
 
 /** Charts are at least this long, so a young call doesn't stretch across the whole width. */
@@ -54,6 +55,7 @@ export function VoiceChart({ records = [], locked, note }: VoiceChartProps) {
               max={1}
               height={26}
               format={percent}
+              colour={STATES[state].colour}
               {...shared}
             />
           ))}

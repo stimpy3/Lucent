@@ -13,7 +13,7 @@ export function TicketBoard({ tickets, chosen, onChoose }: TicketListProps) {
           <section
             key={id}
             aria-label={label}
-            className="flex flex-col gap-2 rounded-control bg-surface-sunken p-2"
+            className="flex flex-col gap-2 rounded-card bg-surface-sunken p-2"
           >
             <h2 className="flex items-center justify-between">
               <Tag tone={tone}>{label}</Tag>
@@ -23,11 +23,12 @@ export function TicketBoard({ tickets, chosen, onChoose }: TicketListProps) {
               <button
                 key={ticket.number}
                 type="button"
+                data-ticket={ticket.number}
                 aria-pressed={ticket.number === chosen}
                 onClick={() => onChoose(ticket.number)}
                 className={cn(
                   'flex flex-col gap-1 rounded-control border bg-surface p-2.5 text-left text-xs',
-                  ticket.number === chosen ? 'border-ink' : 'border-line hover:border-ink',
+                  ticket.number === chosen ? 'border-ink' : 'border-transparent hover:border-line',
                 )}
               >
                 <span className="text-2xs text-muted">

@@ -13,7 +13,7 @@ export function StateTag({ state, confidence }: StateTagProps) {
   const { label, tone, source } = STATES[state];
 
   return (
-    <Tag tone={tone}>
+    <Tag tone={tone} dot>
       {label}
       {confidence !== undefined && ` ${Math.round(confidence * 100)}%`}
       {source === 'rule' && ' · rule'}

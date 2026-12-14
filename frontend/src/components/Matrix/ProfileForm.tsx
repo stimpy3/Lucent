@@ -14,7 +14,7 @@ export interface Facts {
 export const NOBODY: Facts = { age: 35, broken_promises: 0, segment: 'retail', vulnerable: false };
 
 const LIMITS = { age: [18, 100], broken_promises: [0, 10] } as const;
-const FIELD = 'rounded-control border border-line bg-surface px-2 py-1 text-sm';
+const FIELD = 'rounded-full border border-transparent bg-surface-sunken px-3 py-1.5 text-sm';
 
 interface Props {
   borrowers: Borrower[];
@@ -67,10 +67,7 @@ export function ProfileForm({ borrowers, who, facts, picks, traits, changes, rul
   ];
 
   return (
-    <form
-      className="flex flex-col gap-3 rounded-card border border-line bg-surface p-3"
-      onSubmit={(e) => e.preventDefault()}
-    >
+    <form className="flex flex-col gap-3 rounded-card bg-surface p-3" onSubmit={(e) => e.preventDefault()}>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto text-sm font-bold">Who is being called</h2>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Borrower profile">

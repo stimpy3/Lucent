@@ -71,26 +71,29 @@ export function EthicsNote() {
       <dialog
         ref={dialog}
         aria-labelledby="ethics-title"
-        className="m-auto max-h-[calc(100vh-2.5rem)] w-[min(40rem,calc(100vw-2.5rem))] overflow-y-auto rounded-card bg-surface p-5 text-ink backdrop:bg-ink/55"
+        onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
+        className="m-auto max-h-[calc(100vh-2.5rem)] w-[min(40rem,calc(100vw-2.5rem))] overflow-y-auto rounded-card bg-surface p-0 text-ink backdrop:bg-ink/55"
       >
-        <div className="flex items-center gap-3">
-          <h2 id="ethics-title" className="mr-auto text-lg font-extrabold">
-            Ethics and fairness
-          </h2>
-          <Button variant="outline" size="sm" onClick={() => dialog.current?.close()}>
-            Close
-          </Button>
+        <div className="p-5">
+          <div className="flex items-center gap-3">
+            <h2 id="ethics-title" className="mr-auto text-lg font-extrabold">
+              Ethics and fairness
+            </h2>
+            <Button variant="outline" size="sm" onClick={() => dialog.current?.close()}>
+              Close
+            </Button>
+          </div>
+          {SECTIONS.map(({ title, points }) => (
+            <section key={title} className="mt-3.5">
+              <h3 className="mb-1 text-sm font-bold">{title}</h3>
+              <ul className="list-disc pl-5 text-body leading-snug">
+                {points.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+            </section>
+          ))}
         </div>
-        {SECTIONS.map(({ title, points }) => (
-          <section key={title} className="mt-3.5">
-            <h3 className="mb-1 text-sm font-bold">{title}</h3>
-            <ul className="list-disc pl-5 text-body leading-snug">
-              {points.map((point) => (
-                <li key={point}>{point}</li>
-              ))}
-            </ul>
-          </section>
-        ))}
       </dialog>
     </>
   );

@@ -10,7 +10,7 @@ export function ScoreBars({ scores, active }: { scores: Scores; active?: State }
   return (
     <dl className="flex flex-col gap-1.5">
       {(Object.keys(STATES) as State[]).map((state) => {
-        const { label, source } = STATES[state];
+        const { label, source, colour } = STATES[state];
         const score = scores[state];
         return (
           <div key={state} className="flex items-center gap-2 text-xs">
@@ -20,8 +20,8 @@ export function ScoreBars({ scores, active }: { scores: Scores; active?: State }
             </dt>
             <dd className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-track">
               <span
-                className={cn('block h-full', state === 'distressed' ? 'bg-alert' : 'bg-accent-strong')}
-                style={{ width: `${(score ?? 0) * 100}%` }}
+                className="block h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none"
+                style={{ width: `${(score ?? 0) * 100}%`, backgroundColor: colour }}
               />
               {source === 'rule' && <span className="absolute inset-y-0 left-1/2 w-px bg-ink" />}
             </dd>

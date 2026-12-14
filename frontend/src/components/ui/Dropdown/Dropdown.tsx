@@ -59,8 +59,8 @@ export function Dropdown<T extends { id: string }>({
         disabled={disabled}
         onClick={() => setOpen(!open)}
         className={cn(
-          'flex h-full w-full items-center justify-between gap-2 rounded-control border bg-surface px-2.5 py-2 text-left disabled:opacity-60',
-          open ? 'border-accent-strong ring-2 ring-accent-soft' : 'border-line',
+          'flex h-full w-full items-center justify-between gap-2 rounded-full border bg-surface px-3.5 py-2 text-left disabled:opacity-60',
+          open ? 'border-accent-strong ring-2 ring-accent-soft' : 'border-transparent',
         )}
       >
         {show(chosen)}
@@ -70,7 +70,7 @@ export function Dropdown<T extends { id: string }>({
         <ul
           role="listbox"
           aria-label={label}
-          className="absolute top-full left-0 z-20 mt-1 w-max min-w-full rounded-card border border-line bg-surface p-1 shadow-float"
+          className="absolute top-full left-0 z-20 mt-1 w-max min-w-full rounded-card bg-surface p-1 shadow-float"
         >
           {items.map((item) => (
             <li key={item.id}>
@@ -83,7 +83,7 @@ export function Dropdown<T extends { id: string }>({
                   setOpen(false);
                 }}
                 className={cn(
-                  'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left',
+                  'flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left',
                   item === chosen ? 'bg-accent-soft' : 'hover:bg-surface-soft',
                 )}
               >

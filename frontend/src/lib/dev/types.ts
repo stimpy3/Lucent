@@ -74,6 +74,8 @@ export interface DevRecord {
   t: number;
   speech: boolean;
   skipped?: string;
+  /** Why this second's audio could not be trusted. */
+  audio_problem?: string;
   /** One of the first spoken seconds: read, but nothing acts on it. */
   warming?: boolean;
   /** A sigh or heavy breathing heard lately, and whether it made this second read distressed. */

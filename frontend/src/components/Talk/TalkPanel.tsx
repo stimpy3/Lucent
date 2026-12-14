@@ -2,13 +2,14 @@ import { ActionLadder } from '@/components/Talk/ActionLadder';
 import { CallFlow, type Flow } from '@/components/Talk/CallFlow';
 import { Card, CardBody, CardHeader } from '@/components/Talk/Card';
 import type { DevRecord } from '@/lib/dev/types';
+import { cn } from '@/lib/cn';
 import { STATES } from '@/lib/states';
 
 /** The model's three outputs, in order, with their colours. Stressed and resigned are rules, not scores. */
 const OUTPUTS = [
-  { name: 'calm', colour: 'var(--color-accent-strong)' },
-  { name: 'angry', colour: 'var(--color-alert)' },
-  { name: 'distressed', colour: '#d13b3b' },
+  { name: 'calm', ...STATES.calm },
+  { name: 'angry', ...STATES.angry },
+  { name: 'distressed', ...STATES.distressed },
 ];
 const W = 300;
 const H = 90;
@@ -42,11 +43,12 @@ export function TalkPanel({
   const state = heard?.brief?.state ?? heard?.reading?.state;
   const own = OUTPUTS.findIndex((o) => o.name === state);
   const top = crying
-    ? { label: 'Crying', colour: OUTPUTS[2].colour, score: null }
+    ? { label: 'Crying', colour: OUTPUTS[2].colour, ink: OUTPUTS[2].ink, score: null }
     : state
       ? {
           label: STATES[state].label,
-          colour: OUTPUTS[own]?.colour,
+          colour: STATES[state].colour,
+          ink: STATES[state].ink,
           score: own < 0 ? null : (scores?.[own] ?? null),
         }
       : null;
@@ -86,34 +88,38 @@ export function TalkPanel({
 
       <div className="grid grid-cols-2 items-start gap-3">
         <Card>
-          {/* The circle takes the colour of the state; stressed and resigned, which are rules, are dark grey. */}
+          {/* The circle takes the colour of the state. */}
           <CardHeader
             icon="voice"
             title="How you sound"
             subtitle="From the voice only, never the words"
             iconClass={top ? 'text-surface' : undefined}
-            iconStyle={top ? { backgroundColor: top.colour ?? 'var(--color-ink-subtle)' } : undefined}
+            iconStyle={top ? { backgroundColor: top.colour } : undefined}
             pulse={top?.label}
           />
           <CardBody>
-            <p className="text-2xl font-bold" style={{ color: top?.colour }}>
+            <p className={cn('text-2xl font-bold', !top && 'text-muted')} style={{ color: top?.ink }}>
               {top ? top.label : 'Nothing heard yet'}
               {top?.score != null && (
                 <span className="ml-2 font-mono text-base">{Math.round(top.score * 100)}%</span>
               )}
             </p>
-            <ul className="flex flex-col gap-1">
+            <ul className="flex flex-col gap-1.5">
               {OUTPUTS.map((o, i) => (
-                <li
-                  key={o.name}
-                  className="flex justify-between text-xs font-semibold"
-                  style={{ color: o.colour }}
-                >
-                  <span className="capitalize">
-                    ● {o.name}
-                    {o.name === 'calm' && ' (cooperative)'}
-                  </span>
-                  <span className="font-mono">{scores ? `${Math.round(scores[i] * 100)}%` : '–'}</span>
+                <li key={o.name} className="text-xs font-semibold">
+                  <div className="flex justify-between">
+                    <span className="capitalize" style={{ color: o.ink }}>
+                      {o.name}
+                      {o.name === 'calm' && ' (cooperative)'}
+                    </span>
+                    <span className="font-mono">{scores ? `${Math.round(scores[i] * 100)}%` : '–'}</span>
+                  </div>
+                  <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-track">
+                    <div
+                      className="h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none"
+                      style={{ width: `${(scores?.[i] ?? 0) * 100}%`, backgroundColor: o.colour }}
+                    />
+                  </div>
                 </li>
               ))}
             </ul>
@@ -123,12 +129,20 @@ export function TalkPanel({
                   <span>
                     {name} <span className="font-normal text-muted">· {from}</span>
                   </span>
-                  <span className={value === 'yes' ? 'font-bold text-alert-ink' : 'text-muted'}>{value}</span>
+                  <span
+                    className={
+                      value === 'yes'
+                        ? 'rounded-sm bg-distressed-soft px-1.5 font-bold text-distressed-ink'
+                        : 'text-muted'
+                    }
+                  >
+                    {value}
+                  </span>
                 </li>
               ))}
             </ul>
             {records.some(cried) && (
-              <p className="text-2xs font-semibold" style={{ color: OUTPUTS[2].colour }}>
+              <p className="text-2xs font-semibold" style={{ color: OUTPUTS[2].ink }}>
                 ┆ Crying heard: a separate sound detector, so the lines do not move.
               </p>
             )}

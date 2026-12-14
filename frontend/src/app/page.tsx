@@ -1,5 +1,6 @@
-import { TalkPage } from '@/components/Talk/TalkPage';
+import { redirect } from 'next/navigation';
 
+/** The app opens on Chats. */
 export default function Page() {
-  return <TalkPage />;
+  redirect('/chats');
 }

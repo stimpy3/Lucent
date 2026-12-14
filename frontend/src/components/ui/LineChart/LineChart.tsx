@@ -18,6 +18,8 @@ interface LineChartProps {
   shadeFrom?: number | null;
   height?: number;
   format?: (value: number) => string;
+  /** The line's colour; the accent when not given. */
+  colour?: string;
 }
 
 /** One measure over the seconds of a call. Hover to read a second. */
@@ -31,6 +33,7 @@ export function LineChart({
   shadeFrom,
   height = 44,
   format = (v) => v.toFixed(2),
+  colour = 'var(--color-accent-strong)',
 }: LineChartProps) {
   const [hovered, setHovered] = useState<number | null>(null);
 
@@ -82,7 +85,7 @@ export function LineChart({
         {hovered !== null && (
           <line x1={x(hovered)} x2={x(hovered)} y1={0} y2={height} className="stroke-muted" />
         )}
-        <path d={path} fill="none" strokeWidth={2} strokeLinecap="round" className="stroke-accent-strong" />
+        <path d={path} fill="none" strokeWidth={2} strokeLinecap="round" stroke={colour} />
       </svg>
     </figure>
   );

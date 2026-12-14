@@ -43,10 +43,7 @@ export function CallFlow({ flow, now }: { flow: Flow | null; now: string }) {
           ).map(([name, count, then]) => (
             <p
               key={name}
-              className={cn(
-                'rounded-lg border px-2 py-1.5',
-                count >= 3 ? 'border-alert bg-alert-soft' : 'border-line',
-              )}
+              className={cn('rounded-control px-3 py-2', count >= 3 ? 'bg-alert-soft' : 'bg-surface-soft')}
             >
               <span className="font-mono text-sm font-bold">{Math.min(count, 3)} / 3</span>{' '}
               <span className="font-semibold">{name}</span>

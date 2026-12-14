@@ -330,3 +330,14 @@ Order: the safety fixes go in first (they are built and tested), then each chang
 Spec: [docs/SPEC-barge-in.md](../docs/SPEC-barge-in.md), approved by Soumil. Tasks 65 to 69 in [todo.md](todo.md).
 Order: the counting rule and its effect (the risky part: it must only ever tighten), then the route and the phone,
 then the two screens, then docs. Merge into `main` only after a rehearsal with headphones.
+
+## Part 5: screen polish (15 Dec, frontend only)
+
+Asked for by Soumil: better interactions and more colour, in the existing theme. No backend, latch, matrix or wording-of-rules change.
+
+1. Shared: one colour per voice state everywhere, visible focus rings, hover, press and disabled states, a backend status dot.
+2. Talk: a turn indicator with a call timer, meters for the voice reading, an empty state, a call report that keeps still while being read.
+3. Tickets: counts that filter, search by name, arrow keys and Escape, a second click to close a ticket.
+4. Chats, Matrix, Dev: state colours, avatars, an Undo on the Matrix strip.
+
+Risk: a last-day change breaks the demo. Each screen is checked in the browser; a rehearsal on a real call is still needed.

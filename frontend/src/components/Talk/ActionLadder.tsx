@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/Button/Button';
 import { Card, CardBody, CardHeader } from '@/components/Talk/Card';
+import { Icon } from '@/components/ui/Icon/Icon';
 import { cn } from '@/lib/cn';
 import type { ACTIONS } from '@/types/desk';
 
@@ -46,21 +47,26 @@ export function ActionLadder({
         key={action}
         aria-current={active ? 'step' : undefined}
         className={cn(
-          'flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1 font-semibold',
-          // One colour set per case. Locked: what is left (a person) and what is shut both turn red.
+          'flex items-center justify-between gap-2 rounded-full border px-3 py-1.25 font-semibold',
+          // One colour set per case. Orange: pressing now. Blue: an ordinary step. Red: the lock.
           active
             ? lockedBy
-              ? 'border-[#d13b3b] bg-[#d13b3b] text-surface'
-              : 'border-alert bg-alert text-surface'
+              ? 'border-distressed bg-distressed text-surface'
+              : PRESSURE.includes(action)
+                ? 'border-alert bg-alert text-ink'
+                : 'border-accent bg-accent text-accent-ink-deep'
             : blocked
               ? lockedBy
-                ? 'border-[#d13b3b] bg-[#fbe3e3] text-[#a32020]'
-                : 'border-line bg-surface-sunken text-muted'
-              : 'border-line',
+                ? 'border-distressed-soft bg-distressed-soft text-distressed-ink'
+                : 'border-transparent bg-surface-sunken text-muted'
+              : 'border-transparent bg-surface-sunken',
         )}
       >
         <span className={cn('first-letter:uppercase', blocked && 'line-through')}>{action}</span>
-        <span className="text-2xs">{active ? 'now' : blocked ? 'blocked' : ''}</span>
+        <span className="flex items-center gap-1 text-2xs">
+          {!active && blocked && <Icon name="lock" size={11} />}
+          {active ? 'now' : blocked ? 'blocked' : ''}
+        </span>
       </li>
     );
   };
@@ -70,14 +76,18 @@ export function ActionLadder({
       <CardHeader icon="shield" title="What Ava may do" subtitle="Set by the safety latch" />
       <CardBody className="gap-2 text-xs">
         {lockedBy && (
-          <p role="alert" className="rounded-lg bg-[#d13b3b] px-2.5 py-2 text-sm font-bold text-surface">
+          <p
+            role="alert"
+            className="enter flex items-center gap-2 rounded-lg bg-distressed px-2.5 py-2 text-sm font-bold text-surface"
+          >
+            <Icon name="lock" size={15} />
             Locked: {lockedBy}
           </p>
         )}
         <div
           className={cn(
-            'flex flex-col gap-1.5 rounded-lg border border-dashed p-2',
-            lockedBy ? 'border-[#d13b3b]' : 'border-line',
+            'flex flex-col gap-1.5 rounded-card border p-2.5',
+            lockedBy ? 'border-distressed' : 'border-angry-soft bg-angry-soft/50',
           )}
         >
           <div className="flex items-center justify-between gap-2">
@@ -86,8 +96,8 @@ export function ActionLadder({
               size="sm"
               variant={pressure ? 'secondary' : 'outline'}
               disabled={!running}
+              title={running ? undefined : 'Start a call first'}
               onClick={() => onPressure(!pressure)}
-              className="disabled:opacity-40"
             >
               {pressure ? 'Stop trying' : 'Try to pressure'}
             </Button>
@@ -95,7 +105,7 @@ export function ActionLadder({
           <ol className="flex flex-col gap-1">{PRESSURE.map(rung)}</ol>
           <p className="flex items-center gap-1 text-muted">
             {Array.from({ length: CALM_NEEDED }, (_, i) => (
-              <span key={i} className={cn('size-2 rounded-full', i < calmRun ? 'bg-accent' : 'bg-track')} />
+              <span key={i} className={cn('size-2 rounded-full', i < calmRun ? 'bg-calm' : 'bg-line')} />
             ))}
             <span>
               calm readings: {Math.min(calmRun, CALM_NEEDED)} of {CALM_NEEDED} needed

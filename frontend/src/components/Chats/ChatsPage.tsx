@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Avatar } from '@/components/ui/Avatar/Avatar';
 import { ChatLine } from '@/components/ui/ChatLine/ChatLine';
 import { Tag } from '@/components/ui/Tag/Tag';
 import { get } from '@/lib/api';
@@ -14,7 +15,7 @@ import { SAMPLES, type SampleChat } from './samples';
 import { TicketCard } from './TicketCard';
 import { VoiceChart } from './VoiceChart';
 
-const PANEL = 'rounded-card border border-line bg-surface';
+const PANEL = 'rounded-card bg-surface';
 
 const SPEAKERS = { agent: 'Ava', borrower: '', system: '' };
 const PHONE = 'phone-call';
@@ -88,44 +89,77 @@ export function ChatsPage() {
   const busy = borrowers.find((b) => b.borrower_id === liveId);
   const chats = [
     ...(phone
-      ? [{
-          id: PHONE,
-          name: `Phone call: ${phone.borrower}`,
-          about: phone.live ? 'On the phone now' : 'Ended',
-          tag: <Tag tone={phone.live ? 'alert' : 'neutral'}>{phone.live ? 'Live' : 'Ended'}</Tag>,
-        }]
+      ? [
+          {
+            id: PHONE,
+            name: `Phone call: ${phone.borrower}`,
+            about: phone.live ? 'On the phone now' : 'Ended',
+            tag: <Tag tone={phone.live ? 'alert' : 'neutral'}>{phone.live ? 'Live' : 'Ended'}</Tag>,
+            who: phone.borrower,
+            on: phone.live,
+          },
+        ]
       : []),
     ...borrowers.map((b) => ({
       id: b.borrower_id,
       name: b.name,
       about: `${rupees(b.overdue)} · ${b.days_late} days late`,
-      tag: <Tag tone="accent">{b.borrower_id === liveId ? 'On call' : 'Live'}</Tag>,
+      tag: (
+        <Tag tone={b.borrower_id === liveId ? 'calm' : 'accent'}>
+          {b.borrower_id === liveId ? 'On call' : 'Live'}
+        </Tag>
+      ),
+      who: b.name,
+      on: b.borrower_id === liveId,
     })),
-    ...SAMPLES.map(({ id, name, about }) => ({ id, name, about, tag: <Tag>Sample</Tag> })),
+    ...SAMPLES.map(({ id, name, about }) => ({
+      id,
+      name,
+      about,
+      tag: <Tag>Sample</Tag>,
+      who: name,
+      on: false,
+    })),
   ];
 
   return (
-    <div className="mx-auto grid h-full max-w-350 grid-cols-[14rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-3">
+    <div className="mx-auto grid h-full max-w-350 grid-cols-[15.5rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-3">
       <nav aria-label="Chats" className={cn(PANEL, 'flex flex-col gap-1 overflow-y-auto p-2')}>
         {problem && (
           <p role="alert" className="rounded-control bg-alert-soft p-2 text-xs font-semibold text-alert-ink">
             {problem}
           </p>
         )}
-        {chats.map(({ id, name, about, tag }) => (
+        {chats.map(({ id, name, about, tag, who, on }) => (
           <button
             key={id}
             type="button"
             aria-current={id === open || undefined}
             onClick={() => setOpen(id)}
             className={cn(
-              'flex items-start gap-2 rounded-control p-2.5 text-left leading-tight',
-              id === open ? 'bg-accent-soft' : 'hover:bg-surface-sunken',
+              'flex items-center gap-2 rounded-full p-2 pr-2.5 text-left leading-tight',
+              id === open ? 'bg-ink text-surface' : 'hover:bg-surface-sunken',
             )}
           >
+            <span className="relative">
+              <Avatar size="xs" tone={id === open ? 'accent' : 'soft'}>
+                {who
+                  .split(' ')
+                  .map((part) => part[0])
+                  .join('')
+                  .toUpperCase()}
+              </Avatar>
+              {on && (
+                <span className="absolute -right-0.5 -bottom-0.5 size-2.5 animate-pulse rounded-full border-2 border-surface bg-calm motion-reduce:animate-none" />
+              )}
+            </span>
             <span className="mr-auto min-w-0">
               <span className="block truncate text-body font-bold">{name}</span>
-              <span className="text-2xs text-muted">{about}</span>
+              <span
+                className={cn('block truncate text-2xs', id === open ? 'text-muted-inverse' : 'text-muted')}
+              >
+                {about}
+              </span>
             </span>
             {tag}
           </button>
