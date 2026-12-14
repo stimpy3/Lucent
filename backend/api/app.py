@@ -27,6 +27,20 @@ CARRY_ON = ("continue", matrix.PUSH.value)        # the actions on which a lates
 closing_moves = ("confirm", "bye", "callback", "noanswer")     # Sarvam Ava's lines that end a call
 
 
+def checked(line, tone, allowed):
+    """The reply model's own sentence, or the empathise line if it holds a threat, or urgency while pressure is
+    closed (agent.safe)."""
+    pressing = tone.action == matrix.PUSH.value and matrix.PUSH.value in allowed
+    return line if agent.safe(line, "push" if pressing else "empathise") else LINES["empathise_en"]["text"]
+
+
+def withdrawn(move, s):
+    """True if the latch no longer allows the line that was chosen: a push, or a latest date."""
+    if move == "push":
+        return matrix.PUSH.value not in s.allowed
+    return move in ("lastdate", "final") and s.call.guard.distress_heard
+
+
 class Line(BaseModel):
     role: Literal["user", "assistant"]
     content: str
@@ -293,10 +307,8 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
         with sessions.lock:
             if guard.latched:
                 line = None
-            elif written:       # the model's own words: no threats, and urgency only while pressure is open
-                pressing = tone.action == matrix.PUSH.value and matrix.PUSH.value in s.allowed
-                if not agent.safe(line, "push" if pressing else "empathise"):
-                    line = LINES["empathise_en"]["text"]
+            elif written:
+                line = checked(line, tone, s.allowed)
             change = None
             if line:
                 s.lines.append({"role": "assistant", "content": line})
@@ -351,12 +363,11 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
         with sessions.lock:
             if guard.latched:
                 words, sound = None, None
-            elif words and (move == "push" and matrix.PUSH.value not in s.allowed
-                            or move in ("lastdate", "final") and guard.distress_heard):
-                # the latch withdrew it while the line was being made: say something gentle, in the screen's voice
-                move, how, day, sound = "empathise", "fixed line", None, None
+            elif words and withdrawn(move, s):      # while the line was being made
+                move, how, day, sound = "empathise", "fixed line", None, None     # no sound: the screen speaks it
                 words = ava.fixed(talk, move)
-                talk.flow and talk.flow.update(line=move)
+                if talk.flow:
+                    talk.flow["line"] = move
             if words:
                 s.lines.append({"role": "assistant", "content": words})
                 talk.said(move, words, day, how)

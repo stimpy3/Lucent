@@ -60,13 +60,15 @@ class Session:
         self.records.extend(records)
         for r in records:
             self.allowed = r.get("allowed", self.allowed)       # poor audio withdraws pressure with no reading
-            if "reading" in r:      # warm-up readings too: what Ava says must not take those seconds for calm
-                state = r["reading"]["state"]
-                self.heard = state, r["reading"].get("red_flag")
-            if "reading" in r and not r.get("warming"):
-                self.spoken[state] += 1
-                self.action = r.get("action") or self.action
-                self.low = self.low or state in ("distressed", "resigned")
+            if "reading" not in r:
+                continue
+            state = r["reading"]["state"]
+            self.heard = state, r["reading"].get("red_flag")   # warm-up too: Ava must not take those seconds for calm
+            if r.get("warming"):
+                continue
+            self.spoken[state] += 1
+            self.action = r.get("action") or self.action
+            self.low = self.low or state in ("distressed", "resigned")
         return records
 
     def report(self, kind):
