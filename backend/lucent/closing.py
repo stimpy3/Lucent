@@ -51,6 +51,11 @@ def spoken_date(day, lang):
     return f"{day.day} {MONTHS[lang].split()[day.month - 1]}"
 
 
+def asked_by(today, lang):
+    """The date the opening line asks them to pay by, spoken: a date, never a weekday's name."""
+    return spoken_date(proposed("open", today, None), lang)
+
+
 def proposed(move, today, latest):
     """The date Ava's line asks them to agree to, or None."""
     if move in ("open", "ask_date"):
@@ -59,6 +64,10 @@ def proposed(move, today, latest):
 
 
 TENSE = ("slow down and empathise", "offer restructuring")     # the action ladder is above "continue"
+# Their own "yes" or date is read back and noted in every voice but distressed: a borrower who agrees unasked is not
+# ignored. Nothing else follows from it unless the voice is calm: no day is asked for, no later date offered, and an
+# answer to the last question does not count.
+CAN_AGREE = ("calm", "angry", "stressed", "resigned")
 
 
 class Turn(TypedDict, total=False):
@@ -93,10 +102,10 @@ def from_listen(t):
         return "call_back"
     if t.get("last") == "final" and t["label"] is not None:
         return "final_answer"
+    if t["label"] in ("yes", "date") and t["state"] in CAN_AGREE:
+        return "agreement"
     if t["state"] != "calm" or t["label"] is None:
         return "keep_line"
-    if t["label"] in ("yes", "date"):
-        return "agreement"
     if t["label"] == "later":
         return "more_time"
     return "refused" if t["label"] == "no" and t["offered"] else "keep_line"
@@ -105,9 +114,9 @@ def from_listen(t):
 def from_agreement(t):
     day, latest = _agreed_day(t), t.get("latest")
     if day is None or day < t["today"]:      # asking for a day is pressure too
-        return "keep_line" if t.get("action") in TENSE else "ask_date"
+        return "keep_line" if t["state"] != "calm" or t.get("action") in TENSE else "ask_date"
     if latest is not None and day > latest:
-        return "more_time"
+        return "more_time" if t["state"] == "calm" else "keep_line"
     # A date is noted only after it has been read back and they said yes to it.
     if t.get("last") == "readback" and (t["label"] == "yes" or day == t.get("asked")):
         return "confirm"

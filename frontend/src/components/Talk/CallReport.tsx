@@ -25,6 +25,8 @@ export interface Report {
   heard?: Record<string, number>;
   /** Set only when a date was agreed: a 0..1 points checklist, not tested against real payments. */
   credibility?: { score: number | null; reasons: string[] } | null;
+  /** A promise that may have been given up on rather than meant. */
+  possibly_resigned?: boolean;
   /** From the customer's record, not from this call. */
   broken_promises?: number;
   check?: string | null;
@@ -211,6 +213,12 @@ export function CallReport({
               <p className="text-lg font-extrabold">{day(report.latest_date)}</p>
             </Box>
           </div>
+
+          {report.possibly_resigned && (
+            <p className="rounded-lg bg-alert-soft px-3 py-2 font-extrabold text-alert-ink">
+              Possibly resigned: check this promise
+            </p>
+          )}
 
           <Box icon="activity" label="How they sounded, reply by reply">
             <ol className="mt-1 flex flex-wrap items-center gap-1">

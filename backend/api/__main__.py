@@ -35,13 +35,17 @@ def main():
     det.infer(np.zeros(3 * SR, np.float32), SR, None)       # the first run is slow: have it now
     key = None if a.offline else load_key()
     groq = None if a.offline else load_key(name="GROQ_API_KEY")
-    voice = Sarvam(key) if key else None
-    ava = voice and Ava(voice, Groq(groq, fallback=voice) if groq else None)
-    problem, store = llm.warm(), Store()
+    voice = Sarvam(key, fallback=recognizer) if key else None     # Whisper hears if Sarvam cannot
+    spare = Groq(groq) if groq else None
+    local = None if load_key(name="LUCENT_OLLAMA") == "0" else llm.Local()
+    ava = voice and Ava(voice, spare, spare, local)                 # Groq reads the replies first, as before
+    use_local = not ava or local is not None
+    problem, store = llm.warm() if use_local else "off (LUCENT_OLLAMA=0)", Store()
     print(f"emotion: {det.name} on {det.dev}")
     print(f"sound tagger: {'on' if tagger else 'off, no weights'}")
     print(f"hearing words: {recognizer.name if recognizer else f'off, run python -m lucent.asr {a.asr}'}")
-    print(f"replies: {problem or llm.MODEL}")
+    order = " > ".join(["Sarvam"] + (["Groq"] if spare else []) + (["Ollama"] if local else [])) if ava else "Ollama"
+    print(f"replies: {order}; Ollama: {problem or llm.MODEL}")
     print("calls: Hindi and English through Sarvam (audio and words leave this machine)" if ava
           else "calls: English, offline (no SARVAM_API_KEY)")
     print(f"saving calls and tickets: {'on' if store.ready() else 'off until you run docker compose up -d'}")

@@ -7,21 +7,26 @@ On a phone on the same Wi-Fi, add a SIP account in a softphone (Linphone): usern
 <this machine's address>:5090, transport UDP, media encryption OFF. Then call "ava".
 
 The call is run the way the Chats page runs it, through the same backend routes: the phone's audio goes to
-/calls/{id}/audio, a pause after the borrower spoke asks /reply, the reply is spoken here with the Mac's voice, and a
-lock hands the call to a person. The microphone is ignored while Ava speaks, as in the browser.
+/calls/{id}/audio, a pause after the borrower spoke asks /reply, and a
+lock hands the call to a person. The reply is spoken with Sarvam's voice when the backend sends it (a Sarvam key is
+set), else with Kokoro or the Mac's voice. The microphone is ignored while Ava speaks, as in the browser.
 """
 import argparse
 import asyncio
+import base64
+import io
 import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import wave
 from collections import deque
 
 import httpx
 import numpy as np
+import soundfile as sf
 from scipy.signal import resample_poly
 
 from phone.barge import Interruption
@@ -34,7 +39,8 @@ KEEP_FRAMES = 25              # 0.5 s of the caller kept while Ava speaks, so an
 WORDS_PER_MIN = 175           # speed 1.0 of a tone; the tone changes it
 
 
-TTS_PYTHON = Path(__file__).resolve().parents[2] / ".venv-tts" / "bin" / "python"
+TTS_PYTHON = Path(__file__).resolve().parents[2] / ".venv-tts" / (
+    "Scripts/python.exe" if sys.platform == "win32" else "bin/python")
 TTS_WORKER = Path(__file__).with_name("tts_worker.py")
 
 
@@ -83,12 +89,19 @@ async def mac_voice(text, speed, name):
             return w.readframes(w.getnframes())
 
 
+def phone_audio(sound):
+    """The backend's base64 WAV -> 16-bit, 8 kHz audio for the phone line."""
+    x, rate = sf.read(io.BytesIO(base64.b64decode(sound)), dtype="int16", always_2d=True)
+    x = resample_poly(x[:, 0].astype(np.float32), 8000, rate)
+    return np.clip(x, -32768, 32767).astype("<i2").tobytes()
+
+
 class Talk:
     """One phone call from its start to its end."""
 
     def __init__(self, call, http, args, log, tts):
         self.call, self.http, self.args, self.log, self.tts = call, http, args, log, tts
-        self.id, self.handoff, self.speed = "", "", 1.0
+        self.id, self.handoff, self.speed, self.handoff_audio = "", "", 1.0, None
         self.over, self.busy, self.turn, self.mute = False, False, False, False
         self.finished = asyncio.Event()          # the call has really ended: last line said, ticket left, hung up
         self.talking, self.cut_in = False, False                     # Ava can be cut off only in an ordinary line
@@ -99,14 +112,14 @@ class Talk:
         reply.raise_for_status()
         return reply.json()
 
-    async def say(self, text, speed, final=False):
+    async def say(self, text, speed, final=False, sound=None):
         """Speak one line. Until it ends the caller is not sent to the backend, but a caller who talks over an ordinary
         line cuts it off. A final line (the opening, goodbye, hand-off) is always heard to the end."""
         self.mute, self.cut_in = True, False
         self.talking = self.args.barge_in and not final
         self.ear.reset()
         self.log(f"Ava: {text}")
-        audio = await self.tts(text, speed)
+        audio = phone_audio(sound) if sound else await self.tts(text, speed)
         if not self.cut_in:                                          # the caller may have started while it was made
             self.call.play(audio)
             await self.call.drained()
@@ -122,14 +135,14 @@ class Talk:
             await self.post("asked")
         self.mute = False
 
-    async def finish(self, line=None, speed=1.0):
+    async def finish(self, line=None, speed=1.0, sound=None):
         """The call ends: say the last line if there is one, close the call, hang up."""
         if self.over:
             return
         self.over = True
         try:
             if line:
-                await self.say(line, speed, final=True)
+                await self.say(line, speed, final=True, sound=sound)
             ticket = (await self.post("stop")).get("ticket")
             self.log(f"ended. Ticket: {ticket and (ticket['number'], ticket['label'])}")
         finally:
@@ -144,7 +157,7 @@ class Talk:
         self.log(f"LOCKED to a person: {reason}")
         try:
             ticket = (await self.post("handoff", json={"reason": reason})).get("ticket")
-            await self.say(self.handoff, self.speed, final=True)
+            await self.say(self.handoff, self.speed, final=True, sound=self.handoff_audio)
             await self.post("stop")
             self.log(f"ended. Ticket: {ticket and (ticket['number'], ticket['label'])}")
         finally:
@@ -165,8 +178,8 @@ class Talk:
                 if reply["change"]:
                     self.log(reply["change"])
                 if reply["ended"]:
-                    return await self.finish(reply["line"], reply["tone"]["speed"])
-                await self.say(reply["line"], reply["tone"]["speed"])
+                    return await self.finish(reply["line"], reply["tone"]["speed"], reply.get("audio"))
+                await self.say(reply["line"], reply["tone"]["speed"], sound=reply.get("audio"))
                 await self.asked()
         except Exception as e:                                       # as the browser does: never leave a caller hanging
             self.log(f"the agent could not answer: {e}")
@@ -225,12 +238,14 @@ class Talk:
                 self.on_record(record)
 
     async def run(self):
-        flags = {"pushy": 1, "save": 1, "phone": 1, "lang": "en", **({"borrower": self.args.borrower} if self.args.borrower else {})}
+        flags = {"pushy": 1, "save": 1, "phone": 1, "lang": getattr(self.args, "lang", "en"),
+                 **({"borrower": self.args.borrower} if self.args.borrower else {})}
         info = (await self.http.post("/calls", params=flags)).json()
         self.id, self.handoff, self.speed = info["id"], info["handoff"], info["speed"]
+        self.handoff_audio = info.get("handoff_audio")
         self.log(f"call {self.id} with {info['borrower']}")
         listener = asyncio.ensure_future(self.listen())
-        await self.say(info["greeting"], info["speed"], final=True)        # it holds the recording notice: never cut
+        await self.say(info["greeting"], info["speed"], final=True, sound=info.get("audio"))     # the recording notice: never cut
         await self.asked()
         hung_up = asyncio.ensure_future(self.call.hung_up.wait())
         while not self.finished.is_set() and not hung_up.done():
@@ -269,6 +284,37 @@ async def ring(phone, accept, stamp):
         call.sender.cancel()
 
 
+async def serve_rings(http, phone, args, place, stamp, every_s=1.0):
+    """Ring the phone when the Call button on the screen asks. place(call, args) talks on the answered call."""
+    async def ring_once(asked):
+        chosen = argparse.Namespace(**{**vars(args), "lang": asked["lang"],
+                                       "borrower": asked["borrower"] or args.borrower})
+        stamp("the Call button: ringing the phone ...")
+        try:
+            call = await phone.dial()
+        except RuntimeError as e:
+            return stamp(f"no call: {e}")
+        try:
+            await place(call, chosen)
+        except Exception as e:  # noqa: BLE001 - the next press must still work
+            stamp(f"the call failed: {e}")
+        finally:
+            call.hang_up()
+            call.sender.cancel()
+
+    ringing = None
+    while True:
+        busy = bool(phone.calls) or (ringing is not None and not ringing.done())
+        try:
+            reply = await http.post("/phone/next", json={"logged_in": bool(phone.phone_at), "busy": busy})
+            asked = reply.json().get("ring")
+        except (httpx.HTTPError, ValueError):
+            asked = None                                     # the backend is restarting: ask again
+        if asked and not busy:
+            ringing = asyncio.ensure_future(ring_once(asked))
+        await asyncio.sleep(every_s)
+
+
 async def main():
     ap = argparse.ArgumentParser(prog="python -m phone")
     ap.add_argument("--borrower", help="a borrower id from GET /borrowers")
@@ -295,7 +341,7 @@ async def main():
                 stamp("loading Ava's voice (Kokoro) ...")
                 kokoro = await Kokoro.start(args.voice)
             except Exception as e:
-                stamp(f"Kokoro is not available ({e}): using the Mac's voice")
+                stamp(f"Kokoro is not available ({e}): it is only needed if the backend sends no audio")
 
         async def tts(text, speed):
             if kokoro:
@@ -303,10 +349,13 @@ async def main():
                     return await kokoro.render(text, speed)
                 except Exception as e:
                     stamp(f"Kokoro failed ({e}): using the Mac's voice for this line")
+            if sys.platform != "darwin":
+                stamp("no voice on this machine for that line: set SARVAM_API_KEY, or install Kokoro in .venv-tts")
+                return b""
             return await mac_voice(text, speed, "Tara")
 
-        async def accept(call):
-            await Talk(call, http, args, stamp, tts).run()
+        async def accept(call, chosen=args):
+            await Talk(call, http, chosen, stamp, tts).run()
 
         if not await ready():
             raise SystemExit(f"the backend is not running at {API}: start it with python -m api")
@@ -319,7 +368,7 @@ async def main():
             if args.call_me:
                 await ring(phone, accept, stamp)
             else:
-                await asyncio.Event().wait()
+                await serve_rings(http, phone, args, accept, stamp)
         finally:
             if kokoro:
                 kokoro.stop()

@@ -45,4 +45,10 @@ class CryAddon:
 
 def load_default():
     """The add-on if it has been trained here, else None (calls then run without it)."""
-    return CryAddon() if (DEFAULT_DIR / "model.joblib").exists() else None
+    if not (DEFAULT_DIR / "model.joblib").exists():
+        return None
+    from lucent.sarvam import load_key
+    addon, demo_cut = CryAddon(), load_key(name="LUCENT_CRY_CUT")
+    if demo_cut:          # a demo only, set in .env: more hand-offs, and not what was tested
+        addon.cut = float(demo_cut)
+    return addon

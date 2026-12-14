@@ -10,9 +10,22 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
-import psycopg
-from psycopg.rows import dict_row
-from psycopg.types.json import Jsonb
+try:
+    import psycopg
+    from psycopg.rows import dict_row
+    from psycopg.types.json import Jsonb
+except ImportError as e:      # Windows can block its DLL: calls then run as with the database stopped, nothing saved
+    logging.getLogger("lucent").warning("no database driver, nothing is saved: %s", str(e).splitlines()[0])
+
+    class psycopg:            # noqa: N801 - stands in for the module
+        class Error(Exception):
+            pass
+
+        @staticmethod
+        def connect(*args, **kwargs):
+            raise psycopg.Error("the database driver could not be loaded")
+
+    dict_row, Jsonb = None, lambda value: value
 
 from lucent.profiles import BORROWERS, Borrower
 from lucent.tickets import samples

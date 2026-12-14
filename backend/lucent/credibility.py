@@ -12,6 +12,11 @@ CALM_SHARE, CALM = 0.8, 20      # calm for at least this share of the spoken sec
 STRESSED, ANGRY, GIVING_UP = -10, -10, -20
 
 
+def possibly_resigned(heard, low_yes=False):
+    """Giving up may be why they agreed: mark the promise so a person checks it."""
+    return low_yes or heard.get("resigned", 0) >= HEARD_S
+
+
 def score(heard, *, low_yes=False, locked=False):
     """heard: {state: spoken seconds}. low_yes: the promise itself was said sounding low.
     -> {"score": 0..1 or None, "reasons": [plain words with their points]}."""
@@ -27,7 +32,7 @@ def score(heard, *, low_yes=False, locked=False):
         points.append((STRESSED, f"sounded stressed for {heard['stressed']} s"))
     if heard.get("angry", 0) >= HEARD_S:
         points.append((ANGRY, f"sounded angry for {heard['angry']} s"))
-    if heard.get("resigned", 0) >= HEARD_S or low_yes:
-        points.append((GIVING_UP, "sounded possibly giving up"))
+    if possibly_resigned(heard, low_yes):
+        points.append((GIVING_UP, "sounded possibly resigned"))
     return {"score": max(0, min(100, START + sum(p for p, _ in points))) / 100,
             "reasons": [f"{p:+d} {why}" for p, why in points] or ["nothing added or taken off"]}

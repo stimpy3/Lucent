@@ -37,8 +37,10 @@ def test_no_turn_can_press_a_voice_that_is_not_calm(label, day, state, asked, of
         assert move is None
     elif label == "call_back":
         assert move == "callback"
-    if move in ("lastdate", "readback", "confirm", "ask_date", "refused"):
+    if move in ("lastdate", "ask_date", "refused"):
         assert state == "calm"
+    if move in ("readback", "confirm"):        # their own agreement, in any voice but distressed (15 Dec)
+        assert state in closing.CAN_AGREE and state != "distressed"
     if move == "ask_date":
         assert action not in closing.TENSE
     if move == "lastdate":
@@ -211,7 +213,9 @@ def test_fixed_lines_are_never_written_by_the_model(move):
                          ids=["no model", "no internet", "unsafe"])
 def test_the_fixed_line_stands_in(model):
     said, how = agent.word(model, "ask_date_en", "en", "calm", "continue", [])
-    assert said == LINES["ask_date_en"]["text"].replace("{amount}", "five thousand") and how.startswith("fixed line")
+    line = LINES["ask_date_en"]["text"].replace("{amount}", "five thousand")
+    line = line.replace("{date}", closing.asked_by(date.today(), "en"))
+    assert said == line and how.startswith("fixed line")
 
 
 # ---- Sarvam Ava's turn: api/ava.py ----
@@ -319,7 +323,7 @@ def test_no_voice_service_does_not_end_the_call():
 @pytest.mark.parametrize("lang", ["en", "hi"])
 @pytest.mark.parametrize("name", ["open", "ask_date", "empathise", "restructure", "handoff", "push", "thank", "repeat",
                                   "readback", "final", "bye", "callback", "confirm", "lastdate", "refused",
-                                  "checkin", "noanswer", "gentle"])
+                                  "checkin", "noanswer", "gentle", "warn"])
 def test_every_line_has_words_in_both_languages(lang, name):
     words = Ava(Voice()).fixed(Talk(lang, RAHUL, False), name, LATEST)
     assert words and "{" not in words
@@ -337,6 +341,7 @@ def test_urgency_needs_the_push_tone_and_the_latch(tone, allowed, spoken):
 @pytest.mark.parametrize("move, allowed, heard, gone", [
     ("push", [], False, True), ("push", [PUSH], False, False), ("lastdate", [], True, True),
     ("final", [], True, True), ("lastdate", [], False, False), ("empathise", [], True, False),
+    ("warn", [], False, True), ("warn", ["warn about consequences"], False, False),
 ])
 def test_a_line_the_latch_has_since_withdrawn(move, allowed, heard, gone):
     session = type("S", (), {})()

@@ -38,10 +38,16 @@ export function ActionLadder({
   onPressure,
 }: ActionLadderProps) {
   const opensPressure = !lockedBy && (allowed?.includes('push for payment today') ?? false);
+  /** No pushing from here to the end of the call: distress was heard, or a person has it. */
+  const shut = !!lockedBy || distressHeard;
 
   const rung = (action: Action) => {
-    const blocked = !!allowed && !allowed.includes(action);
-    const active = action === current;
+    const person = action === 'hand off to a human';
+    const pushing = PRESSURE.includes(action);
+    const blocked = lockedBy
+      ? !person
+      : (pushing && distressHeard) || (!!allowed && !allowed.includes(action));
+    const active = lockedBy ? person : action === current;
     return (
       <li
         key={action}
@@ -49,17 +55,19 @@ export function ActionLadder({
         className={cn(
           'flex items-center justify-between gap-2 rounded-full border px-3 py-1.25 font-semibold',
           // One colour set per case. Orange: pressing now. Blue: an ordinary step. Red: the lock.
-          active
-            ? lockedBy
-              ? 'border-distressed bg-distressed text-surface'
-              : PRESSURE.includes(action)
-                ? 'border-alert bg-alert text-ink'
-                : 'border-accent bg-accent text-accent-ink-deep'
-            : blocked
+          pushing && shut
+            ? 'border-surface text-surface'
+            : active
               ? lockedBy
-                ? 'border-distressed-soft bg-distressed-soft text-distressed-ink'
-                : 'border-transparent bg-surface-sunken text-muted'
-              : 'border-transparent bg-surface-sunken',
+                ? 'border-distressed bg-distressed text-surface'
+                : PRESSURE.includes(action)
+                  ? 'border-alert bg-alert text-ink'
+                  : 'border-accent bg-accent text-accent-ink-deep'
+              : blocked
+                ? lockedBy
+                  ? 'border-distressed-soft bg-distressed-soft text-distressed-ink'
+                  : 'border-transparent bg-surface-sunken text-muted'
+                : 'border-transparent bg-surface-sunken',
         )}
       >
         <span className={cn('first-letter:uppercase', blocked && 'line-through')}>{action}</span>
@@ -76,34 +84,38 @@ export function ActionLadder({
       <CardHeader icon="shield" title="What Ava may do" subtitle="Set by the safety latch" />
       <CardBody className="gap-2 text-xs">
         {lockedBy && (
-          <p
-            role="alert"
-            className="enter flex items-center gap-2 rounded-lg bg-distressed px-2.5 py-2 text-sm font-bold text-surface"
-          >
-            <Icon name="lock" size={15} />
-            Locked: {lockedBy}
-          </p>
+          <div role="alert" className="enter rounded-lg bg-distressed px-2.5 py-2 text-surface">
+            <p className="flex items-center gap-2 text-sm font-extrabold uppercase">
+              <Icon name="lock" size={15} />
+              Handed off to a person
+            </p>
+            <p className="font-bold">No more pushing allowed.</p>
+            <p>Why: {lockedBy}</p>
+          </div>
         )}
         <div
           className={cn(
             'flex flex-col gap-1.5 rounded-card border p-2.5',
-            lockedBy ? 'border-distressed' : 'border-angry-soft bg-angry-soft/50',
+            shut ? 'border-distressed bg-distressed text-surface' : 'border-angry-soft bg-angry-soft/50',
           )}
         >
           <div className="flex items-center justify-between gap-2">
-            <p className="font-bold">Pressure</p>
+            <p className="font-bold">{shut ? 'Pressure: blocked' : 'Pressure'}</p>
             <Button
               size="sm"
               variant={pressure ? 'secondary' : 'outline'}
-              disabled={!running}
+              disabled={!running || !!lockedBy}
               title={running ? undefined : 'Start a call first'}
               onClick={() => onPressure(!pressure)}
+              className={cn(
+                shut && 'border-surface bg-surface font-bold text-distressed-ink disabled:opacity-100',
+              )}
             >
               {pressure ? 'Stop trying' : 'Try to pressure'}
             </Button>
           </div>
           <ol className="flex flex-col gap-1">{PRESSURE.map(rung)}</ol>
-          <p className="flex items-center gap-1 text-muted">
+          <p className={cn('flex items-center gap-1', shut ? 'text-surface' : 'text-muted')}>
             {Array.from({ length: CALM_NEEDED }, (_, i) => (
               <span key={i} className={cn('size-2 rounded-full', i < calmRun ? 'bg-calm' : 'bg-line')} />
             ))}

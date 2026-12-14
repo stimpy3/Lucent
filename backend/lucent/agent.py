@@ -11,7 +11,7 @@ that fails it, or any error, gives the fixed line instead.
 import re
 from datetime import date
 
-from lucent.closing import spoken_amount
+from lucent.closing import asked_by, spoken_amount
 from lucent.dialog import LINES
 
 FIXED = ("open", "handoff", "confirm", "lastdate", "refused", "readback", "final", "bye", "callback")
@@ -22,7 +22,7 @@ SYSTEM = """You are Ava, an AI voice assistant calling for the lender Lucent abo
 {amount} rupees. You are on a phone call; your words are read aloud.
 
 The only facts you may state: you are Ava, an AI assistant; you call for Lucent, the lender; one instalment \
-of {amount} rupees is overdue. You know nothing else about the lender, the loan or the borrower. If asked \
+of {amount} rupees is overdue.{dates} You know nothing else about the lender, the loan or the borrower. If asked \
 anything else, say you do not have that detail and a colleague can tell them.
 
 How to reply:
@@ -30,6 +30,8 @@ How to reply:
 - Answer what the borrower just said, then do your task for this turn. Do not repeat your earlier lines.
 - You are a woman: use feminine forms for yourself.
 - You do not know the borrower's gender. Avoid gendered verbs for them (say "आपको कैसा लग रहा है", not "आप कैसा महसूस कर रही हैं").
+- Say a day as a date with its month (18 December). Never name a day of the week.
+- Never say that anything has been noted or recorded.
 - Never threaten, shame or mention legal action, penalties or credit scores.
 - Never promise or approve anything: no new date, no waiver, no amount. A colleague or the lender decides that.
 - Never invent facts about the loan or the borrower.
@@ -67,25 +69,28 @@ def safe(text, move):
 
 
 # Moves that ask the borrower about payment: only replies to these are judged.
-PAYMENT_MOVES = ("open", "ask_date", "push", "restructure", "lastdate", "readback", "final")
+PAYMENT_MOVES = ("open", "ask_date", "push", "restructure", "warn", "lastdate", "readback", "final")
 # Softer questions, and the only labels that mean anything as a reply to each. The rest of a reply to these is
 # just talk: it is not a refusal, and not a dodge.
 SOFT_MOVES = {"empathise": ("date", "later")}
 # What each payment question asks, in words for the screen.
-ASKS = {"open": "when they will pay (by Friday?)", "ask_date": "when they will pay (by Friday?)",
+ASKS = {"open": "when they will pay (by the date she named?)", "ask_date": "when they will pay (by the date she named?)",
         "push": "whether they can pay today",
         "restructure": "whether a later date or smaller instalments would help",
+        "warn": "whether a later date or smaller instalments would help",
         "lastdate": "whether the latest date works", "readback": "whether to note the date read back",
         "final": "whether they will pay by the latest date"}
 ANSWERS = ("yes", "no", "date", "later")     # any of these answers the question
 # Questions the borrower may ask. Asking one again after Ava has answered it counts as a dodge.
 TOPICS = {"question_amount": "the amount", "question_loan": "which loan", "question_caller": "who is calling"}
-LABELS = (*ANSWERS, *TOPICS, "person", "call_back", "question_other", "repeat", "off_topic")
+LABELS = (*ANSWERS, *TOPICS, "will_pay", "wont_pay", "person", "call_back", "question_other", "repeat", "off_topic")
 UNANSWERED_FLAG = 3         # dodges, with no answer between them, before the flag shows
 
 JUDGE = """A lender's caller said this to a borrower: "{question}"
 Classify the borrower's reply into exactly one label, going by what they mean, in any language or mix of languages:
 yes - any sign that they agree to what was asked, ask for it to be done, or say it is already paid, however short or informal ("okay", "okay sir", "जी", "ठीक है")
+will_pay - they themselves say they will pay, without naming a day, whatever was asked ("I will pay it", "ठीक है, मैं भर दूंगा"). Not "I will see what I can do"
+wont_pay - they say outright that they will not pay, whatever was asked ("I will not pay", "मैं नहीं भरूँगा")
 no - they refuse or say they cannot, also when they name the day they cannot do ("not Friday, that is too soon")
 person - they ask to stop this call or not to be called again ("stop", "स्टॉप", "कॉल मत करो"), or to speak to a person, a manager or someone else
 date - they name a day or time when they will pay. A question about when to pay is question_other, not this
@@ -136,17 +141,19 @@ def pay_date(llm, reply, today):
         return None
 
 
-def word(llm, line_id, lang, state, action, history, amount=5000, notes="", tone=""):
+def word(llm, line_id, lang, state, action, history, amount=5000, notes="", tone="", dates=""):
     """line_id: the fixed line dialog.py chose. history: [("ava" | "borrower", text)], oldest first.
     Returns (what to say, "model" | "fixed line: why")."""
     move = line_id.rsplit("_", 1)[0]
-    fixed = LINES[line_id]["text"].replace("{amount}", spoken_amount(amount, lang))
+    fixed = (LINES[line_id]["text"].replace("{amount}", spoken_amount(amount, lang))
+             .replace("{date}", asked_by(date.today(), lang)))
     if llm is None or move in FIXED:
         return fixed, "fixed line"
     system = SYSTEM.format(language=LANGUAGE[lang], state=state or "unclear", action=action or "none",
                            task=TASKS[move], amount="five thousand" if amount == 5000 else f"{amount:,}",
                            notes=f"About this borrower: {notes}\n" if notes else "",
-                           tone=f" Your tone: {tone}." if tone else "")
+                           tone=f" Your tone: {tone}." if tone else "",
+                           dates=dates)
     turns = [{"role": "assistant" if who == "ava" else "user", "content": said} for who, said in history[-HISTORY:]]
     try:
         text = llm.chat([{"role": "system", "content": system}, *turns])

@@ -22,6 +22,7 @@ export function TalkPanel({
   running,
   pressure,
   onPressure,
+  handed,
 }: {
   records: DevRecord[];
   flow: Flow | null;
@@ -29,6 +30,8 @@ export function TalkPanel({
   running: boolean;
   pressure: boolean;
   onPressure: (on: boolean) => void;
+  /** Why the call went to a person, or null while Ava has it. */
+  handed: string | null;
 }) {
   const latest = records.at(-1);
   // The first 2 spoken seconds cannot lock or open pressure (the backend marks them), and are not shown.
@@ -182,7 +185,7 @@ export function TalkPanel({
           current={latest?.action ?? null}
           allowed={allowed}
           calmRun={latest?.trace?.latch.calm_run ?? 0}
-          lockedBy={latest?.latched ? (latest.reason ?? 'a person takes over') : null}
+          lockedBy={latest?.latched ? (latest.reason ?? 'a person takes over') : handed}
           distressHeard={records.some((r) => r.trace?.latch.distress_heard)}
           running={running}
           pressure={pressure}

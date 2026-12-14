@@ -8,6 +8,11 @@ export function VoiceReport({ report }: { report?: Report | null }) {
 
   return (
     <div className="flex flex-col gap-1 text-xs">
+      {report.possibly_resigned && (
+        <p className="self-start rounded-md bg-alert-soft px-2 py-1 font-bold text-alert-ink">
+          Possibly resigned: check this promise
+        </p>
+      )}
       {credibility && (
         <>
           <p>

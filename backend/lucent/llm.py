@@ -60,10 +60,10 @@ def warm():
         return "start Ollama with: ollama serve"
 
 
-def ask(prompt, messages, temperature, shape=None):
+def ask(prompt, messages, temperature, shape=None, timeout=60):
     """One answer from the model. shape: a JSON schema it has to follow."""
     try:
-        r = httpx.post(f"{URL}/api/chat", timeout=60, json={
+        r = httpx.post(f"{URL}/api/chat", timeout=timeout, json={
             "model": MODEL, "stream": False, "keep_alive": "30m", **({"format": shape} if shape else {}),
             "options": {"temperature": temperature, "num_predict": 80},
             "messages": [{"role": "system", "content": prompt}, *messages]})
@@ -73,6 +73,15 @@ def ask(prompt, messages, temperature, shape=None):
         raise ReplyError(f"Ollama does not have {MODEL}. Get it with: ollama pull {MODEL}")
     r.raise_for_status()
     return r.json()["message"]["content"]
+
+
+class Local:
+    """The model on Ollama with the same chat() as lucent/sarvam.py and lucent/groq.py, to stand in for them."""
+    name = "Ollama"
+
+    def chat(self, messages):
+        system, *turns = messages
+        return ask(system["content"], turns, temperature=0.3, timeout=15).strip()      # a call cannot wait long
 
 
 def reply(history, tone=None, borrower=None):

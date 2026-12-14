@@ -1,9 +1,16 @@
 """The phone's SIP and audio pieces, with no network."""
+import argparse
 import asyncio
 import audioop
 
+import httpx
 import pytest
+from fastapi.testclient import TestClient
 
+from api.app import create_app
+from api.ava import Ava
+from test_ava import Voice, detector, hear
+from phone.__main__ import serve_rings
 from phone.sip import Call, Offer, Phone, Rtp, answer_sdp, parse, uri_host_port
 
 OFFER = "v=0\r\nc=IN IP4 192.168.29.6\r\nm=audio 55901 RTP/AVP 96 0 8 101\r\na=rtpmap:0 PCMU/8000\r\n"
@@ -160,6 +167,76 @@ def test_ava_can_ring_a_phone_that_logged_in():
     seen, closed = asyncio.run(run())
     seen = [m for m in seen if m != "SIP/2.0"]
     assert seen[:2] == ["INVITE", "ACK"] and "BYE" in seen and closed
+
+
+def test_the_call_button_rings_only_a_waiting_logged_in_phone():
+    client = TestClient(create_app(detector(), store=None))
+    ask = {"borrower": None, "lang": "hi"}
+    assert client.post("/phone/ring", json=ask).json() == {"ringing": False}          # no phone program
+    client.post("/phone/next", json={"logged_in": False, "busy": False})
+    assert "Linphone" in client.post("/phone/ring", json=ask).json()["error"]
+    client.post("/phone/next", json={"logged_in": True, "busy": False})
+    assert client.post("/phone/ring", json=ask).json() == {"ringing": True}
+    assert client.post("/phone/ring", json=ask).status_code == 409                    # pressed twice
+    waiting = {"logged_in": True, "busy": False}
+    assert client.post("/phone/next", json=waiting).json() == {"ring": ask}
+    assert client.post("/phone/next", json=waiting).json() == {"ring": None}          # taken once
+
+
+def test_the_phone_program_dials_when_asked():
+    async def run():
+        placed = []
+
+        class Answered:
+            sender = type("T", (), {"cancel": lambda self: None})()
+
+            def hang_up(self):
+                placed.append("hung up")
+
+        class Softphone:
+            calls, phone_at = {}, ("1.1.1.1", 5)
+
+            async def dial(self):
+                return Answered()
+
+        async def place(call, chosen):
+            placed.append((chosen.lang, chosen.borrower))
+
+        app = create_app(detector(), store=None)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as http:
+            args = argparse.Namespace(borrower=None)
+            job = asyncio.ensure_future(serve_rings(http, Softphone(), args, place, lambda text: None, every_s=0.01))
+            await asyncio.sleep(0.1)
+            assert (await http.post("/phone/ring", json={"lang": "hi"})).json() == {"ringing": True}
+            await asyncio.sleep(0.2)
+            job.cancel()
+        return placed
+
+    assert asyncio.run(run()) == [("hi", None), "hung up"]
+
+
+def test_lucent_ring_0_keeps_the_call_in_the_browser(monkeypatch):
+    client = TestClient(create_app(detector(), store=None))
+    client.post("/phone/next", json={"logged_in": True, "busy": False})
+    monkeypatch.setenv("LUCENT_RING", "0")
+    assert client.post("/phone/ring", json={}).json() == {"ringing": False}
+
+
+@pytest.fixture(autouse=True)
+def the_phone_is_on(monkeypatch):
+    monkeypatch.setenv("LUCENT_RING", "1")       # whatever this machine's .env says
+
+
+def test_the_talk_page_can_follow_a_phone_call():
+    det = detector()
+    client = TestClient(create_app(det, store=None, ava=Ava(Voice(("stop", "person")))))
+    info = client.post("/calls", params={"lang": "en", "phone": 1}).json()
+    hear(client, info["id"], det, 1)
+    client.post(f"/calls/{info['id']}/reply")
+    news = client.get(f"/calls/{info['id']}/follow").json()
+    assert news["records"] and news["lines"] and news["flow"] and not news["ended"] and news["report"] is None
+    client.post(f"/calls/{info['id']}/stop")
+    assert client.get(f"/calls/{info['id']}/follow").json()["report"]
 
 
 def test_the_phone_reports_that_ava_was_cut_off():

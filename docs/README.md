@@ -48,7 +48,7 @@ emotion2vec+ (about 1.2 GB) downloads itself the first time the backend starts. 
 
 Do not install `librosa`: the code stands in for it.
 
-For Ava in Hindi and English, put `SARVAM_API_KEY` (and, optionally, `GROQ_API_KEY`) in a `.env` file at the repository root. The borrower's audio and words then go to those services. Without the key she speaks English and everything stays on the laptop.
+For Ava in Hindi and English, put `SARVAM_API_KEY` (and, optionally, `GROQ_API_KEY`) in a `.env` file at the repository root. The borrower's audio and words then go to those services. Without the key she speaks English and everything stays on the laptop. With a Sarvam key, each step has a backup: Sarvam, then Groq, then the Ollama model (which words English lines only; a Hindi line falls back to the fixed one). Groq reads the replies first, then Sarvam, then Ollama. Whisper hears if Sarvam cannot.
 
 ## Run
 
@@ -82,13 +82,13 @@ Wait until the backend prints `API on http://127.0.0.1:8765`, then open http://l
 
 ### Answer a real phone call (optional)
 
-An iPhone with the Linphone app calls the laptop over the same Wi-Fi. No number, no account. Ava's voice needs the separate `.venv-tts` environment with Kokoro (the Mac's own voice is used without it), and the Mac's firewall may ask once whether to allow Python.
+An iPhone with the Linphone app calls the laptop over the same Wi-Fi. No number, no account. Ava's voice needs the separate `.venv-tts` environment with Kokoro (the Mac's own voice is used without it), and the Mac's firewall may ask once whether to allow Python. With `SARVAM_API_KEY` set, the call uses Sarvam's voice, so neither Kokoro nor a Mac is needed.
 
 ```bash
 cd backend && .venv/bin/python -m phone --ip <this Mac's Wi-Fi address>
 ```
 
-In Linphone, add a SIP account: username and password anything, domain `<that address>:5090`, transport **UDP**, and set **media encryption to None** (or it hangs up at once). Then dial `ava`. Open Chats on the laptop: the call appears in the list. `--borrower <id>` picks one of the three; `--no-barge-in` stops callers cutting Ava off; `--mac-voice` uses the Mac's voice. Add `--call-me` and Ava rings the phone instead (once Linphone has logged in; keep it open on screen, as iOS stops a closed app from ringing). The phone and the laptop must be on the same network, and a hotspot is safer than venue Wi-Fi.
+In Linphone, add a SIP account: username and password anything, domain `<that address>:5090`, transport **UDP**, and set **media encryption to None** (or it hangs up at once). Then dial `ava`. Open Chats on the laptop: the call appears in the list. `--borrower <id>` picks one of the three; `--no-barge-in` stops callers cutting Ava off; `--mac-voice` uses the Mac's voice. On this branch, the **Call** button on the Talk page rings the phone while `python -m phone` is running (without it, or with `LUCENT_RING=0` in `.env`, the button makes a browser call as before). Add `--call-me` and Ava rings the phone instead (once Linphone has logged in; keep it open on screen, as iOS stops a closed app from ringing). The phone and the laptop must be on the same network, and a hotspot is safer than venue Wi-Fi.
 
 ## Branches
 

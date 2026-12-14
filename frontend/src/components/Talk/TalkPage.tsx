@@ -12,9 +12,9 @@ import { Icon } from '@/components/ui/Icon/Icon';
 import { Button } from '@/components/ui/Button/Button';
 import { StateTag } from '@/components/ui/StateTag/StateTag';
 import { Tag } from '@/components/ui/Tag/Tag';
-import { post } from '@/lib/api';
+import { get, post } from '@/lib/api';
 import { useDevSession } from '@/lib/dev/use-dev-session';
-import type { CallInfo } from '@/lib/dev/types';
+import type { CallInfo, DevRecord } from '@/lib/dev/types';
 import { hush, speak } from '@/lib/speak';
 
 /** Waited after Ava's line, so its echo is not heard as the borrower. */
@@ -69,6 +69,13 @@ export function TalkPage() {
   const closeReport = useCallback(() => setClosed(true), []);
   /** The call is with a person: the pop-up waits for someone to take it. */
   const [toPerson, setToPerson] = useState(false);
+  /** Why it went to a person. Set at once: a handoff from the words or a button brings no new reading. */
+  const [handed, setHanded] = useState<string | null>(null);
+  /** Set while a phone call is being followed; calling it stops the following. */
+  const unfollow = useRef<(() => void) | null>(null);
+  /** The phone call shown here, its seconds so far, and whether it is still going. null = a mic call. */
+  const [phone, setPhone] = useState<{ id: string | null; records: DevRecord[]; live: boolean } | null>(null);
+  const [ringError, setRingError] = useState<string | null>(null);
   const call = useRef<{
     info: CallInfo | null;
     over: boolean;
@@ -94,6 +101,7 @@ export function TalkPage() {
   }, [log]);
 
   useEffect(() => hush, []);
+  useEffect(() => () => unfollow.current?.(), []);
 
   const add = useCallback((said: Said) => setLog((old) => [...old, said]), []);
 
@@ -130,6 +138,7 @@ export function TalkPage() {
       const info = current.info;
       if (current.over || !info) return;
       current.over = true;
+      setHanded(reason);
       mute(true);
       hush();
       setSpeaking(false);
@@ -200,7 +209,86 @@ export function TalkPage() {
     if (!current.busy && (finished || fresh.some((r) => r.red_flag === 'no_response'))) void answer();
   }, [records, answer, handOff]);
 
+  /** Shows the phone call's conversation here. before: the phone call that was newest when Call was pressed. */
+  const followPhone = (before: string | null) => {
+    let id: string | null = null;
+    let seen = 0;
+    let heardSeconds = 0;
+    let stopped = false;
+    const tick = async () => {
+      try {
+        if (!id) {
+          const newest = await get<{ id: string } | null>('calls/phone');
+          if (newest && newest.id !== before) {
+            id = newest.id;
+            setLog([]);
+            setPhone({ id, records: [], live: true });
+          }
+        } else {
+          const news = await get<{
+            records: DevRecord[];
+            lines: { speaker: string; text: string }[];
+            ended: boolean;
+            flow?: Flow | null;
+            evading?: Evading | null;
+            explained?: string[];
+            report?: Report | null;
+          }>(`calls/${id}/follow?records=${heardSeconds}&lines=${seen}`);
+          if (stopped) return;
+          seen += news.lines.length;
+          heardSeconds += news.records.length;
+          setPhone((old) => old && { ...old, records: [...old.records, ...news.records], live: !news.ended });
+          setFlow(news.flow ?? null);
+          setEvading(news.evading ?? null);
+          setExplained(news.explained ?? []);
+          for (const line of news.lines)
+            if (line.speaker === 'sys' && line.text.startsWith('Locked to a person: '))
+              setHanded(line.text.slice('Locked to a person: '.length));
+          for (const line of news.lines)
+            add({
+              who: line.speaker === 'cust' ? 'you' : line.speaker === 'ai' ? 'ava' : 'desk',
+              text: line.text,
+            });
+          if (news.ended) return setReport(news.report ?? null);
+        }
+      } catch {
+        // the backend is busy: ask again
+      }
+      if (!stopped) setTimeout(() => void tick(), 1000);
+    };
+    unfollow.current = () => {
+      stopped = true;
+    };
+    void tick();
+  };
+
   const begin = async () => {
+    setRingError(null);
+    // With the phone program running, Call rings the phone and this page follows it. Without it, the mic as before.
+    unfollow.current?.();
+    setPhone(null);
+    setHanded(null);
+    try {
+      const before = (await get<{ id: string } | null>('calls/phone'))?.id ?? null;
+      const { ringing } = await post<{ ringing: boolean }>('phone/ring', {
+        borrower: borrower || null,
+        lang,
+      });
+      if (ringing) {
+        setReport(null);
+        setClosed(false);
+        setFlow(null);
+        setEvading(null);
+        setExplained([]);
+        setPressure(false);
+        setToPerson(false);
+        setPhone({ id: null, records: [], live: false });
+        setLog([{ who: 'desk', text: 'Ringing your phone. Answer it; the conversation appears here.' }]);
+        return followPhone(before);
+      }
+    } catch (e) {
+      return setRingError((e as Error).message);
+    }
     hush();
     setReport(null);
     setClosed(false);
@@ -230,28 +318,32 @@ export function TalkPage() {
 
   const press = (on: boolean) => {
     setPressure(on);
-    if (call.current.info) void post(`calls/${call.current.info.id}/mode`, { pressure: on }).catch(() => {});
+    const id = phone ? phone.id : call.current.info?.id;
+    if (id) void post(`calls/${id}/mode`, { pressure: on }).catch(() => {});
   };
 
-  const heard = records.findLast((r) => r.speech && r.reading && !r.warming);
-  const locked = records.at(-1)?.latched ?? false;
-  const talkedOver = records.findLast((r) => r.talk_over)?.talk_over;
-  const easing = records.at(-1)?.easing;
+  const shown = phone ? phone.records : records;
+  const heard = shown.findLast((r) => r.speech && r.reading && !r.warming);
+  const locked = shown.at(-1)?.latched ?? false;
+  const talkedOver = shown.findLast((r) => r.talk_over)?.talk_over;
+  const easing = shown.at(-1)?.easing;
   // `toPerson` waits for the backend; `locked` is known at once from the records.
   const turn: Turn =
-    toPerson || locked
+    toPerson || handed || locked
       ? 'locked'
-      : !running
-        ? since === null
-          ? 'off'
-          : 'over'
-        : since === null
-          ? 'connecting'
-          : speaking
-            ? 'speaking'
-            : thinking
-              ? 'thinking'
-              : 'listening';
+      : phone?.live
+        ? 'listening'
+        : !running
+          ? since === null
+            ? 'off'
+            : 'over'
+          : since === null
+            ? 'connecting'
+            : speaking
+              ? 'speaking'
+              : thinking
+                ? 'thinking'
+                : 'listening';
 
   return (
     <div className="mx-auto grid h-full w-full max-w-400 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] grid-rows-[minmax(0,1fr)] gap-4">
@@ -314,7 +406,7 @@ export function TalkPage() {
             {!closed && (
               <CallReport
                 report={report}
-                lockedBy={records.findLast((r) => r.latched)?.reason ?? null}
+                lockedBy={shown.findLast((r) => r.latched)?.reason ?? null}
                 stuck={flow?.stuck ?? 0}
                 onClose={closeReport}
                 onTake={toPerson ? (note) => add({ who: 'desk', text: note }) : undefined}
@@ -322,9 +414,9 @@ export function TalkPage() {
             )}
           </>
         )}
-        {error && (
+        {(error || ringError) && (
           <p role="alert" className="text-xs font-bold text-alert-ink">
-            {error}
+            {error || ringError}
           </p>
         )}
 
@@ -367,19 +459,22 @@ export function TalkPage() {
       </div>
 
       <TalkPanel
-        records={records}
+        records={shown}
         flow={flow}
-        running={running}
+        running={running || !!phone?.live}
         pressure={pressure}
         onPressure={press}
+        handed={handed}
         now={
-          !running
-            ? 'not in a call'
-            : speaking
-              ? 'Ava is speaking'
-              : thinking
-                ? 'reading your words'
-                : 'listening'
+          phone?.live
+            ? 'on your phone'
+            : !running
+              ? 'not in a call'
+              : speaking
+                ? 'Ava is speaking'
+                : thinking
+                  ? 'reading your words'
+                  : 'listening'
         }
       />
     </div>

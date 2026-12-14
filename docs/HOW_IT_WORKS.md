@@ -1184,6 +1184,18 @@ A small version that shows one idea: the voice alone changes the agent's tone, o
 
 **14 Dec, before the finals:** one distressed reading ends pressure for the rest of the call (`latch.py`), Ava then offers no latest date, a recorded take can be played on the Dev page, and the screens' rule texts were brought up to date. We submit `demo/soumil`, keep the newer settings and report the 12 Dec test as what it is ([RESULTS.md](RESULTS.md)).
 
+**15 Dec, the call rules changed after browser tries (tests only, not measured on recordings):**
+
+| What | Rule now |
+|---|---|
+| Dates | Ava says a date, never a weekday, and the reply model is given only the one date on the table |
+| "I will pay" | Read back for a yes, with the opening line's date if none was named. Any voice but distressed |
+| Resigned agreement | Goes on, and the ticket and report say "possibly resigned" |
+| Refusal | 1st: a later date or instalments. 2nd: the fixed consequences line, calm and latch-cleared only. 3rd: the last question or goodbye |
+| Phone | The Talk screen's Call button rings Linphone and follows the call (`LUCENT_RING=0`: browser mic) |
+| Reply models | Sarvam, then Groq, then Ollama (`LUCENT_OLLAMA=0` leaves it out) |
+| Demo only | `LUCENT_CRY_CUT` in `.env` lowers the crying add-on's cut. Unset, it is the tested 0.987; accuracy figures do not apply to a lower one |
+
 ### Decisions, 14 Dec
 
 | Decision | Chosen | Instead of | Why, and the cost |

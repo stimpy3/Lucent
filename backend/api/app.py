@@ -5,6 +5,7 @@ import asyncio
 import base64
 import logging
 import threading
+import time
 from dataclasses import asdict
 from datetime import datetime
 from typing import Literal
@@ -18,9 +19,11 @@ from api import ava as sarvam_ava
 from api.sessions import Sessions, samples
 from lucent import agent, llm, matrix, profiles
 from lucent.dialog import LINES
+from lucent.sarvam import load_key
 from lucent.tickets import TYPES, close_by, goodbye, greeting, needs_person
 
 log = logging.getLogger("lucent")
+PHONE_GONE_S = 5                # the phone program asks every second: silent this long = not running
 
 CHECK_INS = 2                   # unanswered, before the agent says goodbye
 CARRY_ON = ("continue", matrix.PUSH.value)        # the actions on which a latest date may be offered
@@ -38,6 +41,8 @@ def withdrawn(move, s):
     """True if the latch no longer allows the line that was chosen: a push, or a latest date."""
     if move == "push":
         return matrix.PUSH.value not in s.allowed
+    if move == "warn":
+        return "warn about consequences" not in s.allowed or s.call.guard.distress_heard
     return move in ("lastdate", "final") and s.call.guard.distress_heard
 
 
@@ -67,6 +72,17 @@ class Seconds(BaseModel):
 
 class Mode(BaseModel):
     pressure: bool
+
+
+class Ring(BaseModel):
+    borrower: str | None = None
+    lang: Literal["hi", "en"] = "en"
+
+
+class Waiting(BaseModel):
+    """What the phone program (phone/__main__.py) says each time it asks for work."""
+    logged_in: bool         # the softphone has registered with it
+    busy: bool              # it is ringing or in a call
 
 
 class Handoff(BaseModel):
@@ -190,6 +206,32 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
             raise HTTPException(404, f"no such ticket: {number}")
         return {}
 
+    # ---- the Call button ringing a real phone ----
+
+    dialler = {"seen": float("-inf"), "logged_in": False, "busy": False, "ring": None}
+
+    @app.post("/phone/ring")
+    def ring_phone(body: Ring):
+        """ringing false = the screen makes its own call with the microphone: LUCENT_RING is 0 (environment or .env,
+        read on every press), or no phone program is running."""
+        if load_key(name="LUCENT_RING") == "0":
+            return {"ringing": False}
+        if time.monotonic() - dialler["seen"] > PHONE_GONE_S:
+            return {"ringing": False}
+        if not dialler["logged_in"]:
+            raise HTTPException(409, "the phone has not logged in: open Linphone and keep it on screen")
+        if dialler["busy"] or dialler["ring"]:
+            raise HTTPException(409, "the phone is already ringing or in a call")
+        borrower(body.borrower)                  # 404 here, not in the phone program
+        dialler["ring"] = body.model_dump()
+        return {"ringing": True}
+
+    @app.post("/phone/next")
+    def next_ring(body: Waiting):
+        dialler.update(seen=time.monotonic(), logged_in=body.logged_in, busy=body.busy)
+        ring, dialler["ring"] = dialler["ring"], None
+        return {"ring": ring}
+
     # ---- calls: audio in, one record per second out ----
 
     @app.post("/calls")
@@ -238,7 +280,10 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
         """What a call has produced since the screen last asked: the records and lines after the first `records`
         and `lines`, and whether it has ended. Read only."""
         s = sessions.watch(call_id)
-        return {"records": s.records[records:], "lines": s.log[lines:], "ended": s.ended, "ticket": s.ticket}
+        talk = s.talk
+        return {"records": s.records[records:], "lines": s.log[lines:], "ended": s.ended, "ticket": s.ticket,
+                **({"flow": talk.flow, "evading": talk.evading(), "explained": talk.answered(),
+                    "report": s.screen_report() if s.ended else None} if talk else {})}
 
     @app.post("/calls/{call_id}/audio")
     async def call_audio(call_id: str, request: Request):
@@ -342,6 +387,7 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
         state, action = s.heard[0] or "calm", s.action or "continue"       # none yet: no speech has been read
         if guard.distress_heard:        # no deadline and no last question from here: as if still slowing down
             action = matrix.SLOW.value
+            talk.distressed = True
         if clip is not None:
             with asr_lock:
                 text = ava.hear(clip, talk.lang)
@@ -364,6 +410,8 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
         if not latched and move in closing_moves:
             offer = sarvam_ava.ticket_for(move, day, text)
             ended, ticket = True, leave_ticket(call_id, s, offer.kind, offer)
+            if s.report(offer.kind)["possibly_resigned"]:
+                note(call_id, s, "sys", "Possibly resigned: check this promise")
         if not latched and move and move != "handoff":
             words, how = ava.words(talk, move, state, action, tone and tone.tone, day)
             if move == "confirm" and ticket:
