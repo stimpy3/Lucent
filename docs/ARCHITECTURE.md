@@ -1,9 +1,9 @@
 # Architecture
 
-How the demo on `demo/soumil` works. The full call desk is described in this file at commit `4b29ad2`.
+How the demo on `main` works (built on `demo/soumil`). Values here are the ones in the code on 15 Dec. The full call desk is described in this file at commit `4b29ad2`.
 
 ```
-borrower's voice ─┬─ every second ─> telephone line ─> emotion2vec+ large ─> our GRU (remembers the call)
+borrower's voice ─┬─ every second ────────────────> emotion2vec+ large ─> our GRU (remembers the call)
                   │                       ─> calm, angry, distressed, energy, mood
                   │                       ─> rules add stressed and resigned          ─> 5 scores
                   │                       ─> ladder proposes, latch decides, matrix picks the tone
@@ -22,7 +22,9 @@ borrower's voice ─┬─ every second ─> telephone line ─> emotion2vec+ la
 
 | File (in `backend/`) | Job |
 |---|---|
-| `lucent/model.py` | The telephone line, emotion2vec+ and our GRU |
+| `lucent/model.py` | emotion2vec+, our GRU and the optional telephone-line step |
+| `lucent/flow.py`, `lucent/dialog.py`, `lucent/closing.py`, `lucent/credibility.py` | The turn as a graph; the Hindi and English Ava's rules; commitment credibility |
+| `lucent/sarvam.py`, `lucent/groq.py`, `api/ava.py` | The Hindi and English Ava's speech and reply reading |
 | `lucent/pipeline.py` | `Call`: feed audio, get one record per second |
 | `lucent/brief_states.py` | The stressed and resigned rules, and their scores |
 | `lucent/flags.py` | Bad audio, no answer to a question, sudden calm after anger |
@@ -38,7 +40,8 @@ borrower's voice ─┬─ every second ─> telephone line ─> emotion2vec+ la
 
 ## Every second
 
-- Before the model, audio goes through a telephone line step (300–3400 Hz, 8 kHz, µ-law), as in training. The model sees the last 3 seconds.
+- The model sees the last 3 seconds. The telephone-line step used in training (300–3400 Hz, 8 kHz, µ-law) is **off** since 13 Dec; `LUCENT_PHONE=1` turns it on.
+- The first 2 spoken seconds act on nothing (`WARMUP_S`). Crying still locks at once.
 - A 0.1 s frame counts as voice when it is 6 dB above the call's noise floor and never below −55 dBFS. Silent seconds are skipped: no reading, and the latch is not stepped.
 - Seconds of clipped or dropping audio are skipped too, but the latch is told, and pressure stops at once.
 - 8 silent seconds after Ava speaks raise a flag. So do three angry seconds followed at once by three calm ones, each 8 dB quieter.
@@ -54,8 +57,9 @@ borrower's voice ─┬─ every second ─> telephone line ─> emotion2vec+ la
 | Stressed (includes evasive) | rule | energy above their own normal, mood neutral or negative |
 | Resigned | rule | quieter and lower in energy than their own normal |
 
-- The model's three scores are probabilities, after distressed is multiplied by m = 0.4 and the three are scaled to add up to 1.
-- The two rules compare the voice with the borrower's own first 15 speaking seconds (three 5 s parts, the odd one dropped). They count only while the model says calm. Their thresholds are starting values, not tuned.
+- The model's three scores are probabilities, after distressed is multiplied by m = 0.7 (0.4 until 13 Dec, not re-measured) and the three are scaled to add up to 1.
+- The two rules compare the voice with the borrower's own first 6 speaking seconds (three 2 s parts, the odd one dropped). They count only while the model says calm. Their thresholds are starting values, not tuned.
+- A sigh or heavy breathing heard in the last 3 spoken seconds, with distressed already at 35% or more, makes that second read distressed (`SOUND_HELP_MIN`, untuned; needs the sound tagger's weights).
 - A rule's score is how close it is to firing: 0.5 is where it fires. It is not a probability, so the screens mark it "rule".
 
 ## The matrix
@@ -74,7 +78,7 @@ A second input to the matrix, beside the voice. It is stored facts only, never a
 |---|---|---|
 | Senior | Age 60 or more | Every tone and the greeting at 0.85 of the speed, never under 0.75 |
 | Unlikely to pay | 2 or more broken promises | Firm wording once pressure is open, to the point before. Latest pay date 5 days, not 10 |
-| HNI | Segment `hni` | A person after 8 tense speaking seconds in a row (`HNI_TENSE_S`). Respectful and unhurried |
+| HNI | Segment `hni` | **Switched off** (`HNI_ON = False`). The code and tests stay: a person after 8 tense speaking seconds in a row |
 | Vulnerable | Recorded on the borrower | Never pressure, not asked for a pay day, no pay-by date. Wins over anything that asks harder |
 
 A profile may make Ava gentler or ask for a person sooner. It never opens pressure earlier or locks later than no profile (tested over random runs), and `latch.py` did not change. Each borrower's greeting, loan facts and notes go to the reply model only; their history is shown on screen and kept out of the prompt.
@@ -190,14 +194,9 @@ The record types are in `frontend/src/lib/dev/types.ts`.
 
 Postgres 17 in Docker, port 5434, this machine only. Six tables: `borrower` (written by the backend at each start), `call`, `call_second` (one row per second listened), `transcript_line`, `ticket` and `ticket_event` (a ticket's history). Audio is never saved. Writes wait in a queue on their own thread, so a stopped database never holds up a call. Six made-up tickets, numbers 1 to 6, get fresh dates each time the backend starts; real ones start at 101.
 
-## Changes brought over on 14 Dec (where this differs from the text above, this is current)
+## Hindi, English and the Talk screen
 
-- **The first 2 spoken seconds act on nothing** (`WARMUP_S`). Crying still locks at once.
-- **Sigh or heavy breathing** heard in the last 3 spoken seconds, with distressed already at 35% or more, makes that second read distressed (`SOUND_HELP_MIN`). Untuned.
-- **Distressed scaling is 0.7** (was 0.4) and the **telephone-line step is off** (`LUCENT_PHONE=1` turns it on). Set after trying by voice; false handoffs were not re-measured at these settings.
-- **Stressed and resigned learn the borrower's normal from 6 spoken seconds** (was 15).
+- **Ava speaks Hindi and English through Sarvam** when `SARVAM_API_KEY` is set (environment or `.env` at the repository root); `GROQ_API_KEY` lets Groq read the replies. The borrower's **audio and words then leave the laptop**. Without a key, or with `python -m api --offline`, the English Ava on Ollama runs. Code: `api/ava.py`, rules in `lucent/dialog.py` and `lucent/closing.py`.
+- **Latest date:** every borrower has a last date the money is due (10 days; 5 after two broken promises; none for a vulnerable borrower). If they keep pushing it out, the Sarvam Ava offers that date once; refusing it hands the call to a person.
+- **Talk is the first page (`/`)** and needs Sarvam. It shows the borrower and language, the call's route, what the voice reads, the latch ladder and the end-of-call report. It runs on the same calls as Chats (`/calls`, `/reply`, `/handoff`, plus `/calls/{id}/mode` for the pressure switch). `/talk`, the old plain conversation, is not used by a screen.
 - **Commitment credibility** (`lucent/credibility.py`): on a promise to pay, from the voice only. Start 50 of 100; calm for 8 seconds in 10 +20, stressed -10, angry -10, possibly giving up -20; divided by 100. Not scored if distressed or locked. We chose the points and nothing has checked them against payments. Kept on the ticket with the seconds heard per state.
-- **HNI rules are switched off** (`HNI_ON = False` in `lucent/profiles.py`). The code and its tests stay.
-- **Ava speaks Hindi and English through Sarvam** when `SARVAM_API_KEY` is set (environment or `.env` at the repository root); `GROQ_API_KEY` lets Groq read the replies. The borrower's **audio and words then leave the laptop**. Without a key, or with `python -m api --offline`, the English Ava on Ollama runs as before. Code: `api/ava.py`, rules in `lucent/dialog.py` and `lucent/closing.py`.
-- **Latest date:** every borrower has a last date the money is due (10 days; 5 after two broken promises; none for a vulnerable borrower). If they keep pushing it out, Ava offers that date once; refusing it hands the call to a person.
-- **Talk is now the first page (`/`) and Chats moved to `/chats`, in Talk's old place.** Talk is the call screen from `langgraph-flow` (`components/Talk/`): borrower and language, the call's route, what the voice reads, the latch ladder and the end-of-call report. It runs on the same calls as Chats (`/calls`, `/reply`, `/handoff`, plus `/calls/{id}/mode` for the pressure switch). It needs Sarvam; the old `/talk` endpoint is no longer used by a screen.

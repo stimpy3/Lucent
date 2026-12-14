@@ -13,7 +13,7 @@ Read this before building, recording or presenting anything.
 - **Team recordings** (the "haan ji" takes below): demo only, with written consent.
 - No synthetic voices for the matched pair (Ava's synthetic lines are the agent, not the borrower; say they are synthetic).
 
-## The demo on `demo/soumil`
+## The demo (on `main`)
 
 Five screens, set up as in the [README](README.md). Only team members' own voices are used, so no dataset rule applies.
 
@@ -38,7 +38,7 @@ Each ticket carries that borrower's overdue amount: Ava does not pick up another
 
 Say out loud that the person taking over is simulated, that stressed and resigned are untuned rules, and that credibility is a points checklist nothing has validated.
 
-**Internet:** Talk needs a Sarvam key and internet. Without them, start the backend with `python -m api --offline` and use **Chats** instead of Talk.
+**Internet:** Talk needs a Sarvam key (in `.env` at the repository root, not `backend/.env`) and internet. Without them, start the backend with `python -m api --offline` and use **Chats** instead of Talk.
 
 ### Recording the matched pair
 

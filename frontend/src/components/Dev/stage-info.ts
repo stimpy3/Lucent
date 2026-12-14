@@ -6,7 +6,7 @@ export const STAGES = {
   },
   phone: {
     title: 'Telephone-line processing',
-    info: 'The model hears the sound as a phone call would carry it: 300–3400 Hz, 8 kHz, µ-law coding, as the training copies were. The bars are loudness from low to high pitch: recorded, then what the model gets.',
+    info: 'Off by default: the model hears the mic as it is. Started with LUCENT_PHONE=1, it hears the sound as a phone call would carry it (300–3400 Hz, 8 kHz, µ-law), as the training copies were. The bars are loudness from low to high pitch: recorded, then what the model gets.',
   },
   window: {
     title: 'One-second updates, three-second window',

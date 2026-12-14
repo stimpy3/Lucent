@@ -106,7 +106,7 @@ cd frontend && npm run typecheck && npm run build
 backend/api/        the routes and the open calls
 backend/lucent/     the model, the rules, the safety latch, the matrix, Whisper, Ollama, tickets, saving
 backend/phone/      a real phone call: the SIP phone, the call loop, interruption, Ava's voice
-backend/db/         the five tables
+backend/db/         the six tables
 frontend/src/       the five screens
 compose.yaml        Postgres, the only thing in Docker
 docs/, tasks/       everything written

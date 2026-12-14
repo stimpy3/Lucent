@@ -6,7 +6,7 @@ What we owe the finals (15–18 Dec 2026), from the [problem statement](Perfios_
 
 **Done** = works today. **Partly** = something works, not all of it. **No** = not built.
 
-**14 Dec:** the submission is `demo/soumil`. Test results are in [RESULTS.md](RESULTS.md) (12 Dec settings, reproduced from `e8f7b1e`), and the report is [REPORT.md](REPORT.md). The rows below up to "Rules from the brief" are current; the tables after that are from 10 Dec. Still open, all needing people: the matched pair, the calm-call count, the video and slides.
+**15 Dec:** `demo/soumil` is merged into `main`, which is what we submit. **14 Dec:** the submission is this demo. Test results are in [RESULTS.md](RESULTS.md) (12 Dec settings, reproduced from `e8f7b1e`), and the report is [REPORT.md](REPORT.md). The rows below up to "Rules from the brief" are current; the tables after that are from 10 Dec. Still open, all needing people: the matched pair, the calm-call count, the video and slides.
 
 ## Submissions
 

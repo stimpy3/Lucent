@@ -1,5 +1,7 @@
 # Spec: Lucent minimal demo (V1, branch `demo/soumil`)
 
+**Note (15 Dec):** this spec is the record of what was planned and built, now merged into `main`. The decision matrix below is kept up to date; elsewhere, where a number differs, [ARCHITECTURE.md](ARCHITECTURE.md) is current (m = 0.7, 6 s baseline, telephone-line step off, HNI rules off).
+
 **Note (14 Dec):** where this file says `main`, it means the full version (commit `4b29ad2`, `main` before this demo was merged).
 
 Status: **built 13 Dec** (approved the same day); see [Results](#results). Tasks: [tasks/plan.md](../tasks/plan.md).
@@ -46,18 +48,18 @@ The person taking over is simulated: the demo ends at the banner.
 
 ## Decision matrix
 
-The numbers are the ones already in `latch.py`, `policy.py`, `brief_states.py` and `flags.py`, and they match the PDF. Only the tone columns are new.
+The numbers are the ones in `latch.py`, `policy.py`, `brief_states.py` and `flags.py` today (changed since the first version: pressure opens after 5 calm seconds, not 3, and the lock needs 3 bad of 5, not 2 of 3). The first 2 spoken seconds act on nothing.
 
 **Tone changes**
 
 | Voice | Action | Tone given to the agent | Speed |
 |---|---|---|---|
 | Calm | continue | warm, normal | 1.0 |
-| Calm at 0.70 or more for 3 s in a row, no flag, not cooling down | push for payment today | more persistent: politely ask for a date and amount | 1.1 |
+| Calm at 0.70 or more for 5 s in a row, no flag, not cooling down, no distressed second earlier in the call | push for payment today | more persistent: politely ask for a date and amount | 1.1 |
 | Stressed | slow down and empathise | slower, reassuring, one question at a time | 0.85 |
 | Angry | slow down and empathise | slower, apologetic, let them finish | 0.85 |
 | Resigned | slow down and empathise | slowest, gentle, no request for money | 0.8 |
-| One distressed or unsure second (a second one hands off) | slow down and empathise | slower, reassuring, no request for money | 0.85 |
+| One distressed or unsure second (the third in five hands off) | slow down and empathise | slower, reassuring, no request for money | 0.85 |
 | Any of those three for 20 speaking seconds | offer restructuring | apologetic, offer a later date or smaller instalments | 0.85 |
 | Calm again, under 10 s | stay on the tense row | same as before | same |
 | Calm again, next 60 calm s | continue | warm, no persistence | 1.0 |
@@ -67,7 +69,9 @@ The numbers are the ones already in `latch.py`, `policy.py`, `brief_states.py` a
 
 | Trigger | Rule |
 |---|---|
-| Distressed or unsure | 2 of the last 3 speaking seconds. Unsure = confidence under 0.5 |
+| Distressed or unsure | 3 of the last 5 speaking seconds. Unsure = confidence under 0.5 |
+| Tense for long | Angry, stressed or resigned for 40 speaking seconds without calming down |
+| Latest date refused, or asking to stop | Sarvam Ava only |
 | Unusable audio | 10 poor seconds in a row |
 | Crying | 2 speaking seconds in a row. Works only if the tagger and crying add-on files are present; the screen says when it is off |
 | Asked for | The **Talk to a person** button |

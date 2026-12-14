@@ -321,7 +321,7 @@ def test_a_locked_call_whose_screen_went_away_is_still_handed_off(store):
     send(c, call, audio(3))
     ticket = c.post(f"/calls/{call}/stop").json()["ticket"]
     assert (ticket["type"], ticket["state"]) == ("handed_off", "distressed")
-    assert the_ticket(c)["events"][0]["reason"] == "distress or unsure in 2 of the last 3 windows"
+    assert the_ticket(c)["events"][0]["reason"] == "distress or unsure in 3 of the last 5 windows"
     assert c.get("/calls/latest").json()["status"] == "human"
 
 

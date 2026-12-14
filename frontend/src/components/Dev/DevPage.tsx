@@ -395,7 +395,7 @@ export function DevPage() {
           <Stage id="mic" step={1} className="col-span-2" note={running ? 'live · last 5 s' : 'stopped'}>
             <Waveform samples={wave} />
           </Stage>
-          <Stage id="phone" step={2} note="G.711 µ-law">
+          <Stage id="phone" step={2} note="off by default">
             {record?.trace.spectrum_in && record.trace.spectrum_model ? (
               <>
                 <Spectrum label="Recorded" db={record.trace.spectrum_in} />

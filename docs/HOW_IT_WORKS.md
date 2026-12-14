@@ -4,7 +4,8 @@ Read this first if you have been away. It explains the whole project in simple w
 
 **Update 10 Dec (branch `dev/soumil`):** notes marked "10 Dec" say where something below has changed; section 15 lists what was built. The code now sits in `backend/` (so `lucent/latch.py` below is `backend/lucent/latch.py`), `frontend/` and `docs/`.
 **Update 13 Dec (branch `demo/soumil`):** the product was cut down to a small demo; section 16 says what changed. Scripts, saved results and the call desk named below are not in this code: wherever this file says `main`, it means the full version (commit `4b29ad2`, `main` before this demo was merged).
-Only 3 other docs: [DATASETS.md](DATASETS.md) (data, split, licences), [JUDGE_QA.md](JUDGE_QA.md) (judges' questions and the research behind them), [DEMO.md](DEMO.md) (demo rules and scripts). Last updated 8 Dec 2026.
+**Update 15 Dec:** the demo is merged into `main`. Sections 4 to 7 record decisions as they were made; the rules the demo runs are in the table at the top of section 6.
+Other docs include [DATASETS.md](DATASETS.md) (data, split, licences), [JUDGE_QA.md](JUDGE_QA.md) (judges' questions and the research behind them), [DEMO.md](DEMO.md) (demo rules and scripts). Last updated 8 Dec 2026.
 
 Research question: can borrower distress be detected from voice alone on noisy phone audio, with pressure provably blocked in code once it is detected?
 
@@ -124,6 +125,17 @@ Angry: slow down and listen, both pressure actions blocked while angry, **no** a
 Why two escalation actions were added (decided 5 Dec): the brief's four actions have none, so there would be nothing for the latch to block. With them, we can prove that once distress is latched no input produces either one. The demo shows both greyed out after the latch.
 
 ## 6. The safety latch (the core promise)
+
+**As it runs now (15 Dec, `main`).** This replaces any older number below.
+
+| Rule | Now |
+|---|---|
+| Lock to a person | 3 distressed or unsure readings of the last 5; crying (switched off); 10 s of poor audio; 40 s tense without calming; asking for a person; any error |
+| One distressed reading (confidence 0.5 or more) | No pressure and no latest date for the rest of the call |
+| Pressure opens | After 5 calm readings in a row at 0.7 or more; never for a vulnerable borrower |
+| Resigned, sudden calm, no reply | Block pressure, do not lock |
+| First 2 spoken seconds | Act on nothing |
+| Distressed weighting, baseline | m = 0.7; stressed and resigned learn the normal from 6 spoken seconds |
 
 **What Lucent promises to catch (decided 8 Dec).** Lucent detects what can be *heard* as distress in the voice, not what a person feels inside. Voice is one channel, over phone audio, without the context, behaviour and background a human collector would also use. If a person sounds calm to human listeners, Lucent cannot reliably tell them apart from a calm person, and we say so rather than forcing a guess.
 
@@ -1152,20 +1164,20 @@ A small version that shows one idea: the voice alone changes the agent's tone, o
 
 | What | Decision |
 |---|---|
-| Screens | Talk (the call screen, first page), Tickets, Chats (two samples, three borrowers to call), Matrix, Dev. The call desk, promises, borrower pages and scripted calls stay on `main` |
+| Screens | Talk (the call screen, first page), Tickets, Chats (two samples, three borrowers to call), Matrix, Dev. The call desk, promises, borrower pages and scripted calls are in the full version (commit `4b29ad2`) |
 | Agent's words | A small free model on Ollama (`qwen2.5:1.5b`), in English. It replaces the fixed lines. It never decides anything |
 | Agent's voice | The browser's own speech, because it has a speed setting |
 | Tone | New: each decision also gives a tone and a speed (`lucent/matrix.py`). One distressed or unsure second, before the one that locks, gets a slower, reassuring tone |
 | Five scores | Stressed and resigned now show how close their rule is to firing (0.5 = fires). Display only |
 | Handoff by words | Removed: saying "let me talk to a person" does nothing. A button does it, so that words never decide |
 | Failures | A lost connection or a failed reply model hands the call to a person |
-| Saving | Postgres in Docker, five tables, live calls and tickets only, never audio |
+| Saving | Postgres in Docker, six tables, live calls and tickets only, never audio |
 | Tickets | Every call ends in one, new or updated. Ava reads it back, waits for a plain yes, gives its number and ends the call, so fewer calls need a person. The latch was not loosened for this |
 | Turn flow | 13 Dec: a LangGraph graph (`lucent/flow.py`), taken in shape from `origin/langgraph-flow`. A latest pay date is offered once, and a call going in circles gets a ticket for a person, never a handoff |
 | What the words are for | Ava's replies and the tickets. Nothing else: the emotion model and the matrix never get them. One indirect link was found and cut on 13 Dec: silence was counted only after a line of Ava's with a "?" in it, and her line depends on the words. It now counts after every line |
 | Brought back from `main` | 13 Dec: a handoff popup and banner, the allowed actions, a graph of the voice over time, turns, update time, red flags, a vulnerable borrower switch (since replaced by the profile) and an ethics note rewritten for this branch. Screens only; the one backend change is that a new call also returns the borrower and amount. Tried with a synthetic tone, not yet a real voice |
 | Borrower profiles | 13 Dec: three made-up borrowers, seeded in Postgres. The profile is a second input to the matrix (pace, firmness, latest date, an early handoff for HNI). It never changes a score, opens pressure earlier or locks later, and `latch.py` is unchanged |
-| Early handoff for HNI | 5 speaking seconds in a row stressed, angry, resigned, distressed or unsure. The number is a starting value, not tested with a real voice; a neutral voice often reads as angry, so it may fire too soon |
+| Early handoff for HNI | **Switched off on 14 Dec** (`HNI_ON = False`). As built: 8 speaking seconds in a row stressed, angry, resigned, distressed or unsure. The number is a starting value, not tested with a real voice; a neutral voice often reads as angry, so it may fire too soon |
 
 **14 Dec, before the finals:** one distressed reading ends pressure for the rest of the call (`latch.py`), Ava then offers no latest date, a recorded take can be played on the Dev page, and the screens' rule texts were brought up to date. We submit `demo/soumil`, keep the newer settings and report the 12 Dec test as what it is ([RESULTS.md](RESULTS.md)).
 
