@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from api.app import create_app
 from api.ava import Ava
+from lucent import agent
 from lucent.dialog import LINES
 from lucent.model import SR
 from test_api import audio, detector, hear
@@ -159,3 +160,9 @@ def test_a_push_being_worded_is_dropped_if_the_latch_withdraws_it():
     client, info = calm_call_with_pressure(Meanwhile(("let me think", "off_topic")))
     answer = client.post(f"/calls/{info['id']}/reply").json()
     assert answer["line"] == LINES["empathise_en"]["text"]
+
+
+@pytest.mark.parametrize("written, fine", [("आप कब तक जमा कर पाएँगी?", False), ("क्या आप आज दे सकती हैं?", False),
+                                           ("मैं आपकी मदद कर सकती हूँ। कब तक हो पाएगा?", True)])
+def test_a_reply_that_takes_the_borrower_for_a_woman_is_not_spoken(written, fine):
+    assert agent.safe(written, "ask_date") == fine

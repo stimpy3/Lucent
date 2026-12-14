@@ -42,7 +42,7 @@ borrower's voice ─┬─ every second ─────────────�
 
 - The model sees the last 3 seconds. The telephone-line step used in training (300–3400 Hz, 8 kHz, µ-law) is **off** since 13 Dec; `LUCENT_PHONE=1` turns it on.
 - The first 2 spoken seconds cannot lock the call, count towards pressure or set the tone (`WARMUP_S`). A distressed reading in them still ends pressure for the call, and Ava treats their state as heard, not as calm, so the warm-up only ever makes her gentler. Crying still locks at once.
-- Ava checks again just before speaking: a push or a latest date the latch has withdrawn meanwhile is replaced by the empathise line. A sentence from the offline reply model with a threat, or with urgency while pressure is closed, is replaced too (`agent.safe`, a word list: it catches the plain cases, not every one).
+- Ava checks again just before speaking: a push or a latest date the latch has withdrawn meanwhile is replaced by the empathise line. A sentence from either reply model with a threat, with urgency while pressure is closed, or that addresses the borrower as a woman in Hindi, is replaced too (`agent.safe`, a word list: it catches the plain cases, not every one).
 - A 0.1 s frame counts as voice when it is 6 dB above the call's noise floor and never below −55 dBFS. Silent seconds are skipped: no reading, and the latch is not stepped.
 - Seconds of clipped or dropping audio are skipped too, but the latch is told, and pressure stops at once.
 - 8 silent seconds after Ava speaks raise a flag. So do three angry seconds followed at once by three calm ones, each 8 dB quieter.

@@ -55,10 +55,13 @@ TASKS = {
 # which the latch has to allow first.
 THREATS = r"legal|court|police|penalt|consequence|credit score|cibil|कानूनी|अदालत|कोर्ट|पुलिस|जुर्माना|पेनल्टी|सिबिल|क्रेडिट स्कोर|अंजाम"
 URGENCY = r"\btoday\b|tonight|immediately|right now|at once|आज|तुरंत|फ़ौरन|फौरन|अभी के अभी"
+# The borrower's gender is not known, and the model still writes to them as a woman at times (15 Dec). Ava's own
+# feminine forms end in "हूँ", so these do not catch her.
+AS_A_WOMAN = r"(पाएँगी|पाएंगी|करेंगी|देंगी|(सकती|रही|चाहती|पाती) हैं)"
 
 
 def safe(text, move):
-    if not text or len(text) > MAX_CHARS or re.search(THREATS, text, re.IGNORECASE):
+    if not text or len(text) > MAX_CHARS or re.search(THREATS, text, re.IGNORECASE) or re.search(AS_A_WOMAN, text):
         return False
     return move == "push" or not re.search(URGENCY, text, re.IGNORECASE)
 

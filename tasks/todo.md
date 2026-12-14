@@ -465,22 +465,23 @@ Status 14 Dec: 50 to 55 built and checked; committed locally, not pushed (58 is 
 
 ## Phase X: last changes (15 Dec)
 
-- [ ] **59. Commit the review's four safety fixes** (S)
+- [x] **59. Commit the review's four safety fixes** (S)
   - Done when: warm-up distress ends pressure; no calm assumed in warm-up; no push after it is withdrawn; offline sentences are checked.
   - Check: backend tests.
-- [ ] **60. Screens reachable from this laptop only** (XS)
+- [x] **60. Screens reachable from this laptop only** (XS)
   - Done when: `next dev` and `next start` listen on 127.0.0.1; localhost:3000 works, the network address is refused.
   - Files: `frontend/package.json`
-- [ ] **61. Ready the matched pair** (S; the recording itself is task 56)
+- [x] **61. Ready the matched pair** (S; the recording itself is task 56)
   - Done when: a recorded take cannot be committed by accident, and Play a take on Dev is checked with an `.m4a` file.
   - Files: `.gitignore`, `docs/DEMO.md`
-- [ ] **62. Small wins** (S)
+- [x] **62. Small wins** (S)
   - Done when: Ava's Hindi lines do not assume a woman borrower; a server error does not send its internals to the browser; the stale comment, note and latency row are right.
   - Files: `voice_lines.json`, `api/app.py`, `lucent/agent.py`, `docs/RESULTS.md`
-- [ ] **63. Simplify the code added by task 59** (XS)
+- [x] **63. Simplify the code added by task 59** (XS)
   - Done when: same behaviour, tests unchanged and passing.
 
 ### Checkpoint X
-- [ ] Backend tests, typecheck and build pass; screens load; one call end to end
+- [x] Backend tests, typecheck and build pass; screens load; one call end to end
+- Added during the check: a Sarvam Hindi reply addressed a male borrower as a woman; such a sentence is now replaced
 
-- [ ] **64. Push `main`** (replaces task 58: `demo/soumil` was merged by PR 3)
+- [x] **64. Push `main`** (replaces task 58: `demo/soumil` was merged by PR 3)
