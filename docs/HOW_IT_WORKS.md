@@ -1210,6 +1210,16 @@ Decided 15 Dec: the demo keeps every value as it is. These are changes to try af
 
 Keep the interruption level (RMS 900) unless noise cuts Ava off; then raise it to 1000 or more.
 
+### Screen
+
+| Problem | Demo now | Next version | Where | Check before keeping |
+|---|---|---|---|---|
+| When Ava only thanks the borrower because pressure is closed, the Talk screen's call chart lights "Ask again" (seen 15 Dec, cosmetic) | No box for a thank-you | Add one, or light nothing | The call chart on the Talk screen | The chart matches what she said |
+
+### Tests
+
+The tests of the current agent, matrix and talk-over rules are on `main` and here (`backend/tests/test_agent_rules.py`, `test_matrix_rules.py`, `test_barge_in.py`, `test_phone_barge.py`, `frontend/tests/`). The changes in this section have **no tests of their own**, since none is built: write or update the test with each change.
+
 ### No source yet: set from data before changing
 
 | Values | How to set them | Data needed |
