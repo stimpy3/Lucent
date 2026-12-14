@@ -1,6 +1,7 @@
 """The backend API (api/app.py), with a stand-in model."""
 import base64
 import time
+from unittest.mock import MagicMock
 
 import httpx
 import numpy as np
@@ -103,6 +104,14 @@ def test_bad_input_has_one_error_shape(client):
                      client.get("/nothing")):
         assert response.status_code in (400, 404)
         assert set(response.json()) == {"error"}
+
+
+def test_a_server_error_does_not_send_its_details_to_the_browser():
+    det = detector()
+    det.infer = MagicMock(side_effect=RuntimeError("/secret/path/model.pt is broken"))
+    c = TestClient(create_app(det), raise_server_exceptions=False)
+    response = send(c, start(c), audio())
+    assert response.status_code == 500 and "secret" not in response.json()["error"]
 
 
 def test_the_matrix_screen_gets_its_rows_and_can_run_them(client):

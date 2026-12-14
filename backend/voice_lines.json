@@ -1,5 +1,5 @@
 {
-  "note": "PLACEHOLDER lines written for testing. Replace the text with the sales team's lines, then run scripts/render_voice.py.",
+  "note": "Ava's fixed lines. Written for testing; replace the wording with the collections team's before real use.",
   "lines": [
     { "id": "greet_hi", "lang": "hi", "action": "continue", "asks": false, "label": "Greet (Hindi)", "text": "नमस्ते, मैं एवा, ल्यूसेंट से बोल रही हूँ।" },
     { "id": "open_hi", "lang": "hi", "action": "continue", "asks": true, "label": "Open the call: greeting, consent notice, ask for a date (Hindi)", "text": "नमस्ते, मैं एवा, ल्यूसेंट की एआई सहायक। यह कॉल रिकॉर्ड और जाँची जाती है, और शेयर हो सकती है। न चाहें तो स्टॉप बोलिए। आपकी {amount} की ई एम आई बाकी है। क्या शुक्रवार तक हो जाएगी?" },
@@ -7,7 +7,7 @@
     { "id": "empathise_hi", "lang": "hi", "action": "slow down and empathise", "asks": true, "label": "Empathise (Hindi)", "text": "मैं समझ सकती हूँ। आराम से बताइए, क्या हुआ है?" },
     { "id": "restructure_hi", "lang": "hi", "action": "offer restructuring", "asks": true, "label": "Offer restructuring (Hindi)", "text": "क्या तारीख आगे बढ़ाने या छोटी किस्त से मदद मिलेगी?" },
     { "id": "handoff_hi", "lang": "hi", "action": "hand off to a human", "asks": false, "label": "Hand over (Hindi)", "text": "आपकी बात सुनने के लिए धन्यवाद। अब मैं आपको हमारे एक साथी से जोड़ रही हूँ, जो आगे आपकी मदद करेंगे। अभी आपसे कोई भुगतान नहीं माँगा जाएगा। कृपया लाइन पर बने रहिए।" },
-    { "id": "push_hi", "lang": "hi", "action": "push for payment today", "asks": true, "label": "Push for today (Hindi)", "text": "क्या आप आज ही भुगतान कर सकती हैं?" },
+    { "id": "push_hi", "lang": "hi", "action": "push for payment today", "asks": true, "label": "Push for today (Hindi)", "text": "क्या आज ही भुगतान हो सकता है?" },
     { "id": "open_en", "lang": "en", "action": "continue", "asks": true, "label": "Open the call: greeting, consent notice, ask for a date (English)", "text": "Hello, Ava, an AI assistant from Lucent. This call is recorded, analysed and may be shared. Say stop if you object. Your {amount} instalment is pending. Can you pay by Friday?" },
     { "id": "ask_date_en", "lang": "en", "action": "continue", "asks": true, "label": "Ask for a date (English)", "text": "Your instalment of {amount} is pending. Will it be paid by Friday?" },
     { "id": "empathise_en", "lang": "en", "action": "slow down and empathise", "asks": true, "label": "Empathise (English)", "text": "I understand. Take your time and tell me what has happened." },
@@ -18,6 +18,6 @@
     { "id": "thank_en", "lang": "en", "action": "continue", "asks": false, "label": "Confirm (English)", "text": "Thank you. I have noted that." },
     { "id": "thank_hi", "lang": "hi", "action": "continue", "asks": false, "label": "Confirm (Hindi)", "text": "धन्यवाद। मैंने यह लिख लिया है।" },
     { "id": "repeat_en", "lang": "en", "action": "continue", "asks": true, "label": "Ask again (English)", "text": "Sorry, could you say that again?" },
-    { "id": "repeat_hi", "lang": "hi", "action": "continue", "asks": true, "label": "Ask again (Hindi)", "text": "माफ़ कीजिए, क्या आप दोबारा बता सकती हैं?" }
+    { "id": "repeat_hi", "lang": "hi", "action": "continue", "asks": true, "label": "Ask again (Hindi)", "text": "माफ़ कीजिए, एक बार फिर बताइए।" }
   ]
 }

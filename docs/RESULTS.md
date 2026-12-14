@@ -44,7 +44,7 @@ The latency row is for today's demo: it is read off the Dev page's timing card, 
 | Predicting promises kept, beyond transcript (stretch) | Not attempted | Not done |
 | Distress recall at a stated false-alarm rate | Calls: **96.5% caught at 21.1% wrong handoffs** (trained languages). Single clips: **42% caught at 5% false alarms** | Measured |
 | Fairness: gender, age band, region | Gender measured; age on very few people; region not measured | Partly: see section 5 |
-| Streaming latency (target 500 ms) | **126–133 ms** median on GPU, full system. **702 ms** on laptop CPU | Met on GPU, missed on CPU |
+| Streaming latency (target 500 ms) | **126–133 ms** median on GPU, full system, at the test. Today's demo on a laptop CPU: **170 ms** median, 254 ms 95th (table above). An earlier run on another laptop's CPU took 702 ms | Met on GPU and on the demo laptop; one older CPU run missed |
 
 Single-clip figures are the three quarters averaged by clip count (3,198 clips).
 

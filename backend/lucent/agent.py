@@ -101,7 +101,8 @@ Answer with the label only."""
 
 def judge(llm, question, reply):
     """Did the reply answer the payment question? One of LABELS, or None if it cannot be told.
-    Uses the words, so it is shown on screen only: it never reaches the voice state or the latch."""
+    Uses the words, so it never reaches the voice state or the pressure rules. It picks Ava's line and the ticket,
+    and two answers hand the call to a person: asking for one, and refusing the latest date."""
     if llm is None or not question or not reply:
         return None
     try:

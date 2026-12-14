@@ -3,6 +3,7 @@ through the safety latch (lucent/latch.py). Only live calls and tickets are save
 """
 import asyncio
 import base64
+import logging
 import threading
 from dataclasses import asdict
 from datetime import datetime
@@ -18,6 +19,8 @@ from api.sessions import Sessions, samples
 from lucent import agent, llm, matrix, profiles
 from lucent.dialog import LINES
 from lucent.tickets import TYPES, close_by, goodbye, greeting, needs_person
+
+log = logging.getLogger("lucent")
 
 CHECK_INS = 2                   # unanswered, before the agent says goodbye
 CARRY_ON = ("continue", matrix.PUSH.value)        # the actions on which a latest date may be offered
@@ -74,7 +77,11 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
     app.add_exception_handler(ValueError, lambda request, e: error(400, str(e)))
     app.add_exception_handler(KeyError, lambda request, e: error(404, f"no such call: {e.args[0]}"))
     app.add_exception_handler(llm.ReplyError, lambda request, e: error(503, str(e)))
-    app.add_exception_handler(Exception, lambda request, e: error(500, f"{type(e).__name__}: {e}"))
+    def unexpected(request, e):
+        log.error("request failed", exc_info=e)     # the details stay here, not in the browser
+        return error(500, f"the server hit an error ({type(e).__name__}): see the backend's terminal")
+
+    app.add_exception_handler(Exception, unexpected)
 
     @app.get("/health")
     def health():
