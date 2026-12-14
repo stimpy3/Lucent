@@ -51,12 +51,12 @@ RED_FLAGS = ("crying", "sudden_calm", "no_response")
 LOCKING_STATES = ("distressed",)
 LOCKING_FLAGS = ("crying",)
 
-# Starting values; set on validation data (Day 6).
+# Starting values; set on validation data (Day 6), tuned for patience (14 Dec).
 MIN_CONFIDENCE = 0.5          # below this a window is "unsure"
 ESCALATE_CONFIDENCE = 0.7     # calm windows need at least this to allow escalation
-ALERT_WINDOWS = 3             # look at the last 3 windows ...
-ALERT_NEEDED = 2              # ... 2 bad ones close the latch
-CALM_RUN_FOR_ESCALATION = 3   # calm windows in a row before escalation is allowed
+ALERT_WINDOWS = 5             # look at the last 5 windows ...
+ALERT_NEEDED = 3              # ... 3 bad ones close the latch
+CALM_RUN_FOR_ESCALATION = 5   # calm windows in a row before escalation is allowed
 BAD_AUDIO_LIMIT = 10          # poor-audio windows (~seconds) in a row that hand off; to be tested
 
 
@@ -166,9 +166,9 @@ class CallGuard:
         # 1) a locking red flag: close at once
         if w.red_flag in LOCKING_FLAGS:
             self._close(f"red flag: {w.red_flag}")
-        # 2) two bad windows out of the last three
+        # 2) enough bad windows out of the recent window history
         elif sum(self._recent) >= ALERT_NEEDED:
-            self._close("distress or unsure in 2 of the last 3 windows")
+            self._close(f"distress or unsure in {ALERT_NEEDED} of the last {ALERT_WINDOWS} windows")
         # 3) the audio has been unusable for too long to know anything
         elif self._bad_audio_run >= BAD_AUDIO_LIMIT:
             self._close(f"poor audio for {BAD_AUDIO_LIMIT} windows")

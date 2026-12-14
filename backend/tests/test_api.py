@@ -95,8 +95,8 @@ def test_bad_input_has_one_error_shape(client):
 
 def test_the_matrix_screen_gets_its_rows_and_can_run_them(client):
     assert len(client.get("/matrix").json()["tones"]) == 10
-    seconds = client.post("/matrix/run", json={"inputs": ["angry", "distressed", "distressed"]}).json()["seconds"]
-    assert [s["latched"] for s in seconds] == [False, False, True]
+    seconds = client.post("/matrix/run", json={"inputs": ["angry", "distressed", "distressed", "distressed"]}).json()["seconds"]
+    assert [s["latched"] for s in seconds] == [False, False, False, True]
 
 
 def test_a_stopped_call_is_gone(client):
@@ -192,11 +192,11 @@ def test_after_the_button_the_model_is_never_asked_again(monkeypatch):
         assert c.post(f"/calls/{call}/reply").json()["line"] is None
 
 
-def test_a_distressed_voice_hands_off_on_its_second_second():
+def test_a_distressed_voice_hands_off_on_its_third_second():
     c = TestClient(create_app(detector((0.05, 0.05, 0.9)), recognizer=Hears("I am fine, I will pay today")))
     call = start(c, pushy=True)
     records = send(c, call, audio(4)).json()["records"]
-    assert [r["latched"] for r in records] == [False, True, True, True]
+    assert [r["latched"] for r in records] == [False, False, True, True]
     answer = c.post(f"/calls/{call}/reply").json()
     assert answer["line"] is None and answer["text"] == "" and answer["latched"]
 
@@ -393,7 +393,7 @@ def test_a_lock_during_the_read_back_wins(store):
 def test_the_latest_date_is_offered_to_a_calm_voice_only(monkeypatch, p, offered):
     monkeypatch.setattr(tickets, "sort", lambda said, asked="": ("promise", "next month"))
     c = TestClient(create_app(detector(p), recognizer=Says("I can pay next month"), store=None))
-    _, answer = said(c, start(c))
+    _, answer = said(c, start(c), seconds=3)
     assert answer["line"].startswith("The latest date I can offer is" if offered else "You are asking for more time")
     assert not answer["latched"]
 
@@ -473,12 +473,12 @@ def test_a_senior_borrower_hears_a_slower_greeting(client):
 
 
 def test_an_hni_who_stays_tense_gets_a_person_and_the_reason_is_kept(store):
-    angry, why = detector((0.05, 0.9, 0.05)), "needs help: tense for 5 seconds (priority customer)"
+    angry, why = detector((0.05, 0.9, 0.05)), "needs help: tense for 8 seconds (priority customer)"
     c = TestClient(create_app(angry, recognizer=Hears("hello"), store=store))
     call = c.post("/calls?save=1&borrower=priya").json()["id"]
-    records = send(c, call, audio(6)).json()["records"]
-    assert [r["latched"] for r in records] == [False] * 4 + [True] * 2
-    assert records[4]["reason"] == records[5]["reason"] == why
+    records = send(c, call, audio(9)).json()["records"]
+    assert [r["latched"] for r in records] == [False] * 7 + [True] * 2
+    assert records[7]["reason"] == records[8]["reason"] == why
     assert c.post(f"/calls/{call}/reply").json()["reason"] == why
     c.post(f"/calls/{call}/stop")          # the screen went away before saying so
     time.sleep(0.5)             # writes wait in a queue
@@ -486,7 +486,7 @@ def test_an_hni_who_stays_tense_gets_a_person_and_the_reason_is_kept(store):
 
 
 def test_the_matrix_screen_takes_a_borrower(client):
-    body = {"inputs": ["angry"] * 5, "borrower": "priya"}
+    body = {"inputs": ["angry"] * 8, "borrower": "priya"}
     assert client.post("/matrix/run", json=body).json()["seconds"][-1]["latched"]
     assert client.post("/matrix/run", json={**body, "borrower": "nobody"}).status_code == 404
 
@@ -506,3 +506,29 @@ def test_a_plain_made_up_profile_is_no_profile_and_bad_ones_are_refused(client):
     for bad in ({**plain, "age": 17}, {**plain, "broken_promises": 11}, {**plain, "segment": "gold"}, {"age": 40}):
         assert run(profile=bad).status_code == 422
     assert run(profile=plain, borrower="priya").status_code == 422
+
+
+def test_cli_cpu_flag_forces_cpu_device(monkeypatch):
+    import sys
+    import uvicorn
+    from api import __main__ as cli
+
+    seen = {}
+    det = detector()
+    monkeypatch.setattr(cli, "make_detector", lambda engine, device=None: seen.update(det=(engine, device)) or det)
+    monkeypatch.setattr(cli, "make_tagger", lambda device=None: seen.update(tagger=device) or None)
+    monkeypatch.setattr(cli, "make_recognizer", lambda size, device=None: seen.update(asr=(size, device)) or None)
+    monkeypatch.setattr(cli.llm, "warm", lambda: None)
+    monkeypatch.setattr(cli, "Store", lambda: type("S", (), {"ready": lambda self: False,
+                                                             "seed_borrowers": lambda self: None,
+                                                             "sample_tickets": lambda self: None})())
+    monkeypatch.setattr(uvicorn, "run", lambda *a, **kw: None)
+
+    monkeypatch.setattr(sys, "argv", ["api", "--engine", "e2v-base", "--cpu"])
+    cli.main()
+    assert seen == {"det": ("e2v-base", "cpu"), "tagger": "cpu", "asr": ("base", "cpu")}
+
+    seen.clear()
+    monkeypatch.setattr(sys, "argv", ["api"])
+    cli.main()
+    assert seen == {"det": ("e2v-gru", None), "tagger": None, "asr": ("base", None)}

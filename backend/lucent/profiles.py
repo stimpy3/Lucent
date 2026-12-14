@@ -10,7 +10,7 @@ UNLIKELY_BROKEN = 2         # broken promises that make someone unlikely to pay 
 UNLIKELY_LATEST_DAYS = 5    # their latest pay date, in place of llm.LATEST_DAYS
 SENIOR_SPEED = 0.85         # of every tone's speed
 SLOWEST = 0.75
-HNI_TENSE_S = 5             # tense speaking seconds in a row before an HNI gets a person
+HNI_TENSE_S = 8             # tense speaking seconds in a row before an HNI gets a person
 
 
 @dataclass(frozen=True)

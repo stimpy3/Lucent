@@ -20,8 +20,8 @@ def test_unknown_requested_action_is_ignored_not_fatal():
 
 def test_each_second_carries_its_tone():
     call = calm_call()
-    records = call.feed(tone(0.2, 4), requested="push for payment today")
-    assert [r["tone"]["id"] for r in records] == ["calm", "calm", "persistent", "persistent"]
+    records = call.feed(tone(0.2, 6), requested="push for payment today")
+    assert [r["tone"]["id"] for r in records] == ["calm", "calm", "calm", "calm", "persistent", "persistent"]
     assert records[-1]["tone"]["speed"] == 1.1
 
 
@@ -87,7 +87,7 @@ def test_a_stressed_borrower_cannot_be_pushed():
 
 def test_a_short_clipped_patch_is_skipped_but_stops_pressure():
     call = voiced_call([CALM, (0.0, 0.2)])
-    assert call.feed(tone(0.2, 4), requested=PUSH)[-1]["action"] == PUSH
+    assert call.feed(tone(0.2, 5), requested=PUSH)[-1]["action"] == PUSH
     bad = call.feed(tone(1.0, 3), requested=PUSH)
     assert all(r["skipped"] == "poor audio" and not r["speech"] and not r["latched"] for r in bad)
     assert all(PUSH not in r["allowed"] for r in bad)

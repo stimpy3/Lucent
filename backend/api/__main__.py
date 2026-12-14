@@ -22,10 +22,12 @@ def main():
     ap = argparse.ArgumentParser(prog="python -m api")
     ap.add_argument("--engine", choices=list(ENGINES), default="e2v-gru")
     ap.add_argument("--asr", choices=["base", "small"], default="base", help="Whisper size")
+    ap.add_argument("--cpu", action="store_true", help="Force CPU even when CUDA is available")
     a = ap.parse_args()
 
+    device = "cpu" if a.cpu else None
     print("loading the models ...", flush=True)
-    det, tagger, recognizer = make_detector(a.engine), make_tagger(), make_recognizer(a.asr)
+    det, tagger, recognizer = make_detector(a.engine, device), make_tagger(device), make_recognizer(a.asr, device)
     det.infer(np.zeros(3 * SR, np.float32), SR, None)       # the first run is slow: have it now
     problem, store = llm.warm(), Store()
     print(f"emotion: {det.name} on {det.dev}")

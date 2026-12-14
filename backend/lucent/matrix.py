@@ -10,12 +10,13 @@ from dataclasses import asdict, dataclass, replace
 from lucent.flags import NO_RESPONSE_S
 from lucent.latch import (ALERT_NEEDED, ALERT_WINDOWS, BAD_AUDIO_LIMIT, CALM_RUN_FOR_ESCALATION,
                           ESCALATE_CONFIDENCE, MIN_CONFIDENCE, Action, CallGuard)
-from lucent.policy import CALM_RESET_S, COOL_DOWN_S, TENSE_STEP_S, ActionLadder
+from lucent.policy import CALM_RESET_S, COOL_DOWN_S, TENSE_ENTER_S, TENSE_STEP_S, ActionLadder
 from lucent.profiles import HNI_TENSE_S, SENIOR_SPEED, SLOWEST, table, traits
 
 PUSH, SLOW = Action.PUSH_PAYMENT_TODAY, Action.SLOW_DOWN_EMPATHISE
 TENSE = ("stressed", "angry", "resigned", "distressed")      # and unsure: what counts towards an early handoff
 EARLY = f"needs help: tense for {HNI_TENSE_S} seconds (priority customer)"
+PROLONGED = f"tense for {2 * TENSE_STEP_S} seconds without calming down"
 
 
 @dataclass(frozen=True)
@@ -34,9 +35,9 @@ class Tone:
 CALM = Tone("calm", "Calm", "continue", "warm, normal", 1.0)
 PERSISTENT = Tone("persistent", f"Calm at {ESCALATE_CONFIDENCE:.0%} or more for {CALM_RUN_FOR_ESCALATION} s in a row, "
                   "no flag, not cooling down", PUSH.value, "more persistent, politely ask for a date and amount", 1.1)
-STRESSED = Tone("stressed", "Stressed", SLOW.value, "slower, reassuring, one question at a time", 0.85)
-ANGRY = Tone("angry", "Angry", SLOW.value, "slower, apologetic, let them finish", 0.85)
-RESIGNED = Tone("resigned", "Resigned", SLOW.value, "slowest, gentle, do not ask for money", 0.8)
+STRESSED = Tone("stressed", f"Stressed for {TENSE_ENTER_S} s in a row", SLOW.value, "slower, reassuring, one question at a time", 0.85)
+ANGRY = Tone("angry", f"Angry for {TENSE_ENTER_S} s in a row", SLOW.value, "slower, apologetic, let them finish", 0.85)
+RESIGNED = Tone("resigned", f"Resigned for {TENSE_ENTER_S} s in a row", SLOW.value, "slowest, gentle, do not ask for money", 0.8)
 UNSURE = Tone("unsure", "One distressed or unsure second", SLOW.value, "slower, reassuring, do not ask for money", 0.85)
 OFFER = Tone("offer", f"Stressed, angry or resigned for {TENSE_STEP_S} speaking seconds", Action.OFFER_RESTRUCTURING.value,
              "apologetic, offer a later date or smaller instalments", 0.85)
@@ -89,15 +90,15 @@ class Matrix:
         self.guard = CallGuard(vulnerable or "vulnerable" in self.traits)
         self.ladder = ActionLadder()
         self.tone = CALM        # one of TONES, compared by identity; `spoken` is what is said and heard
-        self.tense_run, self.early = 0, False
+        self.tense_run, self._lock_reason = 0, None
 
     @property
     def reason(self):
         """Why the call is locked. Read it here, not from the latch, which only knows it was asked."""
-        return EARLY if self.early else self.guard.reason
+        return self._lock_reason or self.guard.reason
 
     def _told(self, decision):
-        return replace(decision, reason=EARLY) if self.early else decision
+        return replace(decision, reason=self._lock_reason) if self._lock_reason else decision
 
     def _wants_a_person(self, reading):
         """One speaking second -> True when an HNI has now been tense for long enough."""
@@ -115,9 +116,11 @@ class Matrix:
         ask = self._wants_a_person(reading) and not self.guard.latched
         if ask:
             proposal, why = Action.HAND_OFF, EARLY
+        was_latched = self.guard.latched
         decision = self.guard.step(reading, proposal)
         # a lock for any other reason on this second keeps the latch's own words
-        self.early = self.early or (ask and decision.reason == "handed off on request")
+        if not was_latched and decision.latched and decision.reason == "handed off on request":
+            self._lock_reason = EARLY if ask else PROLONGED
         decision = self._told(decision)
         self.tone = tone_for(decision, reading, self.ladder.cool_s > 0, self.tone)
         return decision, {"level": self.ladder.level, "why": why,
@@ -159,6 +162,9 @@ def rows(crying):
          "rule": f"{ALERT_NEEDED} of the last {ALERT_WINDOWS} speaking seconds. Unsure is under {MIN_CONFIDENCE:.0%} confidence"},
         {"trigger": "Stressed, angry, resigned, distressed or unsure, HNI only",
          "rule": f"{HNI_TENSE_S} speaking seconds in a row", "off": None},
+        {"trigger": "Stressed, angry or resigned (prolonged tension)",
+         "rule": f"{TENSE_STEP_S} speaking seconds at slow down, then {TENSE_STEP_S} more at offer restructuring ({2 * TENSE_STEP_S} s total without {CALM_RESET_S} calm s in a row)",
+         "off": None},
         {"trigger": "Unusable audio", "rule": f"{BAD_AUDIO_LIMIT} poor seconds in a row", "off": None},
         {"trigger": "Error in the safety code", "rule": "At once", "off": None},
         {"trigger": "Crying", "rule": "2 speaking seconds in a row", "off": None if crying else "no model files"},

@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 
 from lucent.profiles import BORROWERS
-from lucent.matrix import (CALM, EARLY, FIRM, INPUTS, PERSISTENT, PUSH, SKIPPED, TO_THE_POINT, TONES, Matrix, rows,
-                           run, shaped)
+from lucent.matrix import (CALM, EARLY, FIRM, INPUTS, PERSISTENT, PROLONGED, PUSH, SKIPPED, TO_THE_POINT, TONES, Matrix,
+                           rows, run, shaped)
 
 
 def last(*parts):
@@ -17,23 +17,26 @@ def last(*parts):
 
 @pytest.mark.parametrize("parts, tone, action", [
     ([("calm", 1)], "calm", "continue"),
-    ([("calm", 2)], "calm", "continue"),
-    ([("calm", 3)], "persistent", "push for payment today"),
-    ([("stressed", 1)], "stressed", "slow down and empathise"),
-    ([("angry", 1)], "angry", "slow down and empathise"),
-    ([("resigned", 1)], "resigned", "slow down and empathise"),
+    ([("calm", 4)], "calm", "continue"),
+    ([("calm", 5)], "persistent", "push for payment today"),
+    ([("angry", 1)], "calm", "continue"),                                         # brief spike: patient
+    ([("angry", 2)], "calm", "continue"),
+    ([("angry", 1), ("calm", 1), ("angry", 1)], "calm", "continue"),
+    ([("stressed", 3)], "stressed", "slow down and empathise"),
+    ([("angry", 3)], "angry", "slow down and empathise"),
+    ([("resigned", 3)], "resigned", "slow down and empathise"),
     ([("distressed", 1)], "unsure", "slow down and empathise"),
     ([("unsure", 1)], "unsure", "slow down and empathise"),
     ([("angry", 19)], "angry", "slow down and empathise"),
     ([("angry", 20)], "offer", "offer restructuring"),
     ([("stressed", 10), ("resigned", 10)], "offer", "offer restructuring"),
-    ([("resigned", 1), ("calm", 9)], "resigned", "slow down and empathise"),       # calm again: holds
+    ([("resigned", 3), ("calm", 9)], "resigned", "slow down and empathise"),       # calm again: holds
     ([("angry", 20), ("calm", 9)], "offer", "offer restructuring"),
-    ([("angry", 1), ("calm", 10)], "cooling", "continue"),
-    ([("angry", 1), ("calm", 69)], "cooling", "continue"),
-    ([("angry", 1), ("calm", 70)], "persistent", "push for payment today"),
-    ([("calm", 3), ("no answer", 1)], "check_in", None),
-    ([("calm", 3), ("poor audio", 1)], "calm", None),                              # pressure goes at once
+    ([("angry", 3), ("calm", 10)], "cooling", "continue"),
+    ([("angry", 3), ("calm", 69)], "cooling", "continue"),
+    ([("angry", 3), ("calm", 70)], "persistent", "push for payment today"),
+    ([("calm", 5), ("no answer", 1)], "check_in", None),
+    ([("calm", 5), ("poor audio", 1)], "calm", None),                              # pressure goes at once
 ])
 def test_tone_rows(parts, tone, action):
     second = last(*parts)
@@ -48,7 +51,10 @@ def test_sudden_calm_after_anger_is_a_check_in():
 
 
 @pytest.mark.parametrize("parts", [
-    [("distressed", 2)], [("distressed", 1), ("calm", 1), ("unsure", 1)], [("poor audio", 10)]])
+    [("distressed", 3)], [("distressed", 2), ("calm", 2), ("unsure", 1)], [("poor audio", 10)],
+    [("angry", 40)], [("stressed", 40)], [("resigned", 40)],
+    [("angry", 20), ("calm", 9), ("angry", 20)],
+])
 def test_handoff_rows_lock_for_the_rest_of_the_call(parts):
     locked = last(*parts)
     assert locked["latched"] and locked["tone"] is None and locked["action"] == "hand off to a human"
@@ -144,30 +150,38 @@ def heard(b, *names):
 
 
 @pytest.mark.parametrize("state", ["angry", "stressed", "resigned"])
-def test_an_hni_gets_a_person_on_the_fifth_tense_second(state):
+def test_an_hni_gets_a_person_on_the_eighth_tense_second(state):
     priya, rahul, suresh = BORROWERS
-    assert not heard(priya, *[state] * 4)[1].latched
-    matrix, decision = heard(priya, *[state] * 5)
+    assert not heard(priya, *[state] * 7)[1].latched
+    matrix, decision = heard(priya, *[state] * 8)
     assert decision.latched and decision.reason == matrix.reason == EARLY and matrix.tone is None
-    assert heard(priya, *[state] * 5, "calm")[1].reason == EARLY         # and it keeps saying why
-    assert not any(heard(b, *[state] * 8)[1].latched for b in (None, rahul, suresh))
+    assert heard(priya, *[state] * 8, "calm")[1].reason == EARLY         # and it keeps saying why
+    assert not any(heard(b, *[state] * 10)[1].latched for b in (None, rahul, suresh))
 
 
 def test_a_calm_second_starts_the_count_again_and_a_silent_one_does_not():
     priya = BORROWERS[0]
-    assert not heard(priya, *["angry"] * 4, "calm", *["angry"] * 4)[1].latched
-    assert heard(priya, *["angry"] * 4, "no answer", "angry")[1].reason == EARLY
+    assert not heard(priya, *["angry"] * 7, "calm", *["angry"] * 7)[1].latched
+    assert heard(priya, *["angry"] * 7, "no answer", "angry")[1].reason == EARLY
 
 
 def test_another_cause_keeps_its_own_reason():
-    matrix, decision = heard(BORROWERS[0], "angry", "angry", "angry", "distressed", "distressed")
-    assert decision.reason == matrix.reason == "distress or unsure in 2 of the last 3 windows"
+    matrix, decision = heard(BORROWERS[0], "angry", "angry", "angry", "distressed", "distressed", "distressed")
+    assert decision.reason == matrix.reason == "distress or unsure in 3 of the last 5 windows"
 
 
 def test_the_matrix_screen_runs_with_a_profile():
     priya, rahul, suresh = BORROWERS
-    assert [run(["angry"] * 5, b)[-1]["latched"] for b in (None, priya, rahul, suresh)] == [False, True, False, False]
+    assert [run(["angry"] * 8, b)[-1]["latched"] for b in (None, priya, rahul, suresh)] == [False, True, False, False]
     calm = {b.borrower_id: run(["calm"] * 5, b)[-1] for b in BORROWERS}
     assert calm["rahul"]["tone"]["tone"] == FIRM and calm["priya"]["action"] == "push for payment today"
     assert calm["suresh"]["action"] == "continue" and calm["suresh"]["tone"]["speed"] == 0.85
     assert run(["calm"] * 5) == run(["calm"] * 5, None) and len(rows(False)["traits"]) == 4
+
+
+def test_prolonged_tension_hands_off_at_40_seconds_unless_calm_resets():
+    assert not last(("angry", 39))["latched"]
+    locked = last(("angry", 40))
+    assert locked["latched"] and locked["reason"] == PROLONGED and locked["tone"] is None
+    reset = last(("angry", 20), ("calm", 10), ("angry", 20))
+    assert not reset["latched"] and reset["action"] == "offer restructuring"

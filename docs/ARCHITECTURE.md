@@ -62,7 +62,7 @@ borrower's voice ─┬─ every second ─> telephone line ─> emotion2vec+ la
 
 The full table is in [SPEC-demo.md](SPEC-demo.md#decision-matrix) and on the Matrix screen, which runs the same `Matrix` class as a live call.
 
-1. **The ladder proposes.** Angry, stressed or resigned: slow down and empathise. Still tense after 20 speaking seconds: offer restructuring. It steps down after 10 calm seconds in a row, and pressure stays off for 60 more. When calm, it passes on what the agent wants. On a live call the agent always wants to ask for payment.
+1. **The ladder proposes.** Angry, stressed or resigned for 3 speaking seconds in a row: slow down and empathise (1–2 s spikes stay at `continue` without pressure or a cooldown). Still tense after 20 speaking seconds: offer restructuring. Still tense for 20 more speaking seconds without calming down (40 s total): hand off to a human. It steps down after 10 calm seconds in a row, and pressure stays off for 60 more. When calm, it passes on what the agent wants. On a live call the agent always wants to ask for payment.
 2. **The latch decides**, as below.
 3. **The matrix picks the tone**, which goes to the reply model, and the speed at which the browser speaks.
 
@@ -74,7 +74,7 @@ A second input to the matrix, beside the voice. It is stored facts only, never a
 |---|---|---|
 | Senior | Age 60 or more | Every tone and the greeting at 0.85 of the speed, never under 0.75 |
 | Unlikely to pay | 2 or more broken promises | Firm wording once pressure is open, to the point before. Latest pay date 5 days, not 10 |
-| HNI | Segment `hni` | A person after 5 tense speaking seconds in a row (`HNI_TENSE_S`). Respectful and unhurried |
+| HNI | Segment `hni` | A person after 8 tense speaking seconds in a row (`HNI_TENSE_S`). Respectful and unhurried |
 | Vulnerable | Recorded on the borrower | Never pressure, not asked for a pay day, no pay-by date. Wins over anything that asks harder |
 
 A profile may make Ava gentler or ask for a person sooner. It never opens pressure earlier or locks later than no profile (tested over random runs), and `latch.py` did not change. Each borrower's greeting, loan facts and notes go to the reply model only; their history is shown on screen and kept out of the prompt.
@@ -84,10 +84,10 @@ A profile may make Ava gentler or ask for a person sooner. It never opens pressu
 The promise: no input produces a pressure action once distress is detected.
 
 - A reading is **bad** if it is distressed or unsure (missing, broken, confidence below 0.5).
-- 2 bad of the last 3 readings closes the latch. A crying red flag closes it at once.
+- 3 bad of the last 5 readings closes the latch. A crying red flag closes it at once.
 - Poor audio is not a bad reading, but 10 s of it in a row closes the latch.
-- Resigned, sudden calm and no answer block pressure but do not close it (`LOCKING_STATES`, `LOCKING_FLAGS`). Whether they should is undecided. Anger alone never hands off.
-- Pressure needs 3 calm readings in a row, each at 0.7 or more. A call marked vulnerable never allows it.
+- Resigned, sudden calm and no answer block pressure immediately without closing the latch on the first window (`LOCKING_STATES`, `LOCKING_FLAGS`). Prolonged tension (angry, stressed or resigned for 20 speaking seconds at `slow down` plus 20 more at `offer restructuring`, 40 s total without 10 calm seconds) proposes `hand off to a human`, which closes the latch.
+- Pressure needs 5 calm readings in a row, each at 0.7 or more. A call marked vulnerable never allows it.
 - A requested handoff (the button, or the matrix for an HNI who stays tense), or any error inside the latch, closes it.
 - Once closed, only `hand off to a human` is possible until the call ends. Nothing reopens it.
 
