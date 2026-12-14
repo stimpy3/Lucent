@@ -104,8 +104,8 @@ def from_listen(t):
 
 def from_agreement(t):
     day, latest = _agreed_day(t), t.get("latest")
-    if day is None or day < t["today"]:
-        return "ask_date"
+    if day is None or day < t["today"]:      # asking for a day is pressure too
+        return "keep_line" if t.get("action") in TENSE else "ask_date"
     if latest is not None and day > latest:
         return "more_time"
     # A date is noted only after it has been read back and they said yes to it.
@@ -162,7 +162,7 @@ def _build():
                             ["hand_off", "call_back", "final_answer", "keep_line", "agreement",
                              "more_time", "refused"])
     g.add_conditional_edges("final_answer", from_final, ["confirm", "bye"])
-    g.add_conditional_edges("agreement", from_agreement, ["ask_date", "read_back", "more_time", "confirm"])
+    g.add_conditional_edges("agreement", from_agreement, ["ask_date", "keep_line", "read_back", "more_time", "confirm"])
     g.add_conditional_edges("more_time", from_more_time, ["keep_line", "refused", "last_date"])
     for end in ("hand_off", "keep_line", "refused", "ask_date", "read_back", "confirm", "last_date",
                 "bye", "call_back"):
