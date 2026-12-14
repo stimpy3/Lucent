@@ -89,6 +89,7 @@ docker compose exec db psql -U lucent -c "select borrower_name, latched_at_s, la
 - [ ] Everyone who will speak has made a calm and an upset call on this laptop.
 - [ ] Docker Desktop, Ollama, backend and frontend are running, and one call has been made so that everything is loaded.
 - [ ] Headphones on, and Chrome allowed to use the microphone.
+- [ ] Talk over Ava tried once on this microphone: she stops when spoken over, and not by herself. If not, untick **Talk over Ava**.
 - [ ] Window at least 1280 px wide.
 - [ ] Wi-Fi turned off once to prove `--offline` runs, including Ava's voice.
 - [ ] Old calls deleted (`docker compose down -v`, then `up -d`), then the backend restarted to bring the sample tickets back.

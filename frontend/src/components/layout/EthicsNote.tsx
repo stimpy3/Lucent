@@ -11,6 +11,7 @@ const SECTIONS: { title: string; points: string[] }[] = [
       'Every action passes through the safety latch. Once it locks, the only action left is hand off to a human, and nothing reopens it for that call.',
       'It locks on 3 distressed or unsure seconds out of the last 5, or after 10 seconds of unusable audio. A lost connection, a failed reply or the Talk to a person button hands over too.',
       'Pressure opens only after 5 calm, confident seconds in a row, and never for a borrower recorded as vulnerable.',
+      'You can talk over Ava. Doing it twice in a minute makes her gentler and closes pressure; it never hands a call over by itself. It is judged by timing, not words.',
       'One distressed second ends pressure for the rest of the call, however calm the voice sounds afterwards. No deadline is offered either.',
       'Resigned, sudden calm after anger and no reply after Ava speaks are shown and block pressure, but do not lock the call. Whether they should is undecided.',
     ],

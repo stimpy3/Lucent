@@ -4,13 +4,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { API } from '@/config';
 import { post } from '@/lib/api';
 import type { Ticket } from '@/lib/tickets';
-import { concat, openFile, openMic, SAMPLE_RATE } from './mic';
+import { concat, openFile, openMic, SAMPLE_RATE, stopDetector } from './mic';
 import type { CallInfo, DevEngine, DevRecord } from './types';
 
 const SEND_SAMPLES = SAMPLE_RATE / 2;
 const MAX_SEND_SAMPLES = SAMPLE_RATE * 30;
 /** Audio kept for the waveform. */
 const SHOWN_SAMPLES = SAMPLE_RATE * 5;
+/** Tenths of a second kept while Ava speaks, so talking over her loses no first word. */
+const KEPT_PIECES = 5;
 /** Seconds of results kept for the timeline. */
 const KEPT_RECORDS = 300;
 
@@ -45,6 +47,12 @@ export function useDevSession(listeners: Listeners = {}) {
   const close = useRef<(() => void) | null>(null);
   /** Nothing is analysed while the agent speaks, so its voice is never read as the borrower's. */
   const muted = useRef(false);
+  /** Set while Ava says a line that may be cut off. */
+  const cutting = useRef<{
+    loud: (chunk: Float32Array) => boolean;
+    stop: () => void;
+    held: Float32Array[];
+  } | null>(null);
   const latest = useRef(listeners);
   useEffect(() => {
     latest.current = listeners;
@@ -132,14 +140,30 @@ export function useDevSession(listeners: Listeners = {}) {
         void send();
       };
 
+      const queue = (chunks: Float32Array[]) => {
+        for (const chunk of chunks) {
+          pending.push(chunk);
+          queued += chunk.length;
+        }
+        void send();
+      };
+
       const hear = (chunk: Float32Array) => {
         const buffer = wave.current;
         buffer.copyWithin(0, chunk.length);
         buffer.set(chunk, buffer.length - chunk.length);
-        if (!ready || muted.current) return;
-        pending.push(chunk);
-        queued += chunk.length;
-        void send();
+        if (!ready) return;
+        if (!muted.current) return queue([chunk]);
+        const cut = cutting.current;
+        if (!cut) return;
+        cut.held = [...cut.held.slice(1 - KEPT_PIECES), chunk];
+        if (!cut.loud(chunk)) return;
+        // The borrower is talking over Ava: stop her and listen from half a second back.
+        cutting.current = null;
+        muted.current = false;
+        cut.stop();
+        void post(`calls/${callId.current}/interrupted`).catch(() => {}); // the audio goes either way
+        queue(cut.held);
       };
 
       /** A file starts only once the call exists, so none of it is lost. */
@@ -192,8 +216,10 @@ export function useDevSession(listeners: Listeners = {}) {
     [stop],
   );
 
-  const mute = useCallback((on: boolean) => {
+  /** Stops or resumes listening. With `onCut`, speaking over Ava meanwhile resumes it and calls that. */
+  const mute = useCallback((on: boolean, onCut?: () => void) => {
     muted.current = on;
+    cutting.current = on && onCut ? { loud: stopDetector(), stop: onCut, held: [] } : null;
   }, []);
 
   return { running, engine, records, error, backlog, wave, start, stop, mute };

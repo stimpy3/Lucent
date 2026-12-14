@@ -5,6 +5,7 @@ import { Waveform } from '@/components/Dev/plots';
 import { CallReport, type Report } from '@/components/Talk/CallReport';
 import type { Flow } from '@/components/Talk/CallFlow';
 import { CallSetup, type Lang } from '@/components/Talk/CallSetup';
+import { TalkOverSwitch } from '@/components/Talk/TalkOverSwitch';
 import { TalkPanel } from '@/components/Talk/TalkPanel';
 import { Button } from '@/components/ui/Button/Button';
 import { StateTag } from '@/components/ui/StateTag/StateTag';
@@ -53,6 +54,7 @@ export function TalkPage() {
   const [pressure, setPressure] = useState(false);
   const [thinking, setThinking] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [talkOver, setTalkOver] = useState(true);
   const [evading, setEvading] = useState<Evading | null>(null);
   const [explained, setExplained] = useState<string[]>([]);
   /** How Ava got to her last line. */
@@ -63,7 +65,13 @@ export function TalkPage() {
   const closeReport = useCallback(() => setClosed(true), []);
   /** The call is with a person: the pop-up waits for someone to take it. */
   const [toPerson, setToPerson] = useState(false);
-  const call = useRef<{ info: CallInfo | null; over: boolean; busy: boolean; waiting: boolean; seen: number }>({
+  const call = useRef<{
+    info: CallInfo | null;
+    over: boolean;
+    busy: boolean;
+    waiting: boolean;
+    seen: number;
+  }>({
     info: null,
     over: true,
     busy: false,
@@ -85,21 +93,30 @@ export function TalkPage() {
 
   const add = useCallback((said: Said) => setLog((old) => [...old, said]), []);
 
-  /** Ava speaks. The microphone is ignored meanwhile. */
+  /** Ava speaks. The microphone is ignored meanwhile, unless the line may be cut off by speaking over it. */
   const say = useCallback(
-    async (text: string, speed: number, audio?: string | null, note?: string) => {
+    async (text: string, speed: number, audio?: string | null, note?: string, cuttable = false) => {
       const { current } = call;
-      mute(true);
+      let cut = false;
+      const stopHer = () => {
+        cut = true;
+        hush();
+        setSpeaking(false);
+      };
+      mute(true, cuttable && talkOver ? stopHer : undefined);
       setSpeaking(true);
       add({ who: 'ava', text, note });
       await speak(text, speed, audio);
-      await new Promise((resolve) => setTimeout(resolve, ECHO_MS));
+      if (!cut) {
+        mute(true); // the line is over: nothing left to cut
+        await new Promise((resolve) => setTimeout(resolve, ECHO_MS));
+      }
       if (current.over || !current.info) return;
       await post(`calls/${current.info.id}/asked`).catch(() => {});
       mute(false);
       setSpeaking(false);
     },
-    [add, mute],
+    [add, mute, talkOver],
   );
 
   /** Final, whatever caused it: Ava stops, says one fixed line, and is never asked again. */
@@ -155,7 +172,7 @@ export function TalkPage() {
         void stop();
         return;
       }
-      await say(reply.line, speed, reply.audio, note);
+      await say(reply.line, speed, reply.audio, note, true);
     } catch (e) {
       void handOff(`the agent could not answer. ${(e as Error).message}`);
     } finally {
@@ -212,6 +229,8 @@ export function TalkPage() {
 
   const heard = records.findLast((r) => r.speech && r.reading && !r.warming);
   const locked = records.at(-1)?.latched ?? false;
+  const talkedOver = records.findLast((r) => r.talk_over)?.talk_over;
+  const easing = records.at(-1)?.easing;
 
   return (
     <div className="mx-auto grid h-full w-full max-w-400 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] grid-rows-[minmax(0,1fr)] gap-4">
@@ -234,6 +253,7 @@ export function TalkPage() {
           onStart={() => void begin()}
           onStop={finish}
         />
+        <TalkOverSwitch on={talkOver} onChange={setTalkOver} />
 
         <figure className="sticky top-0 z-10 flex-none rounded-card border border-line bg-surface p-2 shadow-sm [&_canvas]:h-16">
           <figcaption className="text-2xs font-bold text-muted">
@@ -246,6 +266,8 @@ export function TalkPage() {
           {heard?.reading && <StateTag state={heard.brief?.state ?? heard.reading.state} />}
           {locked && <Tag tone="alert">locked: a person takes over</Tag>}
           {evading && <Tag>possibly evading</Tag>}
+          {talkedOver && <Tag>talked over Ava: {talkedOver}</Tag>}
+          {easing && <Tag>talked over: no pressure</Tag>}
           {speaking && <Tag>Ava is speaking: you are not heard</Tag>}
           {thinking && <Tag>working out your words</Tag>}
           {backlog > 2 && <Tag tone="alert">{backlog.toFixed(0)} s behind</Tag>}

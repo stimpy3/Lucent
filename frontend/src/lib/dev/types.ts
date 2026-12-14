@@ -80,6 +80,10 @@ export interface DevRecord {
   sound_near?: string;
   sound_helped?: string;
   red_flag?: string;
+  /** On the second a talk-over is counted: how many so far. */
+  talk_over?: number;
+  /** Talked over often enough that pressure is closed. */
+  easing?: boolean;
   p?: number[];
   /** All five states as the decision sees them; stressed and resigned are rule strengths. */
   scores?: Scores;

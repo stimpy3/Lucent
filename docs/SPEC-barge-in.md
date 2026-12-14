@@ -1,6 +1,6 @@
 # Spec Delta: talking over Ava
 
-Status: proposed (15 Dec). Changes [SPEC-demo.md](SPEC-demo.md), which left "interrupting the agent" out.
+Status: implemented on branch `barge-in` (15 Dec), not yet merged. Changes [SPEC-demo.md](SPEC-demo.md), which left "interrupting the agent" out.
 
 ## Objective
 

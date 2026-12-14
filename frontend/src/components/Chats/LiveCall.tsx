@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button/Button';
 import { SegmentedControl } from '@/components/ui/SegmentedControl/SegmentedControl';
 import { ChatLine } from '@/components/ui/ChatLine/ChatLine';
 import { Tag } from '@/components/ui/Tag/Tag';
+import { TalkOverSwitch } from '@/components/Talk/TalkOverSwitch';
 import { get, post } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import type { Borrower } from '@/lib/borrowers';
@@ -93,6 +94,7 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
   const [saved, setSaved] = useState<SavedCall | null>(null);
   const [lock, setLock] = useState<Locked | null>(null);
   const [lang, setLang] = useState<'hi' | 'en'>('hi');
+  const [talkOver, setTalkOver] = useState(true);
   /** The Sarvam Ava is on: she speaks Hindi as well. */
   const [voiced, setVoiced] = useState(false);
   useEffect(() => {
@@ -122,14 +124,22 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
     setLines((old) => [...old, { from, at, text, alert }]);
   };
 
-  /** The microphone is ignored while the agent speaks. */
-  const say = async (text: string, speed: number, audio?: string | null) => {
+  /** The microphone is ignored while the agent speaks, unless the line may be cut off by speaking over it. */
+  const say = async (text: string, speed: number, audio?: string | null, cuttable = false) => {
     const { current } = call;
-    session.mute(true);
+    let cut = false;
+    const stopHer = () => {
+      cut = true;
+      hush();
+    };
+    session.mute(true, cuttable && talkOver ? stopHer : undefined);
     setPhase('speaking');
     add('agent', text);
     await speak(text, speed, audio);
-    await new Promise((resolve) => setTimeout(resolve, ECHO_MS));
+    if (!cut) {
+      session.mute(true); // the line is over: nothing left to cut
+      await new Promise((resolve) => setTimeout(resolve, ECHO_MS));
+    }
     if (current.over) return;
     // After every line, whatever it says: the words must not decide whether silence counts.
     await post(`calls/${current.id}/asked`);
@@ -171,7 +181,7 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
       if (reply.line && reply.tone) {
         if (reply.change) add('system', reply.change);
         if (reply.ended) return void end(reply.line, reply.tone.speed, reply.audio);
-        await say(reply.line, reply.tone.speed, reply.audio);
+        await say(reply.line, reply.tone.speed, reply.audio, true);
       } else {
         setPhase('listening');
       }
@@ -186,6 +196,9 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
     const { current } = call;
     if (current.over) return;
     if (record.latched) return void handOff(record.reason ?? 'safety latch');
+    if (record.talk_over) {
+      add('system', `Talked over Ava (${record.talk_over})${record.easing ? ': she eases off' : ''}`);
+    }
     if (record.turn) current.turn = true;
     const quiet = !record.speech && !record.skipped;
     const noAnswer = record.red_flag === 'no_response';
@@ -317,6 +330,7 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
                   onChange={setLang}
                 />
               )}
+              <TalkOverSwitch on={talkOver} onChange={setTalkOver} />
               <Button
                 onClick={begin}
                 disabled={phase === 'starting' || busyWith !== null}
@@ -350,6 +364,7 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
               <span className="mr-auto" />
               {live ? (
                 <>
+                  <TalkOverSwitch on={talkOver} onChange={setTalkOver} />
                   <Button size="sm" variant="alert" onClick={() => handOff('asked for a person')}>
                     Talk to a person
                   </Button>

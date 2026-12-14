@@ -70,7 +70,7 @@ cd backend && .venv/bin/python -m api
 cd frontend && npm run dev
 ```
 
-Wait until the backend prints `API on http://127.0.0.1:8765`, then open http://localhost:3000 in Chrome and allow the microphone. Use headphones: Lucent ignores the mic while Ava speaks, but an echo can slip through.
+Wait until the backend prints `API on http://127.0.0.1:8765`, then open http://localhost:3000 in Chrome and allow the microphone. Use headphones: you can talk over Ava, and on speakers she would hear herself (or untick **Talk over Ava**).
 
 | If | Then |
 |---|---|
@@ -119,7 +119,7 @@ docs/, tasks/       everything written
 | Doc | Contents |
 |---|---|
 | [SPEC-demo.md](SPEC-demo.md) | What this demo is, its decision matrix, and how it did against its success criteria |
-| [SPEC-barge-in.md](SPEC-barge-in.md) | Proposed: letting the borrower talk over Ava |
+| [SPEC-barge-in.md](SPEC-barge-in.md) | Letting the borrower talk over Ava |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the demo works: pipeline, states, safety latch, endpoints |
 | [DEMO.md](DEMO.md) | What may be played, the demo script, what to check before going on stage |
 | [HOW_IT_WORKS.md](HOW_IT_WORKS.md) | The whole project in plain English, every decision, challenges (10b), run log (14) |

@@ -488,14 +488,14 @@ Status 14 Dec: 50 to 55 built and checked; committed locally, not pushed (58 is 
 
 ## Phase Y: talking over Ava (spec: docs/SPEC-barge-in.md)
 
-- [ ] **65. Count talk-overs and ease off** (M)
+- [x] **65. Count talk-overs and ease off** (M)
   - Done when: spec success criteria 3 to 6 hold in tests.
   - Files: `lucent/matrix.py`, `lucent/pipeline.py`
-- [ ] **66. Report a cut: route and phone** (S, needs: 65)
+- [x] **66. Report a cut: route and phone** (S, needs: 65)
   - Done when: `POST /calls/{id}/interrupted` counts; the phone reports its cuts and never cuts the opening.
   - Files: `api/app.py`, `phone/__main__.py`, `phone/barge.py`
-- [ ] **67. Stop Ava on Talk and Chats** (M, needs: 66)
+- [x] **67. Stop Ava on Talk and Chats** (M, needs: 66)
   - Done when: speech over an ordinary line stops her; opening, handoff and goodbye play through; there is a switch.
   - Files: `frontend/src/lib/dev/`, `TalkPage.tsx`, `LiveCall.tsx`, `CallSetup.tsx`
-- [ ] **68. Docs say what runs** (S, needs: 67)
+- [x] **68. Docs say what runs** (S, needs: 67)
 - [ ] **69. Rehearse with headphones, then merge `barge-in`** (needs: people)
