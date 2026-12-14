@@ -28,6 +28,8 @@ All data lives in `data/`, which git ignores. Never commit data or model weights
 
 No team recordings: the team decided on 6 Dec not to record itself. Demo audio comes from CC BY 4.0 sets above (credited), plus Sohan's own "haan ji" demo recordings (demo only, see [DEMO.md](DEMO.md)). Synthetic voices were tried and dropped (7 Dec).
 
+**14 Dec, changes the line above:** the team records its own voices for the demo's matched pair and calm-call count, with written consent ([DEMO.md](DEMO.md)). Demo and safety checks only: never for training, tuning or any accuracy claim. Why: the brief asks for a matched pair, and the `demo/soumil` demo plays no dataset audio.
+
 **Known gap:** Indian English with the same sentence in different emotions. Status: attempted 7 Dec with Indic Parler-TTS (18 clips: Hindi, English, Marathi; calm, sad, angry); a listener could not tell the emotions apart, so not used. Report it as a gap. The model card says emotion prompts are not extensively tested for English or Hindi.
 
 **BhavVani notes (6 Dec):**

@@ -406,3 +406,58 @@ Plan: [plan.md](plan.md#part-6-a-real-phone-call). Built on 13 Dec; nothing here
   - Files: `backend/phone/tts_worker.py`, `backend/phone/__main__.py`
 - [ ] **49. A call to each borrower, and calm calls counted** (S, needs: 48)
   - Done when: each of the three borrowers is called with `--borrower`, and 5 or 6 calm calls show how often the latch locks without a reason.
+
+# Part 7: before the finals
+
+Plan: [plan.md](plan.md#part-7-before-the-finals-14-dec).
+
+## Phase T: code
+
+- [x] **50. Distress ends pressure for the rest of the call** (S)
+  - Done when: after one confident distressed reading, no later input allows an escalation; no new handoffs result.
+  - Check: a multi-second test; the exhaustive latch walk covers the new state.
+  - Files: `lucent/latch.py`, `tests/test_latch.py`, `tests/test_latch_proof.py`
+- [x] **51. Ava sets no deadline after distress** (S, needs: 50)
+  - Done when: neither Ava offers the latest date or asks the last question once distress was heard.
+  - Check: tests for both reply paths.
+  - Files: `api/app.py`, `lucent/matrix.py`, `tests/test_api.py`, `tests/test_ava.py`
+- [x] **52. Play a recorded take on Dev** (M; this is task 34)
+  - Done when: a chosen audio file is heard aloud and drives the affect graph, state, latch and action in real time; a file that is not audio gives a plain error.
+  - Check: typecheck, build, two files played one after the other in the browser.
+  - Files: `lib/dev/mic.ts`, `lib/dev/use-dev-session.ts`, `Dev/DevPage.tsx`
+
+### Checkpoint T
+- [x] Backend tests, typecheck and build pass
+
+## Phase U: say what is true
+
+- [x] **53. Ethics note and on-screen rules match the code** (S, needs: 51)
+  - Files: `layout/EthicsNote.tsx`, `Dev/DevPage.tsx`
+- [x] **54. Results table in this branch, with its settings** (M)
+  - Done when: one row per success metric with value, test set, baseline, settings and the commit that reproduces it.
+  - Files: `docs/RESULTS.md`, `docs/REPORT.md`, `docs/DELIVERABLES.md`
+- [x] **55. Demo script and docs match the code** (M, needs: 51, 52, 54)
+  - Done when: every demo step was checked against the matrix; no document says words never affect a handoff.
+  - Files: `docs/DEMO.md`, `docs/README.md`, `docs/ARCHITECTURE.md`, `docs/JUDGE_QA.md`, `docs/HOW_IT_WORKS.md`
+
+Status 14 Dec: 50 to 55 built and checked; committed locally, not pushed (58 is the push). 52 was tried with generated tones, not a voice. REPORT.md was then rewritten whole.
+
+## Phase V: needs people
+
+- [ ] **56. Record the matched pair** (S, needs: 52, people) — the recording sheet is in `docs/DEMO.md`
+  - Done when: two takes of the same words, with written consent, give different results on Dev.
+- [ ] **57. Calm calls counted** (S, needs: 50, people; finishes task 49)
+  - Done when: 6 calm calls, 2 to each borrower, are tallied in `docs/DEMO.md` with how many locked.
+
+## Phase W: hand in
+
+- [ ] **58. Commit and push `demo/soumil`** (needs: Soumil's yes)
+
+## Review, 14 Dec (five axes over the diff)
+
+- [x] Required: the Talk screen worked out "distress heard" itself; the backend now sends it (`trace.latch.distress_heard`)
+- [x] Optional: a take that was replaced or failed to start left its audio context open; a lost backend left the take "running"
+- [x] Tests checked by breaking the rule in three places: each break failed a test
+- [x] REPORT.md rewritten; its headline call numbers recomputed from the saved results at `e8f7b1e`
+- Noted, not changed: distress heard while a Sarvam reply is being written does not reword that one reply (the latch is still re-checked)
+

@@ -6,13 +6,15 @@ What we owe the finals (15–18 Dec 2026), from the [problem statement](Perfios_
 
 **Done** = works today. **Partly** = something works, not all of it. **No** = not built.
 
+**14 Dec:** the submission is `demo/soumil`. Test results are in [RESULTS.md](RESULTS.md) (12 Dec settings, reproduced from `e8f7b1e`), and the report is [REPORT.md](REPORT.md). The rows below up to "Rules from the brief" are current; the tables after that are from 10 Dec. Still open, all needing people: the matched pair, the calm-call count, the video and slides.
+
 ## Submissions
 
 | Deliverable | Rule | Status | Task |
 |---|---|---|---|
-| Code repository with README | Setup, how to run the demo, **how to reproduce every reported number** | Partly: reproduction needs the datasets | T10, T27 |
-| Technical report | 6 pages at most: framing, assumptions, data, approach, every metric, limitations, ethics | Partly: [draft](REPORT.md), results incomplete | T28 |
-| Results summary table | One row per metric: value, test set, baseline. "not attempted" where skipped | Partly: script written, no data to run it on | T10 |
+| Code repository with README | Setup, how to run the demo, **how to reproduce every reported number** | Done: reproduction needs the datasets and commit `e8f7b1e` | T10, T27 |
+| Technical report | 6 pages at most: framing, assumptions, data, approach, every metric, limitations, ethics | Written ([REPORT.md](REPORT.md)); check the page count when exporting | T28 |
+| Results summary table | One row per metric: value, test set, baseline. "not attempted" where skipped | Done ([RESULTS.md](RESULTS.md)), for the 12 Dec settings | T10 |
 | Demo video | 3 minutes at most, backup for the live demo | No | T29 |
 | Presentation | 20 minutes with live demo, 5 minutes of questions | No | T29 |
 
@@ -21,31 +23,31 @@ What we owe the finals (15–18 Dec 2026), from the [problem statement](Perfios_
 | Deliverable | Status | Task |
 |---|---|---|
 | Play or stream at least one call | Done | |
-| Include one matched-text pair, through the real model | No: scripted takes only | T17 |
-| Affect track, alerts and recommended action updating live | Partly: arousal and valence need our trained model | T6–T9 |
+| Include one matched-text pair, through the real model | Not recorded yet: script and player ready ([DEMO.md](DEMO.md)) | T17 |
+| Affect track, alerts and recommended action updating live | Done | T6–T9 |
 | Ethics and fairness note on how distress leads to handoff in code | Done on `demo/soumil`, with the borrower profile (13 Dec) | T19 |
 
 ## Minimum Viable
 
 | Requirement | Status | Task |
 |---|---|---|
-| File or microphone in; arousal/valence track and a state per turn | Partly: needs our trained model on the demo laptop | T6–T9 |
+| File or microphone in; arousal/valence track and a state per turn | Done (Dev page plays a file) | T6–T9 |
 | Distress alert, human handoff, the four actions | Done | |
-| CCC and UAR on a speaker-independent held-out set | No: test split never run | T10 |
-| Content-invariance test | No | T26, T10 |
-| Fairness breakdown | No for the current model | T10 |
+| CCC and UAR on a speaker-independent held-out set | Done, 12 Dec settings | T10 |
+| Content-invariance test | Done; no Indian-English set | T26, T10 |
+| Fairness breakdown | Partly: gender; age on 11 people; region not measured | T10 |
 
 ## Success metrics
 
 | Metric | Today | Task |
 |---|---|---|
-| CCC for arousal and valence, held-out | not attempted | T10 |
-| UAR for states, held-out | validation only | T10 |
-| Content-invariance against a text-only model | not attempted | T26 |
+| CCC for arousal and valence, held-out | 0.80 / 0.49, against another model's scores | T10 |
+| UAR for states, held-out | 0.50 on single clips | T10 |
+| Content-invariance against a text-only model | 0.51 against 0.36 | T26 |
 | PTP-kept power over transcript-only (stretch) | not attempted | cut |
-| Distress recall at a stated false-alarm rate | validation only, before the 10 Dec changes | T10 |
-| Fairness gaps: gender, age band, region | not attempted | T10 |
-| Latency per update under 500 ms on a laptop CPU | Met with emotion2vec+ base as downloaded (median about 200 ms); our best model still 702 ms | T6 |
+| Distress recall at a stated false-alarm rate | 96.5% of calls at 21.1% wrong handoffs, trained languages | T10 |
+| Fairness gaps: gender, age band, region | Gender and age only | T10 |
+| Latency per update under 500 ms on a laptop CPU | 170 ms median on an M2 (generated tone, no tagger); 702 ms on another laptop | T6 |
 
 ## Rules from the brief
 

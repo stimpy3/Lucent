@@ -401,6 +401,7 @@ The model is now better at recognising a calm person as calm instead of upset, w
 
 | Challenge | What we did |
 |---|---|
+| Pressure came back about 6 s after 2 distressed seconds: too short to lock, and forgotten once calm (14 Dec) | One distressed reading now ends pressure for the rest of the call, with no extra handoffs. The old proof checked one reading at a time and missed it; it now tracks what the call has heard. Settings were not re-tested: see [RESULTS.md](RESULTS.md) |
 | The small reply model makes things up when its instructions grow (dates, "last call") (13 Dec) | Counted over 40 replies per wording. Telling it not to mention earlier calls, or to use simple words in the tone, made it invent more (10 of 40 against 4), so history is kept out of the prompt and a senior's tone changes pace only. Some invention remains |
 | No public data labels "borrower distress" | Stand-in labels: sad + fear = distressed; angry its own state (DATASETS.md section 3) |
 | Data leakage: the same person in train and test inflates scores | Split by person, 70/15/15; clips with an unknown speaker are **dropped**, never guessed (AI voice-matching was rejected as not defensible). MD5 check: no identical audio in two parts |
@@ -1165,3 +1166,15 @@ A small version that shows one idea: the voice alone changes the agent's tone, o
 | Brought back from `main` | 13 Dec: a handoff popup and banner, the allowed actions, a graph of the voice over time, turns, update time, red flags, a vulnerable borrower switch (since replaced by the profile) and an ethics note rewritten for this branch. Screens only; the one backend change is that a new call also returns the borrower and amount. Tried with a synthetic tone, not yet a real voice |
 | Borrower profiles | 13 Dec: three made-up borrowers, seeded in Postgres. The profile is a second input to the matrix (pace, firmness, latest date, an early handoff for HNI). It never changes a score, opens pressure earlier or locks later, and `latch.py` is unchanged |
 | Early handoff for HNI | 5 speaking seconds in a row stressed, angry, resigned, distressed or unsure. The number is a starting value, not tested with a real voice; a neutral voice often reads as angry, so it may fire too soon |
+
+**14 Dec, before the finals:** one distressed reading ends pressure for the rest of the call (`latch.py`), Ava then offers no latest date, a recorded take can be played on the Dev page, and the screens' rule texts were brought up to date. We submit `demo/soumil`, keep the newer settings and report the 12 Dec test as what it is ([RESULTS.md](RESULTS.md)).
+
+### Decisions, 14 Dec
+
+| Decision | Chosen | Instead of | Why, and the cost |
+|---|---|---|---|
+| Which settings to submit | Keep the newer ones (m = 0.4 → 0.7, 3 of 5, 5 calm) and say the test is for the old ones | Going back to the 12 Dec settings, which have test numbers | The newer ones behaved better tried by voice. Cost: the demo's error rates are unknown |
+| What follows one distressed reading | No pressure and no latest date for the rest of the call | A 30 s pause; or locking to a person, which adds handoffs | The brief says no input may lead to escalation once distress is detected. Cost: a calm speaker misread once loses pressure for the whole call; not measured |
+| Which branch | `demo/soumil` | `langgraph-flow`, which has the test scripts | It is the system we show. Cost: numbers are reproduced from commit `e8f7b1e`, not from this branch |
+| Test scripts | Point to `e8f7b1e` | Copying them into `demo/soumil` | Run here they would apply different rules and print different numbers |
+| Screens and the distress rule | The backend says whether distress was heard (`trace.latch.distress_heard`) | The screen working it out from the readings | One place for the rule, so the screen cannot drift from the latch |

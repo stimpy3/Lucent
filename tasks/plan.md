@@ -282,3 +282,31 @@ An iPhone running Linphone calls the laptop over the same Wi-Fi. A small SIP pho
 | Linphone offers encrypted audio and hangs up on our plain answer | Medium | Set media encryption to None in Linphone (it is a setting, and it cost an hour) |
 | Anyone on the network can call the laptop: there is no login check | Medium | A trusted network only |
 | Another Postgres on this Mac uses 5433 | Low | The database is on 5434 |
+
+# Part 7: before the finals (14 Dec)
+
+From the review of 14 Dec against the problem statement. Tasks: [todo.md](todo.md#part-7-before-the-finals).
+
+## Decisions (Soumil, 14 Dec)
+
+- **Keep the newer settings** (distressed weighting 0.7, lock on 3 of 5, pressure after 5 calm, warm-up). The locked test ran the 12 Dec settings, so every document says which settings a number belongs to, and the new ones as unmeasured.
+- **One distressed second ends pressure for the rest of the call.** It does not lock or hand off, so it adds no handoffs. This changes `latch.py`.
+- **Submit and demo `demo/soumil`.** The results come over as a document. They are reproduced from the commit that made them (on `langgraph-flow`), not from this branch: its scripts would run different rules and give different numbers.
+
+## Order
+
+```
+50 latch ─> 51 Ava's deadlines ─┬─> 53 ethics note ─┐
+52 play a take on Dev ──────────┼─> 54 results ─────┼─> 55 demo script and docs ─> 58 commit, push
+                                └───────────────────┘
+56 matched pair (needs 52, people)      57 calm calls counted (needs 50, people)
+```
+
+## Risks
+
+| Risk | Impact | What we do |
+|---|---|---|
+| A calm voice misread as distressed for one second stops the firm tone for that call | Medium | Accepted: it errs towards the borrower. Say so if asked. Task 57 shows how often |
+| The new settings were never measured, and the test set is used up | High | Disclosed, not re-run. Task 57 gives a small live count only |
+| The team's matched pair reads the same both ways | High | Try it in task 56 before the slot. Fallback: the public matched-text numbers in RESULTS.md |
+| No sound tagger weights on the demo Mac, so sigh help and crying are off | Low | Do not demonstrate them |

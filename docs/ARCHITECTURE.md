@@ -14,7 +14,7 @@ borrower's voice ─┬─ every second ─> telephone line ─> emotion2vec+ la
                                                           └─> tickets ─> read back, a yes, saved
 ```
 
-**Words never reach the decision.** They are used for Ava's replies and for tickets, nothing else. Three things keep it so:
+**Words never reach the scores, the tone or pressure.** They are used for Ava's replies and for tickets. With the Sarvam Ava they can also send a call to a person (asking to stop, or refusing the latest date). Three things keep the rest so:
 
 - The files that decide (`model`, `pipeline`, `brief_states`, `flags`, `policy`, `latch`, `matrix`, `profiles`) cannot import the ones that see words. `tests/test_matrix.py` checks this.
 - `tests/test_api.py` checks that every record is the same with speech recognition off and with different words.
@@ -88,12 +88,13 @@ The promise: no input produces a pressure action once distress is detected.
 - Poor audio is not a bad reading, but 10 s of it in a row closes the latch.
 - Resigned, sudden calm and no answer block pressure immediately without closing the latch on the first window (`LOCKING_STATES`, `LOCKING_FLAGS`). Prolonged tension (angry, stressed or resigned for 20 speaking seconds at `slow down` plus 20 more at `offer restructuring`, 40 s total without 10 calm seconds) proposes `hand off to a human`, which closes the latch.
 - Pressure needs 5 calm readings in a row, each at 0.7 or more. A call marked vulnerable never allows it.
+- One distressed reading (confidence 0.5 or more) ends pressure for the rest of the call, however calm the voice sounds afterwards. It does not close the latch, so it adds no handoffs. Ava also stops offering a latest date (14 Dec). Unsure readings do not count, and nor do the first 2 spoken seconds.
 - A requested handoff (the button, or the matrix for an HNI who stays tense), or any error inside the latch, closes it.
 - Once closed, only `hand off to a human` is possible until the call ends. Nothing reopens it.
 
 Crying is switched off while it is tested (`CRY_CUT = None`); the crying add-on works if its model files are present.
 
-Proof: unit and property tests in `tests/test_latch.py`. The 100,000-call fuzz test was run on `main`; the rules in `latch.py` have not changed since.
+Proof: unit and property tests in `tests/test_latch.py`, and `tests/test_latch_proof.py` walks every state the latch can reach against every kind of input.
 
 ## A live call
 

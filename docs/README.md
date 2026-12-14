@@ -1,6 +1,6 @@
 # Lucent
 
-Voice-only borrower distress detection for debt-collection calls. An AI agent, Ava, talks to a borrower. Lucent listens to **how** the borrower sounds, changes Ava's tone to match, and hands the call to a person when it hears distress. The words never affect that decision: they are used only for Ava's replies and for the ticket each call ends in.
+Voice-only borrower distress detection for debt-collection calls. An AI agent, Ava, talks to a borrower. Lucent listens to **how** the borrower sounds, changes Ava's tone to match, and hands the call to a person when it hears distress. The words never change a score or open pressure: they are used for Ava's replies and tickets, and can only send a call to a person (asking to stop, refusing the latest date).
 
 Team ReBased, Perfios × Techfest IIT Bombay, Problem 1. Finals 15–18 Dec 2026.
 
@@ -124,6 +124,7 @@ docs/, tasks/       everything written
 | [HOW_IT_WORKS.md](HOW_IT_WORKS.md) | The whole project in plain English, every decision, challenges (10b), run log (14) |
 | [DATASETS.md](DATASETS.md) | Every dataset, the locked split, licences (wins on data) |
 | [MODEL.md](MODEL.md) | Training, results, limits. The scripts it names are on `main` |
+| [RESULTS.md](RESULTS.md) | Test results, which settings they are for, and the commit that reproduces them |
 | [JUDGE_QA.md](JUDGE_QA.md) | Judges' questions, research lessons, sources |
 | [DELIVERABLES.md](DELIVERABLES.md) | What we owe the finals and its status |
 | [REPORT.md](REPORT.md) | Draft of the technical report |
