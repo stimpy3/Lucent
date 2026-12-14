@@ -1,5 +1,6 @@
 """Bad-audio detection and the red flags (lucent/flags.py)."""
 import numpy as np
+import pytest
 
 from lucent.flags import RedFlags, poor_audio
 
@@ -56,6 +57,14 @@ def test_calming_down_at_a_normal_volume_is_not():
     for _ in range(3):
         f.speech("angry", -15)
     assert [f.speech("calm", -19) for _ in range(6)] == [None] * 6
+
+
+@pytest.mark.parametrize("quieter_db, flag", [(4.9, None), (5.0, "sudden_calm"), (6.0, "sudden_calm")])
+def test_how_much_quieter_counts_as_sudden_calm(quieter_db, flag):
+    f = RedFlags()
+    for _ in range(3):
+        f.speech("angry", -15.0)
+    assert [f.speech("calm", -15.0 - quieter_db) for _ in range(3)][-1] == flag
 
 
 def test_one_loud_second_is_not_anger_enough():

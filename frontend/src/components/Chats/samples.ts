@@ -28,7 +28,7 @@ export const SAMPLES: SampleChat[] = [
       state: 'calm',
       action: 'push for payment today',
       tone: 'more persistent, politely ask for a date and amount',
-      speed: 1.1,
+      speed: 1.0,
       why: 'requested and allowed',
     },
     lines: [

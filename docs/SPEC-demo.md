@@ -55,7 +55,7 @@ The numbers are the ones in `latch.py`, `policy.py`, `brief_states.py` and `flag
 | Voice | Action | Tone given to the agent | Speed |
 |---|---|---|---|
 | Calm | continue | warm, normal | 1.0 |
-| Calm at 0.70 or more for 5 s in a row, no flag, not cooling down, no distressed second earlier in the call | push for payment today | more persistent: politely ask for a date and amount | 1.1 |
+| Calm at 0.70 or more for 5 s in a row, no flag, not cooling down, no distressed second earlier in the call | push for payment today | more persistent: politely ask for a date and amount | 1.0 |
 | Stressed | slow down and empathise | slower, reassuring, one question at a time | 0.85 |
 | Angry | slow down and empathise | slower, apologetic, let them finish | 0.85 |
 | Resigned | slow down and empathise | slowest, gentle, no request for money | 0.8 |

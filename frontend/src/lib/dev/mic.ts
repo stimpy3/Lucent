@@ -101,6 +101,9 @@ export function stopDetector(level = 0.027, pieces = 3) {
   };
 }
 
+/** Tenths of a second kept while Ava speaks, so talking over her loses no first word. */
+export const KEPT_PIECES = 6;
+
 export function concat(chunks: Float32Array[]) {
   const out = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
   let at = 0;

@@ -30,7 +30,7 @@ from phone.sip import Phone, own_address
 API = os.environ.get("LUCENT_API", "http://127.0.0.1:8765")
 SEND_S = 0.5                  # audio goes to the backend in pieces this long, like the browser
 ECHO_S = 0.3                  # the room still rings for a moment after the agent stops
-KEEP_FRAMES = 25              # 0.5 s of the caller kept while Ava speaks, so an interruption loses no first word
+KEEP_FRAMES = 30              # 0.6 s of the caller kept while Ava speaks, so an interruption loses no first word
 WORDS_PER_MIN = 175           # speed 1.0 of a tone; the tone changes it
 
 

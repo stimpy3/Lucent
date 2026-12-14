@@ -238,3 +238,8 @@ def test_the_screen_runs_every_input_it_offers():
     out = run(offered)
     assert [s["input"] for s in out] == offered
     assert all(s["latched"] == (s["tone"] is None) for s in out)
+
+
+@pytest.mark.parametrize("profile", WHO)
+def test_no_tone_is_ever_spoken_faster_than_normal(profile):
+    assert all(shaped(tone, profiles.traits(profile) if profile else []).speed <= 1.0 for tone in TONES)

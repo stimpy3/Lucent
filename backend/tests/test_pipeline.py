@@ -22,7 +22,7 @@ def test_each_second_carries_its_tone():
     call = calm_call()
     records = call.feed(tone(0.2, 6), requested="push for payment today")
     assert [r["tone"]["id"] for r in records] == ["calm", "calm", "calm", "calm", "persistent", "persistent"]
-    assert records[-1]["tone"]["speed"] == 1.1
+    assert records[-1]["tone"]["speed"] == 1.0
 
 
 def test_faint_noise_after_silence_is_not_speech():

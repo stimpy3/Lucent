@@ -16,7 +16,7 @@ Decided by Soumil (15 Dec): headphones only in the browser; interruptions can on
 ## New behaviour
 
 ### Stopping
-- While Ava speaks an ordinary line, speech on the mic for **0.3 s** in a row stops her at once. The last 0.5 s is kept and sent, so the first word is not lost.
+- While Ava speaks an ordinary line, speech on the mic for **0.3 s** in a row stops her at once. The last 0.6 s is kept and sent, so the first word is not lost.
 - **Never cut off:** the opening line (it carries the recording notice), the handoff line, and goodbye lines.
 - After stopping she does not finish the old line. The borrower's turn is answered as usual.
 - Audio is still **not analysed while Ava speaks** unless she was interrupted.

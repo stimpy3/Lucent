@@ -1,7 +1,7 @@
 // The browser's half of talking over Ava (src/lib/dev/mic.ts). Run: npm test. Node's own runner, no dependencies.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { concat, SAMPLE_RATE, stopDetector } from '../src/lib/dev/mic.ts';
+import { concat, KEPT_PIECES, SAMPLE_RATE, stopDetector } from '../src/lib/dev/mic.ts';
 
 /** One 0.1 s piece at a steady level (1 = full scale). */
 const piece = (level) => new Float32Array(SAMPLE_RATE / 10).fill(level);
@@ -36,7 +36,11 @@ test('each line gets a detector of its own', () => {
   assert.equal(stopDetector()(LOUD), false);
 });
 
-test('the held half second is sent in the order it was heard', () => {
+test('0.6 s is kept before a cut, as on the phone', () => {
+  assert.equal(KEPT_PIECES, 6);
+});
+
+test('the held audio is sent in the order it was heard', () => {
   const out = concat([Float32Array.of(1, 2), Float32Array.of(3), Float32Array.of()]);
   assert.deepEqual([...out], [1, 2, 3]);
   assert.equal(concat([]).length, 0);

@@ -12,7 +12,7 @@ HOLES = 3               # ... and this many separate holes in a second is a drop
 NO_RESPONSE_S = 8       # silent seconds after a question before it is a red flag
 ANGRY_RUN = 3           # angry speaking seconds in a row, then ...
 CALM_RUN = 3            # ... this many calm ones, straight after, ...
-DROP_DB = 8.0           # ... each this much quieter than the anger: sudden calm
+DROP_DB = 5.0           # ... each this much quieter than the anger: sudden calm
 
 
 def poor_audio(second):

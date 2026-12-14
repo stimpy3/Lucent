@@ -36,7 +36,7 @@ class Tone:
 
 CALM = Tone("calm", "Calm", "continue", "warm, normal", 1.0)
 PERSISTENT = Tone("persistent", f"Calm at {ESCALATE_CONFIDENCE:.0%} or more for {CALM_RUN_FOR_ESCALATION} s in a row, "
-                  "no flag, not cooling down, no distressed second earlier", PUSH.value, "more persistent, politely ask for a date and amount", 1.1)
+                  "no flag, not cooling down, no distressed second earlier", PUSH.value, "more persistent, politely ask for a date and amount", 1.0)
 STRESSED = Tone("stressed", f"Stressed for {TENSE_ENTER_S} s in a row", SLOW.value, "slower, reassuring, one question at a time", 0.85)
 ANGRY = Tone("angry", f"Angry for {TENSE_ENTER_S} s in a row", SLOW.value, "slower, apologetic, let them finish", 0.85)
 RESIGNED = Tone("resigned", f"Resigned for {TENSE_ENTER_S} s in a row", SLOW.value, "slowest, gentle, do not ask for money", 0.8)

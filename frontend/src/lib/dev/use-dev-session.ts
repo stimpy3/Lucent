@@ -4,15 +4,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { API } from '@/config';
 import { post } from '@/lib/api';
 import type { Ticket } from '@/lib/tickets';
-import { concat, openFile, openMic, SAMPLE_RATE, stopDetector } from './mic';
+import { concat, KEPT_PIECES, openFile, openMic, SAMPLE_RATE, stopDetector } from './mic';
 import type { CallInfo, DevEngine, DevRecord } from './types';
 
 const SEND_SAMPLES = SAMPLE_RATE / 2;
 const MAX_SEND_SAMPLES = SAMPLE_RATE * 30;
 /** Audio kept for the waveform. */
 const SHOWN_SAMPLES = SAMPLE_RATE * 5;
-/** Tenths of a second kept while Ava speaks, so talking over her loses no first word. */
-const KEPT_PIECES = 5;
 /** Seconds of results kept for the timeline. */
 const KEPT_RECORDS = 300;
 
@@ -158,7 +156,7 @@ export function useDevSession(listeners: Listeners = {}) {
         if (!cut) return;
         cut.held = [...cut.held.slice(1 - KEPT_PIECES), chunk];
         if (!cut.loud(chunk)) return;
-        // The borrower is talking over Ava: stop her and listen from half a second back.
+        // The borrower is talking over Ava: stop her and listen from 0.6 s back.
         cutting.current = null;
         muted.current = false;
         cut.stop();

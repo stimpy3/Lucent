@@ -223,3 +223,7 @@ def test_the_handoff_line_cannot_be_cut():
 def test_the_phone_sends_nothing_while_ava_speaks_and_nobody_talks_over():
     _, _, posted, _ = speaking([QUIET] * 200)
     assert posted == []
+
+
+def test_six_tenths_of_a_second_are_kept_before_a_cut_as_on_the_screens():
+    assert phone.KEEP_FRAMES == 30          # 20 ms frames

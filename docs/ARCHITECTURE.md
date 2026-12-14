@@ -45,7 +45,7 @@ borrower's voice ─┬─ every second ─────────────�
 - Ava checks again just before speaking: a push or a latest date the latch has withdrawn meanwhile is replaced by the empathise line. A sentence from either reply model with a threat, with urgency while pressure is closed, or that addresses the borrower as a woman in Hindi, is replaced too (`agent.safe`, a word list: it catches the plain cases, not every one).
 - A 0.1 s frame counts as voice when it is 6 dB above the call's noise floor and never below −55 dBFS. Silent seconds are skipped: no reading, and the latch is not stepped.
 - Seconds of clipped or dropping audio are skipped too, but the latch is told, and pressure stops at once.
-- 8 silent seconds after Ava speaks raise a flag. So do three angry seconds followed at once by three calm ones, each 8 dB quieter.
+- 8 silent seconds after Ava speaks raise a flag. So do three angry seconds followed at once by three calm ones, each 5 dB quieter.
 - A pause of 0.5 s or more ends the borrower's turn. Ava answers after a full silent second.
 
 ## States and scores
@@ -158,7 +158,7 @@ Limits: the reply model is small, so its wording does not always match the tone,
 
 ## Talking over Ava
 
-- While Ava says an ordinary line, 0.3 s of speech on the mic stops her; the half second before is kept, so no first word is lost. The opening (it carries the recording notice), the handoff and goodbyes are never cut. A switch on Talk and Chats turns this off; use headphones, or she hears herself. Otherwise nothing is analysed while she speaks.
+- While Ava says an ordinary line, 0.3 s of speech on the mic stops her; the 0.6 s before is kept, so no first word is lost. The opening (it carries the recording notice), the handoff and goodbyes are never cut. A switch on Talk and Chats turns this off; use headphones, or she hears herself. Otherwise nothing is analysed while she speaks.
 - The screen or phone only reports the cut (`POST /calls/{id}/interrupted`). The backend counts it as a talk-over if 1 s or more of speech follows within 3 s. Timing and loudness only, never words.
 - **Two talk-overs within 60 s** of each other: the tone becomes "let them finish" (no asking for money; a resigned, offer or check-in tone stays) and pressure closes until 60 calm speaking seconds after the latest one. It never locks or hands off, never changes a voice score or the credibility score, and never allows anything that was not allowed without it (tested over random calls).
 - The values are untuned starting points. Spec: [SPEC-barge-in.md](SPEC-barge-in.md).
@@ -170,7 +170,7 @@ Limits: the reply model is small, so its wording does not always match the tone,
 1. `backend/phone/sip.py` is a small SIP phone: it accepts any login, answers an INVITE, and carries G.711 mu-law audio over plain RTP, 8 kHz, in 20 ms packets, as 16-bit samples. One call at a time. No encryption and no login check: a trusted network only.
 2. Half a second of the caller's audio at a time goes to `/calls/{id}/audio`, turned to 16 kHz. A pause after speech asks `/reply`. A lock calls `/handoff`.
 3. Ava's lines are made by Kokoro in its own process (`tts_worker.py`, the python of `.venv-tts`), about a second for a reply, then sent down the call. The Mac's `say` is the fallback.
-4. The caller is not sent to the backend while Ava speaks, except that a caller who is loud for 0.3 s cuts an ordinary line off, and the last half second is sent with their words. The opening, the goodbye and the hand-off line are never cut. See [Talking over Ava](#talking-over-ava).
+4. The caller is not sent to the backend while Ava speaks, except that a caller who is loud for 0.3 s cuts an ordinary line off, and the last 0.6 s is sent with their words. The opening, the goodbye and the hand-off line are never cut. See [Talking over Ava](#talking-over-ava).
 5. The call is marked `phone`. The Chats page lists the newest one, opens it by itself, and follows it with `GET /calls/{id}/follow`: new records and lines since the last ask, and whether it ended. It only reads.
 
 ## Endpoints
