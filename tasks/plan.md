@@ -312,3 +312,15 @@ From the review of 14 Dec against the problem statement. Tasks: [todo.md](todo.m
 | The new settings were never measured, and the test set is used up | High | Disclosed, not re-run. Task 57 gives a small live count only |
 | The team's matched pair reads the same both ways | High | Try it in task 56 before the slot. Fallback: the public matched-text numbers in RESULTS.md |
 | No sound tagger weights on the demo Mac, so sigh help and crying are off | Low | Do not demonstrate them |
+
+## Part 3: last changes before the final demo (15 Dec)
+
+Asked for by Soumil after the 15 Dec code review: close the Wi-Fi exposure, do the matched pair, take small easy wins, simplify the new code, and leave `main` as the final demo. Tasks 59 to 65 in [todo.md](todo.md).
+
+Order: the safety fixes go in first (they are built and tested), then each change on its own commit, then one check of the whole demo, then the push. Nothing here changes the latch rules, `CRY_CUT`, the model or any test-set number.
+
+| Risk | Mitigation |
+|---|---|
+| A last-day change breaks the demo | Small commits, each revertable; full tests, build and a run of the screens before the push |
+| The matched pair needs two people's voices and signed consent | Not something code can do: task 56 stays open for the team. Synthetic voices are not allowed (DEMO.md) |
+| Binding to 127.0.0.1 cuts something off | The phone bridge talks to the backend directly and the mic only works on localhost anyway |
