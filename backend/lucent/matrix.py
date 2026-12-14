@@ -129,7 +129,9 @@ class Matrix:
         self.talk_overs.append(at)
         recent = sum(at - t < TALK_OVER_S for t in self.talk_overs)
         if recent >= TALK_OVERS and not self.guard.latched:
-            self.ease_s, self.tone = COOL_DOWN_S, LET_FINISH
+            self.ease_s = COOL_DOWN_S
+            if self.tone in EASED:      # a resigned tone is slower, and stays
+                self.tone = LET_FINISH
         return len(self.talk_overs)
 
     def _eased(self, decision):

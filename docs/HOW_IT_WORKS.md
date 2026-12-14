@@ -433,6 +433,7 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | OMG clips have energy/mood but no state label | They train only the energy/mood output |
 | Licences forbid uploading some data | Train locally on the laptop GPU, not Kaggle |
 | No training clip is labelled "stressed" | Made it a research-backed rule: energy above the person's own normal, mood neutral or negative, not angry or distressed (section 4) |
+| Tests found Ava asking for a pay day while pressure was closed, and talk-overs replacing the slower resigned tone (15 Dec) | With no day on the table she asks for one only while the action is to carry on (`lucent/closing.py`); a talk-over replaces only the softer tones (`lucent/matrix.py`) |
 | Many thresholds had no stated source (15 Dec) | Each was checked against published defaults and papers: only the brief's two are taken from a source, several are consistent with published values, most decision thresholds have none and are called untuned ([JUDGE_QA.md](JUDGE_QA.md) Part 2b) |
 | Acted clips hold one emotion for ~3 s, so memory can't be tested on them | Simulated calls: one person's clips stitched into 40–70 s calls (calm, then angry or distressed); 288 fixed validation calls |
 | Running all training jobs at once ran out of memory (Windows paging file, crashed runs) | One job at a time in a queue; call data loaded in the main process as float16 |
