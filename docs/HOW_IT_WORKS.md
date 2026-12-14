@@ -134,7 +134,7 @@ Why two escalation actions were added (decided 5 Dec): the brief's four actions 
 | One distressed reading (confidence 0.5 or more) | No pressure and no latest date for the rest of the call |
 | Pressure opens | After 5 calm readings in a row at 0.7 or more; never for a vulnerable borrower |
 | Resigned, sudden calm, no reply | Block pressure, do not lock |
-| First 2 spoken seconds | Act on nothing |
+| First 2 spoken seconds | Cannot lock or open pressure; a distressed reading still ends pressure (15 Dec) |
 | Distressed weighting, baseline | m = 0.7; stressed and resigned learn the normal from 6 spoken seconds |
 
 **What Lucent promises to catch (decided 8 Dec).** Lucent detects what can be *heard* as distress in the voice, not what a person feels inside. Voice is one channel, over phone audio, without the context, behaviour and background a human collector would also use. If a person sounds calm to human listeners, Lucent cannot reliably tell them apart from a calm person, and we say so rather than forcing a guess.
@@ -413,6 +413,7 @@ The model is now better at recognising a calm person as calm instead of upset, w
 
 | Challenge | What we did |
 |---|---|
+| A code review found safety gaps around the latch: distress in the 2 warm-up seconds was forgotten; Ava read those seconds as calm; she could push after poor audio had withdrawn it; the offline model's sentences were not checked (15 Dec) | The warm-up can now end pressure but never open it; the permission is updated every second and checked again before she speaks; the offline sentences pass the same word check as the Sarvam ones. 7 tests added. Not re-measured on the test set |
 | Pressure came back about 6 s after 2 distressed seconds: too short to lock, and forgotten once calm (14 Dec) | One distressed reading now ends pressure for the rest of the call, with no extra handoffs. The old proof checked one reading at a time and missed it; it now tracks what the call has heard. Settings were not re-tested: see [RESULTS.md](RESULTS.md) |
 | The small reply model makes things up when its instructions grow (dates, "last call") (13 Dec) | Counted over 40 replies per wording. Telling it not to mention earlier calls, or to use simple words in the tone, made it invent more (10 of 40 against 4), so history is kept out of the prompt and a senior's tone changes pace only. Some invention remains |
 | No public data labels "borrower distress" | Stand-in labels: sad + fear = distressed; angry its own state (DATASETS.md section 3) |

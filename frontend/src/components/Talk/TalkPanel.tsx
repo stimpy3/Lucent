@@ -30,7 +30,7 @@ export function TalkPanel({
   onPressure: (on: boolean) => void;
 }) {
   const latest = records.at(-1);
-  // The first 2 spoken seconds act on nothing (the backend marks them), so they are not shown either.
+  // The first 2 spoken seconds cannot lock or open pressure (the backend marks them), and are not shown.
   const heard = records.findLast((r) => r.speech && r.reading && !r.warming);
   const scores = heard?.trace?.p_scaled ?? heard?.p;
   const allowed = records.findLast((r) => r.allowed)?.allowed;

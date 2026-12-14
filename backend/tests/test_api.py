@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from api.app import create_app
 from api.sessions import Sessions
 from lucent import llm, tickets
+from lucent.dialog import LINES
 from lucent.model import SR, Detector
 from lucent.profiles import BORROWERS
 from lucent.store import Store
@@ -225,6 +226,12 @@ def test_a_line_being_written_when_the_call_locks_is_thrown_away(monkeypatch):
     c, call, _ = live(monkeypatch, Hears("hello"), lock_meanwhile)
     answer = c.post(f"/calls/{call}/reply").json()
     assert answer["line"] is None and answer["latched"]
+
+
+@pytest.mark.parametrize("written", ["Pay today or we will go to court.", "Please send it immediately."])
+def test_an_unsafe_sentence_from_the_reply_model_is_not_spoken(monkeypatch, written):
+    c, call, _ = live(monkeypatch, Hears("hello"), lambda history, tone=None, borrower=None: written)
+    assert c.post(f"/calls/{call}/reply").json()["line"] == LINES["empathise_en"]["text"]
 
 
 def test_silence_after_a_question_gets_a_check_in(monkeypatch):

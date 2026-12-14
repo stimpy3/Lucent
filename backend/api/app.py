@@ -15,7 +15,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api import ava as sarvam_ava
 from api.sessions import Sessions, samples
-from lucent import llm, matrix, profiles
+from lucent import agent, llm, matrix, profiles
+from lucent.dialog import LINES
 from lucent.tickets import TYPES, close_by, goodbye, greeting, needs_person
 
 CHECK_INS = 2                   # unanswered, before the agent says goodbye
@@ -255,7 +256,7 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
             guard, base = s.call.guard, s.call.matrix.tone
             tone = s.call.matrix.spoken          # as said to this borrower
             clip = None if guard.latched else s.unanswered()
-        text, line, ended = "", None, False
+        text, line, ended, written = "", None, False, False
         if clip is not None:
             with asr_lock:
                 text = recognizer.text(clip)
@@ -277,7 +278,7 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
                 if agreed and not guard.latched:
                     line, ended = goodbye(leave_ticket(call_id, s, agreed.kind, agreed)), True
                 elif line is None and not guard.latched:
-                    line = llm.reply(s.lines, tone.tone, s.borrower)
+                    line, written = llm.reply(s.lines, tone.tone, s.borrower), True
         elif base is matrix.CHECK_IN:
             s.check_ins += 1
             ended = s.check_ins > CHECK_INS
@@ -285,6 +286,10 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
         with sessions.lock:
             if guard.latched:
                 line = None
+            elif written:       # the model's own words: no threats, and urgency only while pressure is open
+                pressing = tone.action == matrix.PUSH.value and matrix.PUSH.value in s.allowed
+                if not agent.safe(line, "push" if pressing else "empathise"):
+                    line = LINES["empathise_en"]["text"]
             change = None
             if line:
                 s.lines.append({"role": "assistant", "content": line})
@@ -304,7 +309,7 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
             tone = s.call.matrix.spoken
             clip = None if guard.latched else s.unanswered()
         text, ended, words, how, move, day, agreed_words = "", False, None, "fixed line", None, None, False
-        state, action = s.heard[0] or "calm", s.action or "continue"       # none yet: still in the first seconds
+        state, action = s.heard[0] or "calm", s.action or "continue"       # none yet: no speech has been read
         if guard.distress_heard:        # no deadline and no last question from here: as if still slowing down
             action = matrix.SLOW.value
         if clip is not None:
@@ -339,6 +344,12 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
         with sessions.lock:
             if guard.latched:
                 words, sound = None, None
+            elif words and (move == "push" and matrix.PUSH.value not in s.allowed
+                            or move in ("lastdate", "final") and guard.distress_heard):
+                # the latch withdrew it while the line was being made: say something gentle, in the screen's voice
+                move, how, day, sound = "empathise", "fixed line", None, None
+                words = ava.fixed(talk, move)
+                talk.flow and talk.flow.update(line=move)
             if words:
                 s.lines.append({"role": "assistant", "content": words})
                 talk.said(move, words, day, how)

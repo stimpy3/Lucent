@@ -9,7 +9,7 @@ The demo has changed since the test. **Every test number below is for the 12 Dec
 | Distressed weighting m | 0.4 | 0.7 | More seconds read as distressed; not measured |
 | Lock | 2 bad seconds of 3 | 3 of 5 | Slower to lock; not measured |
 | Pressure opens after | 3 calm seconds | 5, and never after one distressed second | Stricter |
-| First spoken seconds | acted on | first 2 act on nothing | Not measured |
+| First spoken seconds | acted on | first 2 cannot lock or open pressure; distress in them ends pressure | Not measured |
 | Other | | sigh or breathing help (needs tagger weights), stressed and resigned learn from 6 s (was 15), a 40 s tense handoff | Not measured |
 
 The newer settings were chosen by trying them by voice. They were **not** re-run on the test set: it has been used, and running it again after changing settings would be tuning on the test.

@@ -81,7 +81,7 @@ class Call:
     def __init__(self, det: Detector, tagger=None, trace=False, vulnerable=False, cry=None, profile=None,
                  warmup=0, phone=True):
         self.det = det
-        self.warmup, self.spoken = warmup, 0   # the first `warmup` spoken seconds are read but act on nothing
+        self.warmup, self.spoken = warmup, 0   # the first `warmup` spoken seconds cannot lock or open pressure
         self.phone = phone          # the model hears a telephone line, as in training
         self.sounds = deque(maxlen=SOUND_MEMORY_S)   # sigh / breathing heard in the last speaking seconds
         self.trace = trace          # dev page: each record also carries every stage's inputs and outputs
@@ -228,6 +228,7 @@ class Call:
             r = dict(r, state=brief["state"])
         self.spoken += 1
         if self.spoken <= self.warmup and flag != "crying":     # their first seconds are often misread
+            self.guard.note(r)                  # it cannot lock the call, but distress is not forgotten
             self.turn.append((self.t, p))
             rec.update(p=[round(float(x), 3) for x in p], tags=tags, arousal=ar, valence=va, reading=r, brief=brief,
                        warming=True, action=None, latched=self.guard.latched, reason=self.matrix.reason)

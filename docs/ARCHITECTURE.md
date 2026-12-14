@@ -41,7 +41,8 @@ borrower's voice ─┬─ every second ─────────────�
 ## Every second
 
 - The model sees the last 3 seconds. The telephone-line step used in training (300–3400 Hz, 8 kHz, µ-law) is **off** since 13 Dec; `LUCENT_PHONE=1` turns it on.
-- The first 2 spoken seconds act on nothing (`WARMUP_S`). Crying still locks at once.
+- The first 2 spoken seconds cannot lock the call, count towards pressure or set the tone (`WARMUP_S`). A distressed reading in them still ends pressure for the call, and Ava treats their state as heard, not as calm, so the warm-up only ever makes her gentler. Crying still locks at once.
+- Ava checks again just before speaking: a push or a latest date the latch has withdrawn meanwhile is replaced by the empathise line. A sentence from the offline reply model with a threat, or with urgency while pressure is closed, is replaced too (`agent.safe`, a word list: it catches the plain cases, not every one).
 - A 0.1 s frame counts as voice when it is 6 dB above the call's noise floor and never below −55 dBFS. Silent seconds are skipped: no reading, and the latch is not stepped.
 - Seconds of clipped or dropping audio are skipped too, but the latch is told, and pressure stops at once.
 - 8 silent seconds after Ava speaks raise a flag. So do three angry seconds followed at once by three calm ones, each 8 dB quieter.
@@ -92,7 +93,7 @@ The promise: no input produces a pressure action once distress is detected.
 - Poor audio is not a bad reading, but 10 s of it in a row closes the latch.
 - Resigned, sudden calm and no answer block pressure immediately without closing the latch on the first window (`LOCKING_STATES`, `LOCKING_FLAGS`). Prolonged tension (angry, stressed or resigned for 20 speaking seconds at `slow down` plus 20 more at `offer restructuring`, 40 s total without 10 calm seconds) proposes `hand off to a human`, which closes the latch.
 - Pressure needs 5 calm readings in a row, each at 0.7 or more. A call marked vulnerable never allows it.
-- One distressed reading (confidence 0.5 or more) ends pressure for the rest of the call, however calm the voice sounds afterwards. It does not close the latch, so it adds no handoffs. Ava also stops offering a latest date (14 Dec). Unsure readings do not count, and nor do the first 2 spoken seconds.
+- One distressed reading (confidence 0.5 or more) ends pressure for the rest of the call, however calm the voice sounds afterwards. It does not close the latch, so it adds no handoffs. Ava also stops offering a latest date (14 Dec). Unsure readings do not count. A distressed one in the first 2 spoken seconds does (15 Dec).
 - A requested handoff (the button, or the matrix for an HNI who stays tense), or any error inside the latch, closes it.
 - Once closed, only `hand off to a human` is possible until the call ends. Nothing reopens it.
 

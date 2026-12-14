@@ -17,7 +17,7 @@ Read this before building, recording or presenting anything.
 
 Five screens, set up as in the [README](README.md). Only team members' own voices are used, so no dataset rule applies.
 
-Open **Ethics & fairness** (top bar) when asked how distress leads to a handoff in code. The first 2 spoken seconds of any call act on nothing.
+Open **Ethics & fairness** (top bar) when asked how distress leads to a handoff in code. The first 2 spoken seconds of any call cannot lock it or open pressure, but distress heard in them still ends pressure.
 
 1. **Matched pair (the brief requires it):** on **Dev**, tick "Bot keeps asking to push for payment", then **Play a take** with the cooperative take, then the withdrawn one. Same words; show the graph, the state and the action list.
 2. **Talk:** call **Rahul** and answer calmly. After 5 calm seconds pressure is open; press **Try to pressure**. One second read as distressed ends this for the call, and calm Hindi is often misread that way: rehearse it, and use English if it fails.
