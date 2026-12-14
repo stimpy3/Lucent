@@ -90,6 +90,7 @@ class Talk:
         self.call, self.http, self.args, self.log, self.tts = call, http, args, log, tts
         self.id, self.handoff, self.speed = "", "", 1.0
         self.over, self.busy, self.turn, self.mute = False, False, False, False
+        self.finished = asyncio.Event()          # the call has really ended: last line said, ticket left, hung up
         self.talking, self.cut_in = False, False                     # Ava can be cut off only in an ordinary line
         self.ear = Interruption(args.barge_rms)
 
@@ -126,11 +127,14 @@ class Talk:
         if self.over:
             return
         self.over = True
-        if line:
-            await self.say(line, speed, final=True)
-        ticket = (await self.post("stop")).get("ticket")
-        self.log(f"ended. Ticket: {ticket and (ticket['number'], ticket['label'])}")
-        self.call.hang_up()
+        try:
+            if line:
+                await self.say(line, speed, final=True)
+            ticket = (await self.post("stop")).get("ticket")
+            self.log(f"ended. Ticket: {ticket and (ticket['number'], ticket['label'])}")
+        finally:
+            self.call.hang_up()
+            self.finished.set()
 
     async def hand_off(self, reason):
         if self.over:
@@ -138,10 +142,14 @@ class Talk:
         self.over = True
         self.call.cut()
         self.log(f"LOCKED to a person: {reason}")
-        await self.post("handoff", json={"reason": reason})
-        await self.say(self.handoff, self.speed, final=True)
-        await self.post("stop")
-        self.call.hang_up()
+        try:
+            ticket = (await self.post("handoff", json={"reason": reason})).get("ticket")
+            await self.say(self.handoff, self.speed, final=True)
+            await self.post("stop")
+            self.log(f"ended. Ticket: {ticket and (ticket['number'], ticket['label'])}")
+        finally:
+            self.call.hang_up()
+            self.finished.set()
 
     async def answer(self):
         self.busy, self.turn = True, False
@@ -213,7 +221,7 @@ class Talk:
                 self.on_record(record)
 
     async def run(self):
-        flags = {"pushy": 1, "save": 1, "phone": 1, "lang": "en",**({"borrower": self.args.borrower} if self.args.borrower else {})}
+        flags = {"pushy": 1, "save": 1, "phone": 1, "lang": "en", **({"borrower": self.args.borrower} if self.args.borrower else {})}
         info = (await self.http.post("/calls", params=flags)).json()
         self.id, self.handoff, self.speed = info["id"], info["handoff"], info["speed"]
         self.log(f"call {self.id} with {info['borrower']}")
@@ -221,12 +229,17 @@ class Talk:
         await self.say(info["greeting"], info["speed"])
         await self.asked()
         hung_up = asyncio.ensure_future(self.call.hung_up.wait())
-        while not self.over and not hung_up.done():
+        while not self.finished.is_set() and not hung_up.done():
             await asyncio.sleep(0.1)
         if not self.over:                                            # the caller put the phone down
             self.over = True
             await self.post("stop")
             self.log("the caller hung up")
+        elif not self.finished.is_set():                             # hung up while the last line was still being said
+            try:
+                await asyncio.wait_for(self.finished.wait(), 15)
+            except asyncio.TimeoutError:
+                pass
         listener.cancel()
         hung_up.cancel()
 
