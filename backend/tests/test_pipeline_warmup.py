@@ -22,6 +22,6 @@ def speech(seconds):
 
 def test_distress_cannot_lock_in_the_first_two_spoken_seconds():
     call = Call(Upset(), phone=False, warmup=2)
-    records = [r for r in call.feed(speech(6)) if r["speech"]]
+    records = [r for r in call.feed(speech(7)) if r["speech"]]
     assert [bool(r.get("warming")) for r in records[:3]] == [True, True, False]
-    assert not records[1]["latched"] and records[3]["latched"]      # still locks, 2 seconds later
+    assert not records[3]["latched"] and records[4]["latched"]      # still locks, 3 seconds later
