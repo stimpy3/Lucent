@@ -25,12 +25,12 @@ class Recognizer:
         self.name = f"Whisper {size}"
 
     @torch.no_grad()
-    def text(self, audio):
-        """16 kHz mono float32 -> what was said ("" for a clip too short to hold a word)."""
+    def text(self, audio, lang="en"):
+        """16 kHz mono float32 -> what was said ("" for a clip too short to hold a word). lang: the call's, en or hi."""
         if len(audio) < MIN_S * SR:
             return ""
         x = self.processor(np.asarray(audio, np.float32), sampling_rate=SR, return_tensors="pt")
-        ids = self.model.generate(x.input_features.to(self.dev), language="en", task="transcribe", max_new_tokens=96)
+        ids = self.model.generate(x.input_features.to(self.dev), language=lang, task="transcribe", max_new_tokens=96)
         return self.processor.batch_decode(ids, skip_special_tokens=True)[0].strip()
 
 

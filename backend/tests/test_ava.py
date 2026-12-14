@@ -1,6 +1,7 @@
 """The Sarvam Ava (api/ava.py) through the API, with a stand-in voice: nothing is sent anywhere."""
 import base64
 from datetime import date, timedelta
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -12,6 +13,7 @@ from api.ava import TEXT, Ava
 from lucent import agent
 from lucent.dialog import LINES
 from lucent.model import SR
+from lucent.sarvam import Sarvam
 from test_api import audio, detector, hear
 
 FRIDAY = date.today() + timedelta(days=3)
@@ -178,3 +180,18 @@ def test_the_second_check_in_is_worded_differently(lang):
         lines.append(client.post(f"/calls/{info['id']}/reply").json()["line"])
     assert lines == [TEXT[f"{name}_{lang}"] for name in ("checkin", "checkin_again", "noanswer")]
     assert lines[0] != lines[1]
+
+
+@pytest.mark.parametrize("lang", ["en", "hi"])
+def test_if_sarvam_cannot_be_reached_whisper_hears_in_the_calls_language(lang):
+    heard = []
+
+    class Offline(Sarvam):
+        def _post(self, *args):
+            raise OSError("no network")
+
+    def text(audio, lang="en"):
+        heard.append(lang)
+        return "words"
+    assert Offline("key", fallback=SimpleNamespace(text=text)).text(np.zeros(SR, np.float32), lang) == "words"
+    assert heard == [lang]

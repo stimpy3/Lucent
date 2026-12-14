@@ -59,7 +59,7 @@ def a_talk(barge_in=True, fail=(), tts_wait=None, reply=None):
             await tts_wait.wait()
         return text.encode()
 
-    talk = phone.Talk(line, None, SimpleNamespace(barge_in=barge_in, barge_rms=900), log.append, tts)
+    talk = phone.Talk(line, None, SimpleNamespace(barge_in=barge_in, barge_rms=900, borrower=None, lang="en"), log.append, tts)
     talk.logged = log
 
     async def post(path, **kwargs):
@@ -282,4 +282,29 @@ def test_the_call_learns_the_callers_voice_while_it_listens():
         await listening
         talk.ear.reset()
         assert talk.ear.rms == 2700
+    asyncio.run(go())
+
+
+@pytest.mark.parametrize("lang, recognizer, speaks", [("en", "Whisper base", True), ("hi", "Sarvam", True),
+                                                      ("hi", "Whisper base", False)])
+def test_the_phone_call_is_opened_in_its_language(lang, recognizer, speaks):
+    async def go():
+        talk, line, _ = a_talk()
+        talk.args.lang = lang
+        asked, said = [], []
+        info = {"id": "c1", "handoff": "h", "speed": 1.0, "borrower": "b", "greeting": "g", "recognizer": recognizer}
+
+        async def start(path, params=None):
+            asked.append(params["lang"])
+            return SimpleNamespace(json=lambda: info)
+
+        async def say(text, speed, final=False):
+            said.append(text)
+            talk.over = True
+            talk.finished.set()
+        talk.http, talk.say = SimpleNamespace(post=start), say
+        line.hung_up, line.hang_up = asyncio.Event(), lambda: setattr(line, "hung", True)
+        await talk.run()
+        assert asked == [lang] and said == (["g"] if speaks else [])
+        assert speaks or line.hung
     asyncio.run(go())

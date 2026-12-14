@@ -2,6 +2,7 @@
 
     python -m phone                         # the plain demo borrower
     python -m phone --borrower <id>         # one of the profiles from GET /borrowers
+    python -m phone --lang hi               # a Hindi call: the backend needs SARVAM_API_KEY
 
 On a phone on the same Wi-Fi, add a SIP account in a softphone (Linphone): username and password anything, domain
 <this machine's address>:5090, transport UDP, media encryption OFF. Then call "ava".
@@ -32,6 +33,7 @@ SEND_S = 0.5                  # audio goes to the backend in pieces this long, l
 ECHO_S = 0.3                  # the room still rings for a moment after the agent stops
 KEEP_FRAMES = 30              # 0.6 s of the caller kept while Ava speaks, so an interruption loses no first word
 WORDS_PER_MIN = 175           # speed 1.0 of a tone; the tone changes it
+HINDI_VOICE = "Lekha"         # the Mac's Hindi voice; Kokoro and Tara speak English
 
 
 TTS_PYTHON = Path(__file__).resolve().parents[2] / ".venv-tts" / "bin" / "python"
@@ -226,10 +228,15 @@ class Talk:
                 self.on_record(record)
 
     async def run(self):
-        flags = {"pushy": 1, "save": 1, "phone": 1, "lang": "en", **({"borrower": self.args.borrower} if self.args.borrower else {})}
+        flags = {"pushy": 1, "save": 1, "phone": 1, "lang": self.args.lang, **({"borrower": self.args.borrower} if self.args.borrower else {})}
         info = (await self.http.post("/calls", params=flags)).json()
         self.id, self.handoff, self.speed = info["id"], info["handoff"], info["speed"]
         self.log(f"call {self.id} with {info['borrower']}")
+        if self.args.lang == "hi" and info.get("recognizer") != "Sarvam":     # the offline Ava speaks English only
+            self.log("a Hindi call needs SARVAM_API_KEY on the backend: hanging up")
+            self.over = True
+            await self.post("stop")
+            return self.call.hang_up()
         listener = asyncio.ensure_future(self.listen())
         await self.say(info["greeting"], info["speed"], final=True)        # it holds the recording notice: never cut
         await self.asked()
@@ -273,6 +280,7 @@ async def ring(phone, accept, stamp):
 async def main():
     ap = argparse.ArgumentParser(prog="python -m phone")
     ap.add_argument("--borrower", help="a borrower id from GET /borrowers")
+    ap.add_argument("--lang", choices=["en", "hi"], default="en", help="the language of the call")
     ap.add_argument("--voice", default="af_heart", help="a Kokoro voice (af_heart is a woman's American English)")
     ap.add_argument("--mac-voice", action="store_true", help="the Mac's own voice (Tara) instead of Kokoro")
     ap.add_argument("--no-barge-in", dest="barge_in", action="store_false", help="Ava is not cut off when the caller talks")
@@ -291,7 +299,7 @@ async def main():
                 return False
 
         kokoro = None
-        if not args.mac_voice:
+        if not args.mac_voice and args.lang == "en":
             try:
                 stamp("loading Ava's voice (Kokoro) ...")
                 kokoro = await Kokoro.start(args.voice)
@@ -304,7 +312,7 @@ async def main():
                     return await kokoro.render(text, speed)
                 except Exception as e:
                     stamp(f"Kokoro failed ({e}): using the Mac's voice for this line")
-            return await mac_voice(text, speed, "Tara")
+            return await mac_voice(text, speed, HINDI_VOICE if args.lang == "hi" else "Tara")
 
         async def accept(call):
             await Talk(call, http, args, stamp, tts).run()

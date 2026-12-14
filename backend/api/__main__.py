@@ -35,7 +35,7 @@ def main():
     det.infer(np.zeros(3 * SR, np.float32), SR, None)       # the first run is slow: have it now
     key = None if a.offline else load_key()
     groq = None if a.offline else load_key(name="GROQ_API_KEY")
-    voice = Sarvam(key) if key else None
+    voice = Sarvam(key, fallback=recognizer) if key else None     # Whisper hears on if Sarvam cannot
     ava = voice and Ava(voice, Groq(groq, fallback=voice) if groq else None)
     problem, store = llm.warm(), Store()
     print(f"emotion: {det.name} on {det.dev}")
