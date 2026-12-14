@@ -1,4 +1,5 @@
 // What the backend's /dev endpoints send: one record per second, with every stage's values.
+import type { Scores } from '@/components/ui/ScoreBars/ScoreBars';
 import type { State } from '@/types/desk';
 
 export interface DevEngine {
@@ -11,6 +12,27 @@ export interface DevEngine {
   tagger: boolean;
   /** Name of the speech recogniser, or null when Ava cannot hear words. */
   recognizer: string | null;
+}
+
+export interface CallInfo extends DevEngine {
+  id: string;
+  greeting: string;
+  /** Their audio (base64 WAV), from the Sarvam Ava only. */
+  audio?: string | null;
+  handoff_audio?: string | null;
+  /** Sent at the start, so it can be said even if the backend is gone. */
+  handoff: string;
+  borrower: string;
+  overdue: number;
+  /** How fast the greeting is spoken; 1 = normal. */
+  speed: number;
+}
+
+/** How the agent should sound. */
+export interface Tone {
+  id: string;
+  tone: string;
+  speed: number;
 }
 
 export interface DevTrace {
@@ -39,15 +61,28 @@ export interface DevTrace {
   p_scaled?: number[];
   m?: number;
   turn_so_far: State[];
-  latch: { recent_bad: boolean[]; calm_run: number; latched: boolean; reason: string };
+  latch: {
+    recent_bad: boolean[];
+    calm_run: number;
+    distress_heard: boolean;
+    latched: boolean;
+    reason: string;
+  };
 }
 
 export interface DevRecord {
   t: number;
   speech: boolean;
   skipped?: string;
+  /** One of the first spoken seconds: read, but nothing acts on it. */
+  warming?: boolean;
+  /** A sigh or heavy breathing heard lately, and whether it made this second read distressed. */
+  sound_near?: string;
+  sound_helped?: string;
   red_flag?: string;
   p?: number[];
+  /** All five states as the decision sees them; stressed and resigned are rule strengths. */
+  scores?: Scores;
   tags?: (Record<string, number> & { heard?: string[] }) | null;
   arousal?: number | null;
   valence?: number | null;
@@ -62,6 +97,8 @@ export interface DevRecord {
   ladder?: { level: number; proposed: string | null; why: string };
   action: string | null;
   allowed?: string[];
+  /** How the agent should sound now. Null once the call is locked. */
+  tone: Tone | null;
   latched: boolean;
   reason?: string;
   ms?: number;

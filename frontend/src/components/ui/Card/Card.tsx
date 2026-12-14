@@ -1,78 +1,47 @@
-import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Icon } from '@/components/ui/Icon/Icon';
-import type { IconName } from '@/components/ui/Icon/paths';
-import { cn } from '@/lib/cn';
 
-const TONES = {
-  paper: 'border-line bg-surface',
-  accent: 'border-accent bg-accent',
-  soft: 'border-line-soft bg-surface-soft',
+/** The drawings used so far, from the old desk's set. */
+const ICONS = {
+  inbox:
+    'M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z',
+  user: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+  activity: 'M22 12h-4l-3 9L9 3l-3 9H2',
+  clock: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2',
+  spark: 'M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z',
 };
 
 interface CardProps {
-  tone?: keyof typeof TONES;
-  className?: string;
-  children: ReactNode;
-}
-
-export function Card({ tone = 'paper', className, children }: CardProps) {
-  return (
-    <section
-      data-tone={tone}
-      className={cn('group/card flex min-w-0 flex-none flex-col rounded-card border', TONES[tone], className)}
-    >
-      {children}
-    </section>
-  );
-}
-
-interface CardHeaderProps {
-  icon: IconName;
+  icon: keyof typeof ICONS;
   title: string;
   subtitle?: string;
-  /** Right-hand slot: a count or a CardAction. */
-  children?: ReactNode;
-}
-
-export function CardHeader({ icon, title, subtitle, children }: CardHeaderProps) {
-  return (
-    <header className="flex items-center gap-2.5 pt-3 pr-3.5 pl-3">
-      <div className="grid size-7.5 flex-none place-items-center rounded-full bg-ink text-surface group-data-[tone=accent]/card:bg-surface group-data-[tone=accent]/card:text-ink group-data-[tone=soft]/card:bg-surface group-data-[tone=soft]/card:text-ink">
-        <Icon name={icon} size={15} />
-      </div>
-      <div className="min-w-0 flex-1 leading-tight">
-        <h2 className="text-sm font-bold tracking-snug">{title}</h2>
-        {subtitle && (
-          <p className="text-xs text-muted group-data-[tone=accent]/card:text-accent-ink">{subtitle}</p>
-        )}
-      </div>
-      {children}
-    </header>
-  );
-}
-
-export function CardBody({ className, children }: { className?: string; children: ReactNode }) {
-  return (
-    <div className={cn('flex min-h-0 flex-1 flex-col px-3.5 pt-3 pb-3.5', className ?? 'gap-2.5')}>
-      {children}
-    </div>
-  );
-}
-
-interface CardActionProps {
-  href: string;
   children: ReactNode;
 }
 
-export function CardAction({ href, children }: CardActionProps) {
+export function Card({ icon, title, subtitle, children }: CardProps) {
   return (
-    <Link
-      href={href}
-      className="flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.25 text-xs font-semibold whitespace-nowrap group-data-[tone=accent]/card:border-ink hover:bg-surface-sunken group-data-[tone=accent]/card:hover:bg-accent-hover"
-    >
-      {children}
-      <Icon name="arrow" size={13} />
-    </Link>
+    <section className="flex min-w-0 flex-none flex-col rounded-card border border-line bg-surface">
+      <header className="flex items-center gap-2.5 pt-3 pr-3.5 pl-3">
+        <span className="grid size-7.5 flex-none place-items-center rounded-full bg-ink text-surface">
+          <svg
+            width={15}
+            height={15}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.75}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d={ICONS[icon]} />
+          </svg>
+        </span>
+        <div className="min-w-0 leading-tight">
+          <h2 className="text-sm font-bold tracking-snug">{title}</h2>
+          {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
+        </div>
+      </header>
+      <div className="flex flex-col gap-2.5 px-3.5 pt-3 pb-3.5">{children}</div>
+    </section>
   );
 }

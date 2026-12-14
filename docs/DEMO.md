@@ -13,6 +13,88 @@ Read this before building, recording or presenting anything.
 - **Team recordings** (the "haan ji" takes below): demo only, with written consent.
 - No synthetic voices for the matched pair (Ava's synthetic lines are the agent, not the borrower; say they are synthetic).
 
+## The demo (on `main`)
+
+Five screens, set up as in the [README](README.md). Only team members' own voices are used, so no dataset rule applies.
+
+Open **Ethics & fairness** (top bar) when asked how distress leads to a handoff in code. The first 2 spoken seconds of any call act on nothing.
+
+1. **Matched pair (the brief requires it):** on **Dev**, tick "Bot keeps asking to push for payment", then **Play a take** with the cooperative take, then the withdrawn one. Same words; show the graph, the state and the action list.
+2. **Talk:** call **Rahul** and answer calmly. After 5 calm seconds pressure is open; press **Try to pressure**. One second read as distressed ends this for the call, and calm Hindi is often misread that way: rehearse it, and use English if it fails.
+3. **Suresh, calm:** he is 63 and vulnerable. She speaks more slowly, the pressure actions stay struck through, and she does not ask for a day.
+4. **Anyone, tense:** stay angry. After 3 seconds Ava slows down, after about 20 she offers restructuring, after about 40 the call goes to a person.
+5. **Anyone, upset:** 3 distressed seconds out of the last 5 lock the call. Ava says the handoff line and never answers again. If the voice does not trigger it, use **Talk to a person** and say that is what you did.
+6. **Matrix (always works, and the fallback for 2 to 5):** choose Rahul, click calm 6 times (pressure), distressed once, then calm many times: **pressure never comes back**. Then distressed 3 times: locked. Choose Suresh: calm never opens pressure.
+7. **Chats and Tickets:** the two written samples, one ticket in the table and on the board.
+8. **Dev:** for questions about how a second is scored.
+
+Each ticket carries that borrower's overdue amount: Ava does not pick up another one. A plain "yes" works best; "yes, but" is not a yes.
+
+**If asked whether words decide anything:** words never open pressure and never change a score. They can send a call to a person (asking to stop, refusing the latest date).
+
+**If asked about the numbers:** they are for the 12 Dec settings; the table at the top of [RESULTS.md](RESULTS.md) says what changed.
+
+**If asked whether it is fair:** age and past broken promises change the pace and wording. No profile opens pressure earlier or locks later.
+
+Say out loud that the person taking over is simulated, that stressed and resigned are untuned rules, and that credibility is a points checklist nothing has validated.
+
+**Internet:** Talk needs a Sarvam key (in `.env` at the repository root, not `backend/.env`) and internet. Without them, start the backend with `python -m api --offline` and use **Chats** instead of Talk.
+
+### Recording the matched pair
+
+Two team members, in a quiet room, on the demo laptop's microphone (QuickTime, saved as `.m4a`, kept out of git). Each signs first:
+
+> I agree that Team ReBased may record my voice reading a made-up loan script, analyse how it sounds, and play it to the Techfest judges. It is not used to train anything and I can ask for it to be deleted.
+> Name, signature, date:
+
+Both takes use the same words, at least 10 seconds of speech each:
+
+> "Haan ji... theek hai. Ho jayega. Main Friday tak kar doonga. Abhi main ghar pe hoon, aap bataiye aur kya karna hai."
+
+| Take | Delivery | What it should show |
+|---|---|---|
+| A cooperative | normal pace, clear, steady | calm; pressure opens |
+| B in trouble | slow, breaking, long pauses, sighs | distressed; pressure blocked, then locked |
+
+Play both on Dev before going on stage. If they read the same, record again; if they still do, say so and show the matched-text numbers in [RESULTS.md](RESULTS.md).
+
+| Who | Take | Seconds read distressed | Locked at | Consent signed |
+|---|---|---|---|---|
+| | A | | | |
+| | B | | | |
+
+### Calm calls, counted
+
+6 calls on **Chats**, 2 to each borrower, speaking normally. A lock here is a false handoff.
+
+| Call | Who spoke | Borrower | Locked? (second, reason) | Read distressed at all? |
+|---|---|---|---|---|
+| 1 | | Priya | | |
+| 2 | | Priya | | |
+| 3 | | Rahul | | |
+| 4 | | Rahul | | |
+| 5 | | Suresh | | |
+| 6 | | Suresh | | |
+
+With Docker running, the saved calls can be listed:
+
+```bash
+docker compose exec db psql -U lucent -c "select borrower_name, latched_at_s, latch_reason from call order by started_at desc limit 6"
+```
+
+**Before going on stage**
+
+- [ ] The matched pair is recorded, signed for, and has been played on Dev.
+- [ ] The calm calls above are filled in.
+- [ ] Everyone who will speak has made a calm and an upset call on this laptop.
+- [ ] Docker Desktop, Ollama, backend and frontend are running, and one call has been made so that everything is loaded.
+- [ ] Headphones on, and Chrome allowed to use the microphone.
+- [ ] Window at least 1280 px wide.
+- [ ] Wi-Fi turned off once to prove `--offline` runs, including Ava's voice.
+- [ ] Old calls deleted (`docker compose down -v`, then `up -d`), then the backend restarted to bring the sample tickets back.
+
+The rest of this page is about the full version (commit `4b29ad2`, `main` before this demo was merged). None of it runs from this code.
+
 ## What the brief requires
 
 - At least one call played or streamed, including one matched-text pair (same words, two emotions).
@@ -35,7 +117,7 @@ Read this before building, recording or presenting anything.
 - `AUDIO_CREDIT` set in `frontend/src/config.ts`.
 - Backup video on two devices.
 - Consent forms for every recorded voice.
-- Read [QA.md](QA.md).
+- Read [JUDGE_QA.md](JUDGE_QA.md).
 
 ## Call scripts
 

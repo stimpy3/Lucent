@@ -1,5 +1,5 @@
 {
-  "name": "jp-mohan-call-desk",
+  "name": "lucent",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -7,14 +7,12 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "format": "prettier --write .",
-    "test": "vitest run"
+    "format": "prettier --write ."
   },
   "dependencies": {
     "next": "^16.5.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "zustand": "^5.1.0"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
@@ -23,7 +21,6 @@
     "@types/react-dom": "^19.3.0",
     "prettier": "^3.10.2",
     "tailwindcss": "^4.3.5",
-    "typescript": "~5.9.0",
-    "vitest": "^5.1.2"
+    "typescript": "~5.9.0"
   }
 }

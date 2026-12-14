@@ -11,7 +11,8 @@ interface LineChartProps {
   points: { t: number; value: number | null }[];
   min: number;
   max: number;
-  /** Seconds shown, from 1. */
+  /** The first and last second shown. */
+  from?: number;
   seconds: number;
   /** Shade from this second on. */
   shadeFrom?: number | null;
@@ -25,6 +26,7 @@ export function LineChart({
   points,
   min,
   max,
+  from = 1,
   seconds,
   shadeFrom,
   height = 44,
@@ -32,7 +34,7 @@ export function LineChart({
 }: LineChartProps) {
   const [hovered, setHovered] = useState<number | null>(null);
 
-  const x = (t: number) => PAD + ((t - 1) / Math.max(seconds - 1, 1)) * (WIDTH - 2 * PAD);
+  const x = (t: number) => PAD + ((t - from) / Math.max(seconds - from, 1)) * (WIDTH - 2 * PAD);
   const y = (v: number) => PAD + ((max - v) / (max - min)) * (height - 2 * PAD);
 
   // "h0" gives a lone reading between two silences a visible dot.
@@ -63,15 +65,15 @@ export function LineChart({
         onPointerMove={(event) => {
           const box = event.currentTarget.getBoundingClientRect();
           const share = (event.clientX - box.left) / box.width;
-          setHovered(Math.min(seconds, Math.max(1, Math.round(share * (seconds - 1)) + 1)));
+          setHovered(Math.min(seconds, Math.max(from, Math.round(share * (seconds - from)) + from)));
         }}
         onPointerLeave={() => setHovered(null)}
       >
         {shadeFrom != null && (
           <rect
-            x={x(Math.max(shadeFrom, 1))}
+            x={x(Math.max(shadeFrom, from))}
             y={0}
-            width={Math.max(WIDTH - x(Math.max(shadeFrom, 1)), 0)}
+            width={Math.max(WIDTH - x(Math.max(shadeFrom, from)), 0)}
             height={height}
             className="fill-alert-soft"
           />

@@ -1,15 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { VoiceChart } from '@/components/Chats/VoiceChart';
 import { Button } from '@/components/ui/Button/Button';
+import { ScoreBars } from '@/components/ui/ScoreBars/ScoreBars';
 import { StateTag } from '@/components/ui/StateTag/StateTag';
 import { Tag } from '@/components/ui/Tag/Tag';
 import { cn } from '@/lib/cn';
 import type { DevEngine, DevRecord } from '@/lib/dev/types';
 import { useDevSession } from '@/lib/dev/use-dev-session';
-import { ALL_ACTIONS } from '@/lib/guard';
 import { LATENCY_BUDGET_MS, summarise } from '@/lib/latency';
-import { AgentVoice } from './AgentVoice';
+import { ACTIONS } from '@/types/desk';
 import { Bars, Heatmap, LoudnessBars, Spectrum, Waveform } from './plots';
 import { Stage } from './Stage';
 
@@ -99,7 +100,7 @@ function Stages({
         )}
       </Stage>
 
-      <Stage id="tagger" step={5} note={engine && !engine.tagger && 'off (start the backend with --tags)'}>
+      <Stage id="tagger" step={5} note={engine && !engine.tagger && 'off (no weights in backend/models/)'}>
         {record?.tags ? (
           <Bars
             values={Object.entries(record.tags).filter(
@@ -218,11 +219,14 @@ function Stages({
       </Stage>
 
       <Stage id="brief" step={13}>
-        {record?.brief ? (
-          <p className="flex flex-wrap items-center gap-2 text-xs">
-            <StateTag state={record.brief.state} />
-            <span className="text-muted">{record.brief.why}</span>
-          </p>
+        {record?.brief && record.scores ? (
+          <>
+            <ScoreBars scores={record.scores} active={record.brief.state} />
+            <p className="flex flex-wrap items-center gap-2 text-xs">
+              <StateTag state={record.brief.state} />
+              <span className="text-muted">{record.brief.why}</span>
+            </p>
+          </>
         ) : (
           <Empty>{waiting}</Empty>
         )}
@@ -254,7 +258,8 @@ function Stages({
                 </Tag>
               ))}
             </p>
-            <p>Calm, confident in a row: {Math.min(3, trace.latch.calm_run)} of 3 needed for pressure</p>
+            <p>Calm, confident in a row: {Math.min(5, trace.latch.calm_run)} of 5 needed for pressure</p>
+            {trace.latch.distress_heard && <p>Distress heard: no pressure for the rest of this call.</p>}
             <p className="text-muted">{record?.reason ?? trace.latch.reason}</p>
           </div>
         ) : (
@@ -263,8 +268,13 @@ function Stages({
       </Stage>
 
       <Stage id="action" step={16}>
+        {record?.tone && (
+          <p className="text-xs">
+            Tone: <strong>{record.tone.tone}</strong> · speed {record.tone.speed}
+          </p>
+        )}
         <ul className="flex flex-col gap-1 text-xs">
-          {ALL_ACTIONS.map((action) => (
+          {ACTIONS.map((action) => (
             <li
               key={action}
               className={cn(
@@ -283,10 +293,12 @@ function Stages({
 }
 
 export function DevPage() {
-  const { running, engine, records, error, backlog, wave, speaking, start, stop, say } = useDevSession();
+  const { running, engine, records, error, backlog, wave, start, stop } = useDevSession();
   const [pushy, setPushy] = useState(false);
   const [vulnerable, setVulnerable] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
+  const [take, setTake] = useState<string | null>(null);
+  const chooser = useRef<HTMLInputElement>(null);
 
   const index = picked === null ? records.length - 1 : records.findIndex((r) => r.t === picked);
   const record: DevRecord | undefined = records[index];
@@ -300,17 +312,38 @@ export function DevPage() {
         <div className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-3">
           <div className="leading-tight">
             <h1 className="text-lg font-extrabold">Dev: inside the pipeline</h1>
-            <p className="text-2xs text-muted">Your microphone, one update per second. Nothing is saved.</p>
+            <p className="text-2xs text-muted">
+              Your microphone or a recorded take, one update per second. Nothing is saved.
+            </p>
           </div>
           <Button
             onClick={() => {
               setPicked(null);
+              setTake(null);
               if (running) stop();
-              else void start(pushy, vulnerable);
+              else void start({ pushy, vulnerable });
             }}
           >
             {running ? 'Stop' : 'Start microphone'}
           </Button>
+          <Button variant="outline" disabled={running} onClick={() => chooser.current?.click()}>
+            Play a take
+          </Button>
+          <input
+            ref={chooser}
+            type="file"
+            accept="audio/*"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = ''; // so the same take can be chosen again
+              if (!file) return;
+              setPicked(null);
+              setTake(file.name);
+              void start({ pushy, vulnerable }, false, file);
+            }}
+          />
+          <span className="text-2xs text-muted">{take ?? 'Team recordings only'}</span>
           <label className="flex items-center gap-1.5 text-xs">
             <input
               type="checkbox"
@@ -356,18 +389,13 @@ export function DevPage() {
           </div>
         )}
 
-        <AgentVoice
-          record={records.findLast((r) => r.speech || r.latched || r.allowed)}
-          running={running}
-          speaking={speaking}
-          onSay={say}
-        />
+        {records.length > 0 && <VoiceChart records={records} />}
 
         <div className="grid grid-cols-2 items-start gap-3">
           <Stage id="mic" step={1} className="col-span-2" note={running ? 'live · last 5 s' : 'stopped'}>
             <Waveform samples={wave} />
           </Stage>
-          <Stage id="phone" step={2} note="G.711 µ-law">
+          <Stage id="phone" step={2} note="off by default">
             {record?.trace.spectrum_in && record.trace.spectrum_model ? (
               <>
                 <Spectrum label="Recorded" db={record.trace.spectrum_in} />

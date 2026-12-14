@@ -1,14 +1,29 @@
-import type { Borrower } from '@/data/borrowers';
-import type { DeskCall } from '@/types/desk';
-
-/**
- * Vulnerable: recorded earlier, or locked to a person on any call today. `flagged` remembers locks
- * from calls no longer in the list.
- */
-export function isVulnerable(borrower: Borrower, calls: DeskCall[], flagged: string[]) {
-  return (
-    borrower.vulnerable ||
-    flagged.includes(borrower.id) ||
-    calls.some((c) => c.borrowerId === borrower.id && c.latched)
-  );
+/** A made-up borrower, as GET /borrowers sends them. */
+export interface Borrower {
+  borrower_id: string;
+  name: string;
+  age: number;
+  city: string;
+  loan_type: string;
+  emi: number;
+  overdue: number;
+  days_late: number;
+  broken_promises: number;
+  segment: 'retail' | 'hni';
+  vulnerable: boolean;
+  /** Earlier contacts, newest first. */
+  history: { date: string; summary: string }[];
+  /** Worked out from the facts above. */
+  traits: ('senior' | 'unlikely' | 'hni' | 'vulnerable')[];
+  /** What the matrix does differently for them, one line each. */
+  changes: string[];
 }
+
+export const TRAITS: Record<Borrower['traits'][number], string> = {
+  senior: 'Senior citizen',
+  unlikely: 'Unlikely to pay on time',
+  hni: 'HNI',
+  vulnerable: 'Vulnerable',
+};
+
+export const rupees = (amount: number) => `₹${amount.toLocaleString('en-IN')}`;

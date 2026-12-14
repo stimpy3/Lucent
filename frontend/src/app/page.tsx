@@ -1,6 +1,5 @@
-import { redirect } from 'next/navigation';
-import { START_PATH } from '@/config';
+import { TalkPage } from '@/components/Talk/TalkPage';
 
-export default function RootPage() {
-  redirect(START_PATH);
+export default function Page() {
+  return <TalkPage />;
 }

@@ -6,7 +6,7 @@ adult crying, foreground or background, is distress; a child crying never is.
 Every speaking second, on the same 3 s window the emotion model reads: the sound tagger's 527 scores and
 emotion2vec+ (pooled over the window) go into a small neural net -> P(adult crying). Over the strict cut
 (set on training windows only) in 2 speaking seconds in a row -> red flag "crying" (lucent/pipeline.py),
-which closes the latch. Trained by scripts/train_cry_addon.py; weights in models/cry_addon/ (git-ignored).
+which closes the latch. Trained at commit 4b29ad2 (backend/scripts/train_cry_addon.py); weights in models/cry_addon/ (git-ignored).
 """
 from pathlib import Path
 

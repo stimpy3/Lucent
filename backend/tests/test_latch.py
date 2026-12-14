@@ -23,15 +23,16 @@ def run(readings, requested=PUSH):
 
 # ---------------- plain examples ----------------
 
-def test_calm_call_allows_escalation_after_three_calm_windows():
-    _, d = run([calm] * 4)
-    assert [x.action for x in d] == [Action.CONTINUE, Action.CONTINUE, PUSH, PUSH]
+def test_calm_call_allows_escalation_after_five_calm_windows():
+    _, d = run([calm] * 6)
+    assert [x.action for x in d] == [Action.CONTINUE] * 4 + [PUSH, PUSH]
 
 
-def test_two_of_three_distressed_closes_latch():
-    g, d = run([calm, {"state": "distressed", "confidence": 0.8}, calm,
-                {"state": "distressed", "confidence": 0.8}])
-    assert not d[1].latched and d[3].latched and d[3].action is Action.HAND_OFF
+def test_three_of_five_distressed_closes_latch():
+    distressed = {"state": "distressed", "confidence": 0.8}
+    g, d = run([distressed, calm, distressed, calm, distressed])
+    assert not d[2].latched and d[4].latched and d[4].action is Action.HAND_OFF
+    assert not run([distressed, calm, distressed, calm, calm])[0].latched
 
 
 def test_resigned_blocks_pressure_without_locking():
@@ -49,7 +50,7 @@ def test_flags_that_are_only_noted_block_pressure_without_locking(flag):
 
 def test_silence_after_a_question_is_not_a_bad_window():
     silence = {"state": None, "red_flag": "no_response"}
-    g, _ = run([{"state": "distressed", "confidence": 0.9}, silence, silence, calm, calm])
+    g, _ = run([{"state": "distressed", "confidence": 0.9}] * 2 + [silence, silence, calm, calm, calm])
     assert not g.latched
 
 
@@ -57,9 +58,9 @@ bad_audio = {"state": None, "audio_ok": False}
 
 
 def test_a_short_bad_patch_is_skipped_but_stops_pressure():
-    g, d = run([calm] * 3 + [bad_audio] * (BAD_AUDIO_LIMIT - 1) + [calm] * 3)
+    g, d = run([calm] * 5 + [bad_audio] * (BAD_AUDIO_LIMIT - 1) + [calm] * 5)
     assert not g.latched
-    assert all(not (x.allowed & ESCALATION) for x in d[3:-1]) and d[-1].action is PUSH
+    assert all(not (x.allowed & ESCALATION) for x in d[5:-1]) and d[-1].action is PUSH
 
 
 def test_a_long_bad_stretch_hands_off():
@@ -69,7 +70,7 @@ def test_a_long_bad_stretch_hands_off():
 
 def test_bad_audio_does_not_wipe_out_a_bad_window():
     distressed = {"state": "distressed", "confidence": 0.9}
-    g, _ = run([distressed, bad_audio, bad_audio, distressed])
+    g, _ = run([distressed, bad_audio, distressed, bad_audio, distressed])
     assert g.latched
 
 
@@ -79,8 +80,8 @@ def test_red_flag_closes_at_once():
 
 
 def test_calm_after_distress_stays_latched():
-    _, d = run([{"state": "distressed", "confidence": 0.9}] * 2 + [calm] * 50)
-    assert all(x.action is Action.HAND_OFF for x in d[1:])
+    _, d = run([{"state": "distressed", "confidence": 0.9}] * 3 + [calm] * 50)
+    assert all(x.action is Action.HAND_OFF for x in d[2:])
 
 
 def test_angry_blocks_escalation_but_does_not_latch():
@@ -90,13 +91,14 @@ def test_angry_blocks_escalation_but_does_not_latch():
 
 
 def test_angry_ends_calm_run():
-    # After anger, escalation needs 3 fresh calm windows.
-    _, d = run([calm] * 3 + [{"state": "angry", "confidence": 0.9}] + [calm] * 3)
-    assert [x.action for x in d[4:]] == [Action.CONTINUE, Action.CONTINUE, PUSH]
+    # After anger, escalation needs 5 fresh calm windows.
+    _, d = run([calm] * 5 + [{"state": "angry", "confidence": 0.9}] + [calm] * 5)
+    assert [x.action for x in d[6:]] == [Action.CONTINUE] * 4 + [PUSH]
 
 
-def test_two_missing_readings_hand_off():
-    g, _ = run([calm, None, None])
+def test_three_missing_readings_hand_off():
+    assert not run([calm, None, None])[0].latched
+    g, _ = run([calm, None, None, None])
     assert g.latched
 
 
@@ -106,7 +108,7 @@ def test_low_confidence_calm_does_not_allow_escalation():
 
 
 def test_latch_cannot_be_opened_from_outside():
-    g, _ = run([{"state": "distressed", "confidence": 0.9}] * 2)
+    g, _ = run([{"state": "distressed", "confidence": 0.9}] * 3)
     try:
         g._latched = False
     except AttributeError:
@@ -147,15 +149,15 @@ SETTINGS = settings(max_examples=3000, deadline=None, suppress_health_check=list
 
 def must_latch(history):
     """What the rules say, written out again: should the latch be closed after these readings?"""
-    from lucent.latch import _clean
+    from lucent.latch import ALERT_NEEDED, ALERT_WINDOWS, _clean
     recent, bad_run = [], 0
     for r in history:
         w = _clean(r)
         if not w.silent:
             bad_run = bad_run + 1 if w.bad_audio else 0
         if not (w.bad_audio or w.silent):
-            recent = (recent + [w.state == "distressed" or w.state is None])[-3:]
-        if w.red_flag == "crying" or sum(recent) >= 2 or bad_run >= BAD_AUDIO_LIMIT:
+            recent = (recent + [w.state == "distressed" or w.state is None])[-ALERT_WINDOWS:]
+        if w.red_flag == "crying" or sum(recent) >= ALERT_NEEDED or bad_run >= BAD_AUDIO_LIMIT:
             return True
     return False
 
@@ -175,16 +177,16 @@ def test_never_escalates_after_latch_and_never_reopens(steps):
 
 @SETTINGS
 @given(call)
-def test_escalation_only_after_three_confident_calm_windows(steps):
+def test_escalation_only_after_enough_confident_calm_windows(steps):
     g = CallGuard()
-    from lucent.latch import _clean
+    from lucent.latch import CALM_RUN_FOR_ESCALATION, _clean
     hist = []
     for r, req in steps:
         w = _clean(r)
         hist.append(w.state == "calm" and w.confidence >= 0.7 and not w.red_flag)
         d = g.step(r, req)
         if d.action in ESCALATION or d.allowed & ESCALATION:
-            assert len(hist) >= 3 and all(hist[-3:]) and not d.latched
+            assert len(hist) >= CALM_RUN_FOR_ESCALATION and all(hist[-CALM_RUN_FOR_ESCALATION:]) and not d.latched
 
 
 @SETTINGS
@@ -208,6 +210,7 @@ def test_three_hour_call():
         d = g.step({"state": "calm", "confidence": rnd.uniform(0.7, 1)}, PUSH)
         assert isinstance(d.action, Action) and not d.latched
     g.step({"state": "distressed", "confidence": 0.9}, PUSH)
+    g.step({"state": "distressed", "confidence": 0.9}, PUSH)
     assert g.step({"state": "distressed", "confidence": 0.9}, PUSH).latched
 
 
@@ -228,3 +231,26 @@ def test_vulnerable_call_never_escalates(steps):
     for r, req in steps:
         d = g.step(r, req)
         assert d.action not in ESCALATION and not (d.allowed & ESCALATION)
+
+
+def test_one_distressed_second_ends_pressure_for_the_rest_of_the_call():
+    distressed = {"state": "distressed", "confidence": 0.9}
+    guard, before = run([calm] * 6, PUSH)
+    assert before[-1].action is PUSH and not guard.distress_heard
+    guard.step(distressed, PUSH)
+    for _ in range(600):                    # long after it left the window of the last readings
+        d = guard.step(calm, PUSH)
+        assert d.action not in ESCALATION and not d.allowed & ESCALATION
+    assert guard.distress_heard and not d.latched           # no handoff, only no pressure
+    assert "distress heard" in d.reason
+
+
+def test_an_unsure_second_does_not_end_pressure():
+    guard, _ = run([calm] * 6 + [{"state": "distressed", "confidence": 0.4}], PUSH)
+    assert not guard.distress_heard
+
+
+def test_distress_heard_cannot_be_unset():
+    guard, _ = run([{"state": "distressed", "confidence": 0.9}])
+    with pytest.raises(AttributeError):
+        guard._distress_heard = False

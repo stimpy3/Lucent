@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { Tag } from '@/components/ui/Tag/Tag';
 import { cn } from '@/lib/cn';
 import { STAGES, type StageId } from './stage-info';
 
@@ -29,27 +28,20 @@ function InfoTip({ id }: { id: StageId }) {
 interface StageProps {
   id: StageId;
   step: number;
-  /** Not in the live pipeline yet. */
-  missing?: boolean;
   note?: ReactNode;
   className?: string;
   children?: ReactNode;
 }
 
-export function Stage({ id, step, missing, note, className, children }: StageProps) {
+export function Stage({ id, step, note, className, children }: StageProps) {
   return (
     <section
-      className={cn(
-        'flex min-w-0 flex-col gap-2 rounded-card border border-line bg-surface p-3',
-        missing && 'border-dashed bg-surface-soft',
-        className,
-      )}
+      className={cn('flex min-w-0 flex-col gap-2 rounded-card border border-line bg-surface p-3', className)}
     >
       <header className="flex items-center gap-2">
         <span className="font-mono text-2xs text-muted">{step}</span>
         <h2 className="text-sm font-bold">{STAGES[id].title}</h2>
         <InfoTip id={id} />
-        {missing && <Tag tone="alert">not built</Tag>}
         <span className="ml-auto font-mono text-2xs text-muted">{note}</span>
       </header>
       {children}

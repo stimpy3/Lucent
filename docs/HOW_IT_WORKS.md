@@ -3,7 +3,9 @@
 Read this first if you have been away. It explains the whole project in simple words, and holds every decision (labels, latch rules, training choices, metrics) and every training run.
 
 **Update 10 Dec (branch `dev/soumil`):** notes marked "10 Dec" say where something below has changed; section 15 lists what was built. The code now sits in `backend/` (so `lucent/latch.py` below is `backend/lucent/latch.py`), `frontend/` and `docs/`.
-Only 3 other docs: [DATASETS.md](DATASETS.md) (data, split, licences), [JUDGE_QA.md](JUDGE_QA.md) (judges' questions and the research behind them), [../PLAN.md](../PLAN.md) (day plan and demo). Last updated 8 Dec 2026.
+**Update 13 Dec (branch `demo/soumil`):** the product was cut down to a small demo; section 16 says what changed. Scripts, saved results and the call desk named below are not in this code: wherever this file says `main`, it means the full version (commit `4b29ad2`, `main` before this demo was merged).
+**Update 15 Dec:** the demo is merged into `main`. Sections 4 to 7 record decisions as they were made; the rules the demo runs are in the table at the top of section 6.
+Other docs include [DATASETS.md](DATASETS.md) (data, split, licences), [JUDGE_QA.md](JUDGE_QA.md) (judges' questions and the research behind them), [DEMO.md](DEMO.md) (demo rules and scripts). Last updated 8 Dec 2026.
 
 Research question: can borrower distress be detected from voice alone on noisy phone audio, with pressure provably blocked in code once it is detected?
 
@@ -124,6 +126,17 @@ Why two escalation actions were added (decided 5 Dec): the brief's four actions 
 
 ## 6. The safety latch (the core promise)
 
+**As it runs now (15 Dec, `main`).** This replaces any older number below.
+
+| Rule | Now |
+|---|---|
+| Lock to a person | 3 distressed or unsure readings of the last 5; crying (switched off); 10 s of poor audio; 40 s tense without calming; asking for a person; any error |
+| One distressed reading (confidence 0.5 or more) | No pressure and no latest date for the rest of the call |
+| Pressure opens | After 5 calm readings in a row at 0.7 or more; never for a vulnerable borrower |
+| Resigned, sudden calm, no reply | Block pressure, do not lock |
+| First 2 spoken seconds | Act on nothing |
+| Distressed weighting, baseline | m = 0.7; stressed and resigned learn the normal from 6 spoken seconds |
+
 **What Lucent promises to catch (decided 8 Dec).** Lucent detects what can be *heard* as distress in the voice, not what a person feels inside. Voice is one channel, over phone audio, without the context, behaviour and background a human collector would also use. If a person sounds calm to human listeners, Lucent cannot reliably tell them apart from a calm person, and we say so rather than forcing a guess.
 
 | Case | Lucent's job |
@@ -161,7 +174,7 @@ So the safety bar (≥ 95% caught) is measured on distress that listeners can he
 
 - **Poor audio is skipped, like silence:** the model is not asked about it and it is not a bad window. Good audio resets the 10 s count; silence does not. 10 s is a starting value, to be tested.
 - "Blocked while it lasts" means pressure opens again after 3 calm, confident windows. **Open point:** the brief says no input may produce an escalation once distress or vulnerability is detected. For resigned, sudden calm and silence that is only fully true if they lock.
-- To make one of them lock: add it to `LOCKING_STATES` or `LOCKING_FLAGS` in `latch.py` **and** in `frontend/src/lib/guard.ts`.
+- To make one of them lock: add it to `LOCKING_STATES` or `LOCKING_FLAGS` in `latch.py` **and**, in the full call desk (commit `4b29ad2`), in `frontend/src/lib/guard.ts`. The next point is about that version only.
 - The desk's copy of the latch (`guard.ts`) is held to `latch.py` by `backend/tests/test_latch_sync.py`: both get the same hand-written and 1,500 random calls and must give the same action, lock, reason and allowed actions.
 - A borrower marked vulnerable is never offered pressure, whatever they sound like.
 
@@ -400,6 +413,8 @@ The model is now better at recognising a calm person as calm instead of upset, w
 
 | Challenge | What we did |
 |---|---|
+| Pressure came back about 6 s after 2 distressed seconds: too short to lock, and forgotten once calm (14 Dec) | One distressed reading now ends pressure for the rest of the call, with no extra handoffs. The old proof checked one reading at a time and missed it; it now tracks what the call has heard. Settings were not re-tested: see [RESULTS.md](RESULTS.md) |
+| The small reply model makes things up when its instructions grow (dates, "last call") (13 Dec) | Counted over 40 replies per wording. Telling it not to mention earlier calls, or to use simple words in the tone, made it invent more (10 of 40 against 4), so history is kept out of the prompt and a senior's tone changes pace only. Some invention remains |
 | No public data labels "borrower distress" | Stand-in labels: sad + fear = distressed; angry its own state (DATASETS.md section 3) |
 | Data leakage: the same person in train and test inflates scores | Split by person, 70/15/15; clips with an unknown speaker are **dropped**, never guessed (AI voice-matching was rejected as not defensible). MD5 check: no identical audio in two parts |
 | BhavVani speakers had mixed gender labels | Use each speaker's majority gender; names replaced by codes b1–b5 |
@@ -450,6 +465,12 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | Locking on resigned, sudden calm and silence uses untuned rules (10 Dec) | They are shown and block pressure but do not lock until the team decides (section 6) |
 | Ava answered while the borrower was still mid-sentence (10 Dec) | She waits for a full silent second |
 | Training features are cut from whole clips, live features from 3 s windows (10 Dec) | `extract_e2v.py --live` cuts them as the live system does. Not yet run on real data, so no result yet |
+| The Matrix screen could show rules the live call does not follow (13 Dec) | Both run the same `Matrix` class in `lucent/matrix.py`; the table's numbers are read from the rules' own constants |
+| A call could lock while the reply model was still writing a sentence (13 Dec) | The lock is checked again before the line is used, and the line is thrown away. A test locks the call mid-reply |
+| The small reply model ignored the tone it was given (13 Dec) | The instruction now says the next reply must show the tone. Better in a six-tone side-by-side, not reliable; speed and handoff do not depend on it |
+| The reply model said "Mr. [Borrower's Name]" aloud or made up a name (13 Dec) | Telling it not to did not help (3 of 60 replies before, 4 of 60 after), so names are removed in code: 0 of 60. It can still thank someone for a payment they only promised (1 of 60) |
+| A neutral computer voice reads as angry for many seconds (13 Dec) | **Open.** Cause not checked, and not yet tried with people on this version (section 14) |
+| "I can pay next month" was sorted as smaller instalments or a call back after the app's real greeting, so the latest date was never offered (13 Dec) | A plain "I can/will pay" with a day is now a promise in code when the model says one of those, or "extension". Found only by running a whole call: the typed test had used another greeting |
 
 ## 11. What we report
 
@@ -495,10 +516,10 @@ The model is now better at recognising a calm person as calm instead of upset, w
 
 | File | What |
 |---|---|
-| [../PLAN.md](../PLAN.md) | Day-by-day plan and ticks, demo rules (what audio may be played), call scripts |
+| [DEMO.md](DEMO.md) | Demo rules (what audio may be played), call scripts |
 | [DATASETS.md](DATASETS.md) | Every dataset, the locked split, licences (wins over other files on data) |
 | [JUDGE_QA.md](JUDGE_QA.md) | Answers for judges' questions, the 12 research lessons, all sources |
-| [../Lucent_Abstract.md](../Lucent_Abstract.md) | Round 1 abstract as submitted (frozen, not updated) |
+| [Team_ReBased_Lucent_Round1.pdf](Team_ReBased_Lucent_Round1.pdf) | Round 1 abstract as submitted (frozen, not updated) |
 | `scripts/make_splits.py` | Builds the split |
 | `scripts/phone_sim.py` | Phone + noise simulator |
 | `scripts/make_phone_copies.py` | Makes the phone copies of every speech clip once |
@@ -515,7 +536,7 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | `scripts/make_report.py` | Builds the training/validation report: `docs/report/Lucent_training_report.pdf` + PNG graphs |
 | `scripts/extract_basis.py` | Unpacks Basis Global Emotions (Hindi) to WAVs + labels |
 | `lucent/latch.py` | Safety latch and action gate |
-| [`../frontend/`](../frontend/README.md) | Next.js call desk: scripted calls plus one live line from `scripts/lucent_demo.py`. Its live line shows all 5 states (stressed and resigned are display only). The Home list's escalation bar is the scaled distressed probability |
+| `frontend/` (on `main`) | Next.js call desk: scripted calls plus one live line from `scripts/lucent_demo.py`. Its live line shows all 5 states (stressed and resigned are display only). The Home list's escalation bar is the scaled distressed probability |
 | `tests/test_latch.py` | Latch tests (needs `pytest` and `hypothesis==6.130.0`; newer Hypothesis is blocked by Windows Application Control on this laptop) |
 | `scripts/fuzz_latch.py` | 100,000-call fuzz test |
 | `scripts/make_splits.py` rules | [DATASETS.md](DATASETS.md) section 4 |
@@ -524,7 +545,7 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | `backend/lucent/asr.py`, `dialog.py` | 10 Dec: speech recognition and Ava's fixed-line replies |
 | `backend/scripts/evaluate.py`, `backend/lucent/metrics.py` | 10 Dec: writes the results table |
 | `backend/tests/test_latch_sync.py` | 10 Dec: `latch.py` and `guard.ts` must decide alike |
-| [README.md](README.md), [FEATURES.md](FEATURES.md), [ARCHITECTURE.md](ARCHITECTURE.md), [MODEL.md](MODEL.md), [DATA.md](DATA.md), [DEMO.md](DEMO.md), [QA.md](QA.md), [SPEC.md](SPEC.md), [PLAN.md](PLAN.md), [DELIVERABLES.md](DELIVERABLES.md), [REPORT.md](REPORT.md) | 10 Dec: docs added on `dev/soumil` |
+| [README.md](README.md), [ARCHITECTURE.md](ARCHITECTURE.md), [MODEL.md](MODEL.md), [DEMO.md](DEMO.md), [DELIVERABLES.md](DELIVERABLES.md), [REPORT.md](REPORT.md) | 10 Dec: docs added on `dev/soumil` |
 
 ## 14. Training runs log (full numbers)
 
@@ -1087,6 +1108,41 @@ Notes (from the numbers above):
 - Checks run after the rule changes: 83 backend tests, including the latch property tests and the `latch.py` / `guard.ts` comparison; 60 desk tests, type check and build; the fuzz test (100,000 calls, 31.7 million readings, all 6 rules held).
 - Latency per update on this laptop's CPU, measured earlier on 10 Dec: about 200–320 ms with emotion2vec+ base (target 500 ms). emotion2vec+ large stays at 702 ms (9 Dec).
 
+### 13 Dec: the minimal demo on a Mac (no training)
+- No model or threshold changed. Moving the model code into `lucent/model.py` gave exactly the same output for both engines on a fixed clip of about 15 s.
+- Latency per update with the GRU engine on this Mac's CPU, with the browser, Whisper and Ollama also loaded: median 166 ms, 95th 186 ms, slowest 199 ms over 28 s of non-stop speech (target 500 ms). It was 702 ms on the 9 Dec laptop. The Mac's GPU took 60 ms on a synthetic tone; not used, as the CPU is enough.
+- Ava starts to answer about 1 to 2 s after the borrower stops.
+- **Warning, macOS computer voice, not a person:** neutral sentences read as calm at first, then often as angry, up to 0.94. A quiet, flat ending read as angry, not resigned. Two recordings of one sentence gave 0.66 and 0.14 for angry in the same second. No computer voice read as distressed, so that handoff was tested with a stand-in model only.
+
+### 13 Dec: sorting words into tickets (no training)
+`qwen2.5:1.5b` names the ticket type and copies the words for a day; `lucent/tickets.py` turns them into a date. This never touches the scores, the tone or the handoff.
+
+| 40 new sentences, run once | Result |
+|---|---|
+| Type right | **33 of 40 (82.5%)**; our bar was 80%, so the model stays instead of word rules |
+| Closing date right (pay by date, call back) | 12 of 12 |
+| Time | 0.27 s each on this Mac |
+
+- The prompt was settled on 29 other sentences (26 right). The 40 were written before the prompt and not used to change it. Run again with `python -m tests.ticket_sentences` in `backend/`; write new sentences before changing the prompt.
+- The 7 misses: two promises taken as extensions ("tonight once I get home", "by the end of this month"), two questions taken as tickets ("Who am I speaking to?", "What happens if I am late?"), "anybody from the bank I can talk to" as wrong person, a closed shop as a dispute, and "I did the transfer two days ago" as a promise.
+- That is why Ava reads the ticket back and waits for a yes before saving it.
+- Added later that day, after "Hello, who is this?" was read back as a wrong number in a test call: a question only becomes a ticket if it asks for something (a callback, a person, more time, smaller instalments). The same 40 then gave 34, but they are no longer unseen for this rule, so **33 is the number to quote**.
+- **Limits:** we wrote the sentences ourselves, in English, and typed them. Real speech through Whisper, and Hindi, will do worse. 40 sentences is a small sample: the true figure could be roughly 68% to 91%.
+
+### 13 Dec: the call flow graph, whole calls with computer voices (no training)
+The real GRU, Whisper `base` and Ollama, with the Mac's voices as the borrower, run through the API (not the browser or a mic). Each said "I can pay next month".
+
+| Voice | Heard as | Read as | What Ava did |
+|---|---|---|---|
+| Samantha | correct | calm | Offered the latest date; "yes" saved a pay-by ticket for it; "no" read back an extension |
+| Daniel | correct | angry | Offered no date; read back an extension |
+| Aman | "I can **feel** next month" | calm | Read back a call back; the read-back is what catches this |
+
+- One run, three computer voices: this shows the path works, not how often.
+- The rule for "I can pay" (challenges table) left the 40-sentence score unchanged: 34 of 40, dates 12 of 12.
+- Twice a whole "yes" gave Ava no line to say (Whisper heard nothing, or no turn was picked up). Cause not checked. It did not happen in four calls in the browser the same day.
+- In the browser, the reply model answered three different questions with the same line. It is not the graph: the model is never shown the greeting. With the greeting in its history, repeats went from 3 to 0 in 12 replies. Not changed yet.
+
 ## 15. Built on `dev/soumil` (10 Dec)
 
 | What | Details |
@@ -1100,4 +1156,37 @@ Notes (from the numbers above):
 | Sound tagger | Shows sounds heard. The plain crying flag stays off; the crying add-on (adult crying only, 11 Dec, section 14) hands off when its model is there |
 | Evaluation | `evaluate.py` writes the results table; test split only with `--final`. Not run on the test split |
 
-Screens and terms: [FEATURES.md](FEATURES.md). Not built yet: [DELIVERABLES.md](DELIVERABLES.md#features-not-built-yet).
+Not built yet: [DELIVERABLES.md](DELIVERABLES.md#features-not-built-yet).
+
+## 16. Built on `demo/soumil` (13 Dec)
+
+A small version that shows one idea: the voice alone changes the agent's tone, or hands the call to a person. Details: [SPEC-demo.md](SPEC-demo.md), [ARCHITECTURE.md](ARCHITECTURE.md).
+
+| What | Decision |
+|---|---|
+| Screens | Talk (the call screen, first page), Tickets, Chats (two samples, three borrowers to call), Matrix, Dev. The call desk, promises, borrower pages and scripted calls are in the full version (commit `4b29ad2`) |
+| Agent's words | A small free model on Ollama (`qwen2.5:1.5b`), in English. It replaces the fixed lines. It never decides anything |
+| Agent's voice | The browser's own speech, because it has a speed setting |
+| Tone | New: each decision also gives a tone and a speed (`lucent/matrix.py`). One distressed or unsure second, before the one that locks, gets a slower, reassuring tone |
+| Five scores | Stressed and resigned now show how close their rule is to firing (0.5 = fires). Display only |
+| Handoff by words | Removed: saying "let me talk to a person" does nothing. A button does it, so that words never decide |
+| Failures | A lost connection or a failed reply model hands the call to a person |
+| Saving | Postgres in Docker, six tables, live calls and tickets only, never audio |
+| Tickets | Every call ends in one, new or updated. Ava reads it back, waits for a plain yes, gives its number and ends the call, so fewer calls need a person. The latch was not loosened for this |
+| Turn flow | 13 Dec: a LangGraph graph (`lucent/flow.py`), taken in shape from `origin/langgraph-flow`. A latest pay date is offered once, and a call going in circles gets a ticket for a person, never a handoff |
+| What the words are for | Ava's replies and the tickets. Nothing else: the emotion model and the matrix never get them. One indirect link was found and cut on 13 Dec: silence was counted only after a line of Ava's with a "?" in it, and her line depends on the words. It now counts after every line |
+| Brought back from `main` | 13 Dec: a handoff popup and banner, the allowed actions, a graph of the voice over time, turns, update time, red flags, a vulnerable borrower switch (since replaced by the profile) and an ethics note rewritten for this branch. Screens only; the one backend change is that a new call also returns the borrower and amount. Tried with a synthetic tone, not yet a real voice |
+| Borrower profiles | 13 Dec: three made-up borrowers, seeded in Postgres. The profile is a second input to the matrix (pace, firmness, latest date, an early handoff for HNI). It never changes a score, opens pressure earlier or locks later, and `latch.py` is unchanged |
+| Early handoff for HNI | **Switched off on 14 Dec** (`HNI_ON = False`). As built: 8 speaking seconds in a row stressed, angry, resigned, distressed or unsure. The number is a starting value, not tested with a real voice; a neutral voice often reads as angry, so it may fire too soon |
+
+**14 Dec, before the finals:** one distressed reading ends pressure for the rest of the call (`latch.py`), Ava then offers no latest date, a recorded take can be played on the Dev page, and the screens' rule texts were brought up to date. We submit `demo/soumil`, keep the newer settings and report the 12 Dec test as what it is ([RESULTS.md](RESULTS.md)).
+
+### Decisions, 14 Dec
+
+| Decision | Chosen | Instead of | Why, and the cost |
+|---|---|---|---|
+| Which settings to submit | Keep the newer ones (m = 0.4 → 0.7, 3 of 5, 5 calm) and say the test is for the old ones | Going back to the 12 Dec settings, which have test numbers | The newer ones behaved better tried by voice. Cost: the demo's error rates are unknown |
+| What follows one distressed reading | No pressure and no latest date for the rest of the call | A 30 s pause; or locking to a person, which adds handoffs | The brief says no input may lead to escalation once distress is detected. Cost: a calm speaker misread once loses pressure for the whole call; not measured |
+| Which branch | `demo/soumil` | `langgraph-flow`, which has the test scripts | It is the system we show. Cost: numbers are reproduced from commit `e8f7b1e`, not from this branch |
+| Test scripts | Point to `e8f7b1e` | Copying them into `demo/soumil` | Run here they would apply different rules and print different numbers |
+| Screens and the distress rule | The backend says whether distress was heard (`trace.latch.distress_heard`) | The screen working it out from the readings | One place for the rule, so the screen cannot drift from the latch |
