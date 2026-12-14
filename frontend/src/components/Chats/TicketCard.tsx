@@ -1,6 +1,7 @@
 import { Card } from '@/components/ui/Card/Card';
 import { Facts } from '@/components/ui/Facts/Facts';
 import { Tag } from '@/components/ui/Tag/Tag';
+import { VoiceReport } from '@/components/Tickets/VoiceReport';
 import { day, type Ticket } from '@/lib/tickets';
 
 /** What the call ended in. `ticket`: undefined = not ended yet, null = it could not be saved. */
@@ -35,6 +36,7 @@ export function TicketCard({ ticket }: { ticket?: Ticket | null }) {
           ['They said', ticket.words && `“${ticket.words}”`],
         ]}
       />
+      <VoiceReport report={ticket.report} />
     </Card>
   );
 }

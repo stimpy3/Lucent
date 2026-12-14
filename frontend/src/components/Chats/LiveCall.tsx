@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button/Button';
+import { SegmentedControl } from '@/components/ui/SegmentedControl/SegmentedControl';
 import { ChatLine } from '@/components/ui/ChatLine/ChatLine';
 import { Tag } from '@/components/ui/Tag/Tag';
 import { get, post } from '@/lib/api';
@@ -28,6 +29,7 @@ interface Line {
 interface Reply {
   text: string;
   line: string | null;
+  audio?: string | null;
   /** Set when the tone is not the one of the last reply. */
   change: string | null;
   tone: Tone | null;
@@ -90,9 +92,18 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
   const [lines, setLines] = useState<Line[]>([]);
   const [saved, setSaved] = useState<SavedCall | null>(null);
   const [lock, setLock] = useState<Locked | null>(null);
+  const [lang, setLang] = useState<'hi' | 'en'>('hi');
+  /** The Sarvam Ava is on: she speaks Hindi as well. */
+  const [voiced, setVoiced] = useState(false);
+  useEffect(() => {
+    get<{ voice?: string }>('health')
+      .then((health) => setVoiced(Boolean(health.voice)))
+      .catch(() => {});
+  }, []);
   const call = useRef({
     id: '',
     handoff: '',
+    handoffAudio: null as string | null | undefined,
     borrower: borrower.name,
     overdue: borrower.overdue as number | undefined,
     speed: 1,
@@ -112,12 +123,12 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
   };
 
   /** The microphone is ignored while the agent speaks. */
-  const say = async (text: string, speed: number) => {
+  const say = async (text: string, speed: number, audio?: string | null) => {
     const { current } = call;
     session.mute(true);
     setPhase('speaking');
     add('agent', text);
-    await speak(text, speed);
+    await speak(text, speed, audio);
     await new Promise((resolve) => setTimeout(resolve, ECHO_MS));
     if (current.over) return;
     // After every line, whatever it says: the words must not decide whether silence counts.
@@ -137,7 +148,7 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
     setPhase('person');
     add('system', `Locked to a person: ${reason}`, true);
     add('agent', current.handoff);
-    void speak(current.handoff, current.speed);
+    void speak(current.handoff, current.speed, current.handoffAudio);
     await post(`calls/${current.id}/handoff`, { reason }).catch(() => {});
     setTicket(await session.stop());
   };
@@ -159,8 +170,8 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
       if (reply.latched) return void handOff(reply.reason);
       if (reply.line && reply.tone) {
         if (reply.change) add('system', reply.change);
-        if (reply.ended) return void end(reply.line, reply.tone.speed);
-        await say(reply.line, reply.tone.speed);
+        if (reply.ended) return void end(reply.line, reply.tone.speed, reply.audio);
+        await say(reply.line, reply.tone.speed, reply.audio);
       } else {
         setPhase('listening');
       }
@@ -191,12 +202,13 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
     setLock(null);
     setTicket(undefined);
     setPhase('starting');
-    const info = await session.start({ pushy: true, save: true, borrower: borrower.borrower_id }, true);
+    const info = await session.start({ pushy: true, save: true, borrower: borrower.borrower_id, lang }, true);
     if (!info) return setPhase('idle');
     const { id, handoff, greeting, overdue, speed } = info;
     const now = {
       id,
       handoff,
+      handoffAudio: info.handoff_audio,
       borrower: info.borrower,
       overdue,
       speed,
@@ -207,19 +219,19 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
     };
     call.current = now;
     try {
-      await say(greeting, info.speed);
+      await say(greeting, info.speed, info.audio);
     } catch {
       if (call.current === now) void handOff('the connection was lost');
     }
   };
 
   /** Over before the goodbye is spoken, so nothing can be added to a call that is settled. */
-  const end = async (goodbye?: string, speed?: number) => {
+  const end = async (goodbye?: string, speed?: number, audio?: string | null) => {
     call.current.over = true;
     hush();
     if (goodbye) {
       add('agent', goodbye);
-      void speak(goodbye, speed);
+      void speak(goodbye, speed, audio);
     }
     add('system', 'Call ended');
     setPhase('ended');
@@ -294,6 +306,17 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
               <p className="text-xs text-muted">
                 Ava talks, you answer. How you sound changes her tone, or hands the call to a person.
               </p>
+              {voiced && (
+                <SegmentedControl
+                  label="Language"
+                  options={[
+                    { id: 'hi', label: 'Hindi' },
+                    { id: 'en', label: 'English' },
+                  ]}
+                  value={lang}
+                  onChange={setLang}
+                />
+              )}
               <Button
                 onClick={begin}
                 disabled={phase === 'starting' || busyWith !== null}

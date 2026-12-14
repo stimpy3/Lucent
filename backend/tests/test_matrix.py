@@ -171,3 +171,9 @@ def test_the_matrix_screen_runs_with_a_profile():
     assert calm["rahul"]["tone"]["tone"] == FIRM and calm["priya"]["action"] == "push for payment today"
     assert calm["suresh"]["action"] == "continue" and calm["suresh"]["tone"]["speed"] == 0.85
     assert run(["calm"] * 5) == run(["calm"] * 5, None) and len(rows(False)["traits"]) == 4
+
+
+@pytest.fixture(autouse=True)
+def hni_on(monkeypatch):
+    """The HNI rules are switched off in the demo (14 Dec); these tests keep them working."""
+    monkeypatch.setattr("lucent.profiles.HNI_ON", True)

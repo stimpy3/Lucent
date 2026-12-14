@@ -506,3 +506,17 @@ def test_a_plain_made_up_profile_is_no_profile_and_bad_ones_are_refused(client):
     for bad in ({**plain, "age": 17}, {**plain, "broken_promises": 11}, {**plain, "segment": "gold"}, {"age": 40}):
         assert run(profile=bad).status_code == 422
     assert run(profile=plain, borrower="priya").status_code == 422
+
+
+@pytest.fixture(autouse=True)
+def old_settings(monkeypatch):
+    """These tests count seconds from the start of a call and use the HNI rules, both changed 14 Dec."""
+    monkeypatch.setattr("api.sessions.WARMUP_S", 0)
+    monkeypatch.setattr("lucent.profiles.HNI_ON", True)
+
+
+def test_the_hni_rules_are_off_by_default(monkeypatch):
+    monkeypatch.undo()
+    from lucent import matrix, profiles
+    assert "hni" not in profiles.traits(profiles.BORROWERS[0])
+    assert matrix.run(["angry"] * 6, profiles.BORROWERS[0])[-1]["latched"] is False

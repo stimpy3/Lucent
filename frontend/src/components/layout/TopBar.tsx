@@ -7,12 +7,12 @@ import { cn } from '@/lib/cn';
 import { EthicsNote } from './EthicsNote';
 
 const PAGES = [
-  { href: '/', label: 'Chats' },
+  { href: '/', label: 'Talk' },
   { href: '/tickets', label: 'Tickets' },
 ];
 /** For checking how it works, kept apart on the right. */
 const TOOLS = [
-  { href: '/talk', label: 'Talk' },
+  { href: '/chats', label: 'Chats' },
   { href: '/matrix', label: 'Matrix' },
   { href: '/dev', label: 'Dev' },
 ];

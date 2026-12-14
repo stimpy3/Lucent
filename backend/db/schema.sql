@@ -52,5 +52,6 @@ create table ticket_event (
   at       timestamptz not null default now(),
   what     text not null check (what in ('made', 'updated', 'closed')),
   words    text not null default '',
-  close_by timestamptz not null       -- as it was after this event
+  close_by timestamptz not null,      -- as it was after this event
+  report   jsonb                      -- seconds per state and, on a promise, the credibility score
 );

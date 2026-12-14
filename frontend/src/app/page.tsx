@@ -1,5 +1,5 @@
-import { ChatsPage } from '@/components/Chats/ChatsPage';
+import { TalkPage } from '@/components/Talk/TalkPage';
 
 export default function Page() {
-  return <ChatsPage />;
+  return <TalkPage />;
 }

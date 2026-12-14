@@ -10,6 +10,7 @@ UNLIKELY_BROKEN = 2         # broken promises that make someone unlikely to pay 
 UNLIKELY_LATEST_DAYS = 5    # their latest pay date, in place of llm.LATEST_DAYS
 SENIOR_SPEED = 0.85         # of every tone's speed
 SLOWEST = 0.75
+HNI_ON = False              # 14 Dec: the HNI rules are kept but switched off
 HNI_TENSE_S = 5             # tense speaking seconds in a row before an HNI gets a person
 
 
@@ -70,7 +71,8 @@ def table():
         ("unlikely", f"{UNLIKELY_BROKEN} or more broken promises",
          f"Firm once pressure is allowed, to the point before. Latest pay date {UNLIKELY_LATEST_DAYS} days"),
         ("hni", "Priority segment",
-         f"A person after {HNI_TENSE_S} tense seconds in a row. Respectful, unhurried"),
+         ("" if HNI_ON else "Switched off. ")
+         + f"A person after {HNI_TENSE_S} tense seconds in a row. Respectful, unhurried"),
         ("vulnerable", "Recorded on the borrower",
          "Never pressure, not asked for a pay day, no pay-by date. Wins over anything that asks harder"))]
 
@@ -78,7 +80,7 @@ def table():
 def traits(b):
     """Each worked out from stored facts, so it can be explained."""
     return [name for name, on in (("senior", b.age >= SENIOR_AGE), ("unlikely", b.broken_promises >= UNLIKELY_BROKEN),
-                                  ("hni", b.segment == "hni"), ("vulnerable", b.vulnerable)) if on]
+                                  ("hni", HNI_ON and b.segment == "hni"), ("vulnerable", b.vulnerable)) if on]
 
 
 def changes(b):

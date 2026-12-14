@@ -8,9 +8,9 @@ This is **`demo/soumil`**, a small demo of that one idea. The training code, sav
 
 | Screen | What it does |
 |---|---|
-| **Chats** (`/`) | Two sample chats and three made-up borrowers you can call, with scores, tone, allowed actions, a graph of the voice and the ticket beside it. A handoff opens a popup |
+| **Talk** (`/`) | The call screen: pick a borrower and Hindi or English, speak with Ava, and watch the call's route, the voice reading and what she may do. A report comes up at the end. Needs `SARVAM_API_KEY` |
+| **Chats** (`/chats`) | Two sample chats and three made-up borrowers you can call, with scores, tone, allowed actions, a graph of the voice and the ticket beside it. A handoff opens a popup |
 | **Tickets** | What every call ended in, as a table or a board by closing date |
-| **Talk** | A plain conversation, to check the mic, speech and reply model. No emotion detection |
 | **Matrix** | The decision table, and a strip to try it second by second |
 | **Dev** | Every stage of the pipeline, live from the microphone |
 
@@ -47,6 +47,8 @@ cd backend && .venv/bin/hf download lucent-rebased/calls_e2v_s42 --local-dir mod
 emotion2vec+ (about 1.2 GB) downloads itself the first time the backend starts. After that, everything runs offline.
 
 Do not install `librosa`: the code stands in for it.
+
+For Ava in Hindi and English, put `SARVAM_API_KEY` (and, optionally, `GROQ_API_KEY`) in a `.env` file at the repository root. The borrower's audio and words then go to those services. Without the key she speaks English and everything stays on the laptop.
 
 ## Run
 

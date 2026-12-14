@@ -175,3 +175,15 @@ The record types are in `frontend/src/lib/dev/types.ts`.
 ## Saving
 
 Postgres 17 in Docker, port 5433, this machine only. Six tables: `borrower` (written by the backend at each start), `call`, `call_second` (one row per second listened), `transcript_line`, `ticket` and `ticket_event` (a ticket's history). Audio is never saved. Writes wait in a queue on their own thread, so a stopped database never holds up a call. Six made-up tickets, numbers 1 to 6, get fresh dates each time the backend starts; real ones start at 101.
+
+## Changes brought over on 14 Dec (where this differs from the text above, this is current)
+
+- **The first 2 spoken seconds act on nothing** (`WARMUP_S`). Crying still locks at once.
+- **Sigh or heavy breathing** heard in the last 3 spoken seconds, with distressed already at 35% or more, makes that second read distressed (`SOUND_HELP_MIN`). Untuned.
+- **Distressed scaling is 0.7** (was 0.4) and the **telephone-line step is off** (`LUCENT_PHONE=1` turns it on). Set after trying by voice; false handoffs were not re-measured at these settings.
+- **Stressed and resigned learn the borrower's normal from 6 spoken seconds** (was 15).
+- **Commitment credibility** (`lucent/credibility.py`): on a promise to pay, from the voice only. Start 50 of 100; calm for 8 seconds in 10 +20, stressed -10, angry -10, possibly giving up -20; divided by 100. Not scored if distressed or locked. We chose the points and nothing has checked them against payments. Kept on the ticket with the seconds heard per state.
+- **HNI rules are switched off** (`HNI_ON = False` in `lucent/profiles.py`). The code and its tests stay.
+- **Ava speaks Hindi and English through Sarvam** when `SARVAM_API_KEY` is set (environment or `.env` at the repository root); `GROQ_API_KEY` lets Groq read the replies. The borrower's **audio and words then leave the laptop**. Without a key, or with `python -m api --offline`, the English Ava on Ollama runs as before. Code: `api/ava.py`, rules in `lucent/dialog.py` and `lucent/closing.py`.
+- **Latest date:** every borrower has a last date the money is due (10 days; 5 after two broken promises; none for a vulnerable borrower). If they keep pushing it out, Ava offers that date once; refusing it hands the call to a person.
+- **Talk is now the first page (`/`) and Chats moved to `/chats`, in Talk's old place.** Talk is the call screen from `langgraph-flow` (`components/Talk/`): borrower and language, the call's route, what the voice reads, the latch ladder and the end-of-call report. It runs on the same calls as Chats (`/calls`, `/reply`, `/handoff`, plus `/calls/{id}/mode` for the pressure switch). It needs Sarvam; the old `/talk` endpoint is no longer used by a screen.

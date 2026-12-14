@@ -17,7 +17,7 @@ const SECTIONS: { title: string; points: string[] }[] = [
   {
     title: 'Voice decides, words do not',
     points: [
-      'The words are heard on this laptop and used for two things: Ava’s replies and tickets. They never reach the scores, the action, the tone or the handoff.',
+      'The words are used for two things: Ava’s replies and tickets. They are heard on this laptop, or by Sarvam and Groq when their keys are set. They never reach the scores or the tone; they can only ask for a person, never unlock pressure.',
       'So asking for a person by voice does not hand the call over. It can only make a ticket for one; the button hands over at once.',
       'A borrower who calmly says they cannot pay can still get the persistent tone. The reply model is told not to push, which is an instruction, not a guarantee.',
     ],

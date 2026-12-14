@@ -85,3 +85,16 @@
     cursor: pointer;
   }
 }
+
+/* For the Talk screen's card icon and the call report's timer. Outside @theme, or Tailwind drops them. */
+@keyframes icon-pop {
+  40% {
+    scale: 1.4;
+  }
+}
+
+@keyframes report-timer {
+  to {
+    transform: scaleX(0);
+  }
+}

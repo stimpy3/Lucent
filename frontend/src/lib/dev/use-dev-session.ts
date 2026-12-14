@@ -22,6 +22,8 @@ interface CallOptions {
   save?: boolean;
   /** Whose profile to use. */
   borrower?: string;
+  /** The Sarvam Ava's language. */
+  lang?: 'hi' | 'en';
 }
 
 interface Listeners {
