@@ -4,7 +4,7 @@ Voice-only borrower distress detection for debt-collection calls. An AI agent, A
 
 Team ReBased, Perfios × Techfest IIT Bombay, Problem 1. Finals 15–18 Dec 2026.
 
-This is **`demo/soumil`**, a small demo of that one idea. The training code, saved results, scripted calls and the full call desk are on `main`.
+This is a small demo of that one idea, built on `demo/soumil` and merged into `main`. The training code, saved results, scripted calls and the full call desk are not in it: they are in the full version (commit `4b29ad2`, `main` before this demo was merged). The scripts behind the 12 Dec test numbers are at commit `e8f7b1e` (branch `langgraph-flow`).
 
 | Screen | What it does |
 |---|---|
@@ -123,7 +123,7 @@ docs/, tasks/       everything written
 | [DEMO.md](DEMO.md) | What may be played, the demo script, what to check before going on stage |
 | [HOW_IT_WORKS.md](HOW_IT_WORKS.md) | The whole project in plain English, every decision, challenges (10b), run log (14) |
 | [DATASETS.md](DATASETS.md) | Every dataset, the locked split, licences (wins on data) |
-| [MODEL.md](MODEL.md) | Training, results, limits. The scripts it names are on `main` |
+| [MODEL.md](MODEL.md) | Training, results, limits. The scripts it names are at commit `4b29ad2` |
 | [RESULTS.md](RESULTS.md) | Test results, which settings they are for, and the commit that reproduces them |
 | [JUDGE_QA.md](JUDGE_QA.md) | Judges' questions, research lessons, sources |
 | [DELIVERABLES.md](DELIVERABLES.md) | What we owe the finals and its status |
@@ -136,5 +136,5 @@ PDFs: [problem statement](Perfios_Problem_Statement.pdf), [Round 1 abstract](Tea
 - Never commit data, recordings or model weights. Several licences forbid sharing.
 - Never play restricted dataset audio ([DEMO.md](DEMO.md)).
 - Never score or tune on the test split.
-- Change `lucent/latch.py` only with its tests passing. `main` has a second copy of it, in `frontend/src/lib/guard.ts`.
+- Change `lucent/latch.py` only with its tests passing. The full call desk at commit `4b29ad2` has an older copy, in `frontend/src/lib/guard.ts`.
 - All docs go in `docs/`; update an existing one where it fits.

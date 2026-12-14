@@ -23,17 +23,17 @@ Datasets live in `data/` (git-ignored). Never commit data or model weights.
 | **A source or a judge's likely question** | JUDGE_QA.md |
 | **What to do and when** | tasks/plan.md |
 | **The demo: what may be played, scripts** | DEMO.md |
-| **Graphs** | Never written by hand: `scripts/make_report.py` rebuilds `docs/report/Lucent_training_report.pdf` from saved results |
+| **Graphs** | Never written by hand: `scripts/make_report.py` (commit `4b29ad2`) rebuilds `docs/report/Lucent_training_report.pdf` from saved results |
 
 A challenge that is both (e.g. Hindi calm misread): full detail where its fix lives, one line pointing there in the other doc.
 
 ## On `demo/soumil` (since 13 Dec)
-- The minimal demo: five screens, described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). `scripts/`, `results/`, training and the call desk exist only on `main`.
+- The minimal demo: five screens, described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). `scripts/`, `results/`, training and the call desk are not in this code: they are at commit `4b29ad2` (12 Dec test scripts: `e8f7b1e`).
 - The transcript is for Ava's replies (`lucent/llm.py`) and the tickets (`lucent/tickets.py`) only, never for the emotion model, the matrix, the tone or the handoff, not even indirectly. `tests/test_matrix.py` checks the imports. Live calls and the Matrix screen share `lucent/matrix.py`.
 - The database is Postgres in Docker only. Keep the code small: no login, hardening or deployment.
 
 ## Since 10 Dec (`dev/soumil`)
 - Code is in `backend/` and `frontend/`; paths such as `lucent/` and `scripts/` mean `backend/lucent/`, `backend/scripts/`.
 - More docs exist in `docs/` (listed in [docs/README.md](docs/README.md)). The four above stay; restructure only after, and never by deleting content.
-- On `demo/soumil`, `backend/lucent/latch.py` is the only latch. On `main`, change it together with `frontend/src/lib/guard.ts`.
+- On `demo/soumil`, `backend/lucent/latch.py` is the only latch. The full call desk at commit `4b29ad2` has an older copy in `frontend/src/lib/guard.ts`.
 - Crying is being tested by the team: leave `CRY_CUT` and the tagger rule alone.

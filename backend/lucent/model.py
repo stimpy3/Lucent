@@ -2,7 +2,7 @@
 
     audio -> telephone line -> emotion2vec+ large (3 layers) -> our GRU, memory carried across the call
 
-Only what a live call needs. The training code is on `main` (backend/scripts/).
+Only what a live call needs. The training code is at commit 4b29ad2 (backend/scripts/).
 """
 import json
 import sys

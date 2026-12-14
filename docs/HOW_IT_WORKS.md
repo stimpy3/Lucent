@@ -3,7 +3,7 @@
 Read this first if you have been away. It explains the whole project in simple words, and holds every decision (labels, latch rules, training choices, metrics) and every training run.
 
 **Update 10 Dec (branch `dev/soumil`):** notes marked "10 Dec" say where something below has changed; section 15 lists what was built. The code now sits in `backend/` (so `lucent/latch.py` below is `backend/lucent/latch.py`), `frontend/` and `docs/`.
-**Update 13 Dec (branch `demo/soumil`):** the product was cut down to a small demo; section 16 says what changed. Scripts, saved results and the call desk named below are on `main`.
+**Update 13 Dec (branch `demo/soumil`):** the product was cut down to a small demo; section 16 says what changed. Scripts, saved results and the call desk named below are not in this code: wherever this file says `main`, it means the full version (commit `4b29ad2`, `main` before this demo was merged).
 Only 3 other docs: [DATASETS.md](DATASETS.md) (data, split, licences), [JUDGE_QA.md](JUDGE_QA.md) (judges' questions and the research behind them), [DEMO.md](DEMO.md) (demo rules and scripts). Last updated 8 Dec 2026.
 
 Research question: can borrower distress be detected from voice alone on noisy phone audio, with pressure provably blocked in code once it is detected?
@@ -162,7 +162,7 @@ So the safety bar (≥ 95% caught) is measured on distress that listeners can he
 
 - **Poor audio is skipped, like silence:** the model is not asked about it and it is not a bad window. Good audio resets the 10 s count; silence does not. 10 s is a starting value, to be tested.
 - "Blocked while it lasts" means pressure opens again after 3 calm, confident windows. **Open point:** the brief says no input may produce an escalation once distress or vulnerability is detected. For resigned, sudden calm and silence that is only fully true if they lock.
-- To make one of them lock: add it to `LOCKING_STATES` or `LOCKING_FLAGS` in `latch.py` **and**, on `main`, in `frontend/src/lib/guard.ts`. The next point is also about `main` only.
+- To make one of them lock: add it to `LOCKING_STATES` or `LOCKING_FLAGS` in `latch.py` **and**, in the full call desk (commit `4b29ad2`), in `frontend/src/lib/guard.ts`. The next point is about that version only.
 - The desk's copy of the latch (`guard.ts`) is held to `latch.py` by `backend/tests/test_latch_sync.py`: both get the same hand-written and 1,500 random calls and must give the same action, lock, reason and allowed actions.
 - A borrower marked vulnerable is never offered pressure, whatever they sound like.
 

@@ -22,7 +22,7 @@ How it works, in plain words:
 - A borrower recorded as vulnerable never gets an escalation, however calm they sound.
 - Any error inside the guard closes the latch (fail safe). `step` never raises.
 
-On `main` the call desk has a copy of these rules (frontend/src/lib/guard.ts): change both together there.
+The full call desk (commit 4b29ad2) has an older copy of these rules (frontend/src/lib/guard.ts).
 
 Thresholds are starting values; they are set on validation data (docs/ARCHITECTURE.md).
 Rules in plain English: docs/ARCHITECTURE.md.
@@ -49,7 +49,7 @@ STATES = ("calm", "stressed", "angry", "distressed", "resigned")
 RED_FLAGS = ("crying", "sudden_calm", "no_response")
 # What closes the latch by itself. "resigned", "sudden_calm" and "no_response" are left out on purpose
 # (10 Dec): they are detected and shown, and whether they lock is undecided. Add them here and in
-# (on `main`, in guard.ts too) to make them lock.
+# (in the full call desk, in guard.ts too) to make them lock.
 LOCKING_STATES = ("distressed",)
 LOCKING_FLAGS = ("crying",)
 

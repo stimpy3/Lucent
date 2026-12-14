@@ -1,5 +1,7 @@
 # Spec: Lucent minimal demo (V1, branch `demo/soumil`)
 
+**Note (14 Dec):** where this file says `main`, it means the full version (commit `4b29ad2`, `main` before this demo was merged).
+
 Status: **built 13 Dec** (approved the same day); see [Results](#results). Tasks: [tasks/plan.md](../tasks/plan.md).
 
 A cut-down version of the product on `main`. `main` keeps everything removed here, so parts can be brought back one at a time.

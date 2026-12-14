@@ -1,5 +1,7 @@
 # Implementation plan: Lucent minimal demo
 
+**Note (14 Dec):** where this file says `main`, it means the full version (commit `4b29ad2`, `main` before this demo was merged).
+
 Source spec: [docs/SPEC-demo.md](../docs/SPEC-demo.md). Tasks with their checks: [todo.md](todo.md).
 
 Status: part 1 (tasks 1–14) is built; real voices are still to be tried. Part 2, tickets (tasks 15–22), was approved on 13 Dec and is being built.

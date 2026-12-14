@@ -162,7 +162,7 @@ Rules for every licensed dataset: never put data or weights trained on licensed 
 
 | Dataset | Why not now |
 |---|---|
-| MSP-Podcast | Needs a signature from the college; too slow. Request after finals (draft email in `PLAN.md` on `main`). One signature can cover IEMOCAP too |
+| MSP-Podcast | Needs a signature from the college; too slow. Request after finals (draft email in `PLAN.md` at commit `4b29ad2`). One signature can cover IEMOCAP too |
 | IEMOCAP | College email and possibly a professor's signature, 3–5 days or more. Licence: internal research only, no commercial use, consult SAIL before publishing results |
 | CMU-MOSEI | Official toolkit shares processed features, not raw audio (dropped 5 Dec) |
 | IITKGP-SEHSC (Hindi, named in the brief) | Only "on request" from IIT Kharagpur authors; too slow |

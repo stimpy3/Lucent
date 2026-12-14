@@ -1,5 +1,7 @@
 # Tasks: Lucent minimal demo
 
+**Note (14 Dec):** where this file says `main`, it means the full version (commit `4b29ad2`, `main` before this demo was merged).
+
 Plan: [plan.md](plan.md). Spec: [docs/SPEC-demo.md](../docs/SPEC-demo.md).
 
 Sizes: S = 1–2 files, M = 3–5. Deleted files are not counted. "Checks pass" means `python -m pytest tests` in `backend/`, and `npm run typecheck` and `npm run build` in `frontend/`.

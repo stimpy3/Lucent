@@ -93,7 +93,7 @@ docker compose exec db psql -U lucent -c "select borrower_name, latched_at_s, la
 - [ ] Wi-Fi turned off once to prove `--offline` runs, including Ava's voice.
 - [ ] Old calls deleted (`docker compose down -v`, then `up -d`), then the backend restarted to bring the sample tickets back.
 
-The rest of this page is about the full version on `main`.
+The rest of this page is about the full version (commit `4b29ad2`, `main` before this demo was merged). None of it runs from this code.
 
 ## What the brief requires
 

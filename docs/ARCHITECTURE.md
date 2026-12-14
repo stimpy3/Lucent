@@ -1,6 +1,6 @@
 # Architecture
 
-How the demo on `demo/soumil` works. The full call desk is described in this file on `main`.
+How the demo on `demo/soumil` works. The full call desk is described in this file at commit `4b29ad2`.
 
 ```
 borrower's voice ─┬─ every second ─> telephone line ─> emotion2vec+ large ─> our GRU (remembers the call)
