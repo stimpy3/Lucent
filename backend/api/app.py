@@ -248,11 +248,22 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
             with sessions.lock:
                 s = sessions.get(call_id)
                 records = s.feed(body)
-            for r in records if s.saved else ():
-                store.second(call_id, r)
+            for r in records:
+                if "talk_over" in r:
+                    note(call_id, s, "sys", "Talked over Ava")
+                if s.saved:
+                    store.second(call_id, r)
             return {"records": records}
 
         return await asyncio.to_thread(work)
+
+    @app.post("/calls/{call_id}/interrupted")
+    def interrupted(call_id: str):
+        """The screen or the phone cut the agent off. It counts as talking over only if speech follows."""
+        with sessions.lock:
+            s = sessions.get(call_id)
+            s.call.interrupted(s.clock())
+        return {}
 
     @app.post("/calls/{call_id}/asked")
     def asked(call_id: str):

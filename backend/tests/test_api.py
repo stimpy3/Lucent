@@ -115,7 +115,7 @@ def test_a_server_error_does_not_send_its_details_to_the_browser():
 
 
 def test_the_matrix_screen_gets_its_rows_and_can_run_them(client):
-    assert len(client.get("/matrix").json()["tones"]) == 10
+    assert len(client.get("/matrix").json()["tones"]) == 11
     seconds = client.post("/matrix/run", json={"inputs": ["angry", "distressed", "distressed", "distressed"]}).json()["seconds"]
     assert [s["latched"] for s in seconds] == [False, False, False, True]
 
@@ -611,3 +611,44 @@ def test_no_latest_date_once_distress_has_been_heard(monkeypatch, distressed_s, 
     hear(c, call, det, distressed_s)
     answer = c.post(f"/calls/{call}/reply").json()
     assert answer["line"].startswith("The latest date I can offer is") == offered and not answer["latched"]
+
+
+# ---- talking over (docs/SPEC-barge-in.md) ----
+
+QUIET = np.zeros(2 * SR, "<f4").tobytes()
+
+
+def cut_in(client, call, seconds=2):
+    """The screen cut the agent off, then the borrower spoke for `seconds`, then paused."""
+    client.post(f"/calls/{call}/interrupted")
+    return send(client, call, audio(seconds) + QUIET).json()["records"]
+
+
+def test_two_talk_overs_close_pressure(client):
+    call = start(client, pushy=True)
+    assert "push for payment today" in send(client, call, audio(8) + QUIET).json()["records"][-3]["allowed"]
+    first = cut_in(client, call)
+    assert [r["talk_over"] for r in first if "talk_over" in r] == [1] and not any(r.get("easing") for r in first)
+    second = cut_in(client, call)
+    assert [r["talk_over"] for r in second if "talk_over" in r] == [2]
+    spoken = [r for r in second if r["speech"]]
+    assert spoken[-1]["easing"] and spoken[-1]["tone"]["id"] == "let_finish" and not spoken[-1]["latched"]
+    assert "push for payment today" not in spoken[-1]["allowed"]
+
+
+def test_a_cut_with_under_a_second_of_speech_does_not_count(client):
+    call = start(client)
+    send(client, call, audio(3) + QUIET)
+    records = cut_in(client, call, seconds=1) + send(client, call, audio(3)).json()["records"]      # 0.7 s of speech
+    assert not any("talk_over" in r or "easing" in r for r in records)
+
+
+def test_a_counted_talk_over_is_written_into_the_call(monkeypatch):
+    c, call, _ = live(monkeypatch, Hears("hello"))
+    cut_in(c, call)
+    lines = c.get(f"/calls/{call}/follow").json()["lines"]
+    assert [line["text"] for line in lines if line["speaker"] == "sys"] == ["Talked over Ava"]
+
+
+def test_an_interruption_on_an_unknown_call_is_an_error(client):
+    assert client.post("/calls/nope/interrupted").status_code == 404

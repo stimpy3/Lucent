@@ -101,7 +101,7 @@ class Talk:
 
     async def say(self, text, speed, final=False):
         """Speak one line. Until it ends the caller is not sent to the backend, but a caller who talks over an ordinary
-        line cuts it off. A final line (goodbye, hand-off) is always heard to the end."""
+        line cuts it off. A final line (the opening, goodbye, hand-off) is always heard to the end."""
         self.mute, self.cut_in = True, False
         self.talking = self.args.barge_in and not final
         self.ear.reset()
@@ -203,6 +203,10 @@ class Talk:
                     self.call.cut()
                     pieces, held = list(recent), sum(len(f) // 2 for f in recent)
                     recent.clear()
+                    try:
+                        await self.post("interrupted")
+                    except Exception as e:                              # the audio still goes; it just is not counted
+                        self.log(f"the interruption was not reported: {e}")
                 continue
             recent.clear()
             pieces.append(frame)
@@ -226,7 +230,7 @@ class Talk:
         self.id, self.handoff, self.speed = info["id"], info["handoff"], info["speed"]
         self.log(f"call {self.id} with {info['borrower']}")
         listener = asyncio.ensure_future(self.listen())
-        await self.say(info["greeting"], info["speed"])
+        await self.say(info["greeting"], info["speed"], final=True)        # it holds the recording notice: never cut
         await self.asked()
         hung_up = asyncio.ensure_future(self.call.hung_up.wait())
         while not self.finished.is_set() and not hung_up.done():

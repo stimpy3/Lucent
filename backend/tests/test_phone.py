@@ -160,3 +160,29 @@ def test_ava_can_ring_a_phone_that_logged_in():
     seen, closed = asyncio.run(run())
     seen = [m for m in seen if m != "SIP/2.0"]
     assert seen[:2] == ["INVITE", "ACK"] and "BYE" in seen and closed
+
+
+def test_the_phone_reports_that_ava_was_cut_off():
+    import asyncio
+    from types import SimpleNamespace
+
+    from phone.__main__ import Talk
+
+    async def run():
+        call = SimpleNamespace(rx=asyncio.Queue(), closed=False, cut=lambda: None)
+        args = SimpleNamespace(barge_in=True, barge_rms=900)
+        talk = Talk(call, None, args, lambda text: None, None)
+        posted = []
+
+        async def post(path, **kwargs):
+            posted.append(path)
+            talk.over = True            # one report is all this test needs
+
+        talk.post = post
+        talk.mute = talk.talking = True             # Ava is saying an ordinary line
+        for _ in range(20):                         # 0.4 s of a loud caller
+            call.rx.put_nowait(b"\x00\x20" * 160)
+        await asyncio.wait_for(talk.listen(), 5)
+        return posted
+
+    assert asyncio.run(run()) == ["interrupted"]

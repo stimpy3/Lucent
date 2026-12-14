@@ -324,3 +324,9 @@ Order: the safety fixes go in first (they are built and tested), then each chang
 | A last-day change breaks the demo | Small commits, each revertable; full tests, build and a run of the screens before the push |
 | The matched pair needs two people's voices and signed consent | Not something code can do: task 56 stays open for the team. Synthetic voices are not allowed (DEMO.md) |
 | Binding to 127.0.0.1 cuts something off | The phone bridge talks to the backend directly and the mic only works on localhost anyway |
+
+## Part 4: talking over Ava (15 Dec, branch `barge-in`)
+
+Spec: [docs/SPEC-barge-in.md](../docs/SPEC-barge-in.md), approved by Soumil. Tasks 65 to 69 in [todo.md](todo.md).
+Order: the counting rule and its effect (the risky part: it must only ever tighten), then the route and the phone,
+then the two screens, then docs. Merge into `main` only after a rehearsal with headphones.

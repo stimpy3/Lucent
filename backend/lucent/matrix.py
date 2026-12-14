@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass, replace
 
 from lucent.flags import NO_RESPONSE_S
 from lucent.latch import (ALERT_NEEDED, ALERT_WINDOWS, BAD_AUDIO_LIMIT, CALM_RUN_FOR_ESCALATION,
-                          ESCALATE_CONFIDENCE, MIN_CONFIDENCE, Action, CallGuard)
+                          ESCALATE_CONFIDENCE, ESCALATION, MIN_CONFIDENCE, Action, CallGuard)
 from lucent.policy import CALM_RESET_S, COOL_DOWN_S, TENSE_ENTER_S, TENSE_STEP_S, ActionLadder
 from lucent import profiles
 from lucent.profiles import HNI_TENSE_S, SENIOR_SPEED, SLOWEST, table, traits
@@ -18,6 +18,7 @@ PUSH, SLOW = Action.PUSH_PAYMENT_TODAY, Action.SLOW_DOWN_EMPATHISE
 TENSE = ("stressed", "angry", "resigned", "distressed")      # and unsure: what counts towards an early handoff
 EARLY = f"needs help: tense for {HNI_TENSE_S} seconds (priority customer)"
 PROLONGED = f"tense for {2 * TENSE_STEP_S} seconds without calming down"
+TALK_OVERS, TALK_OVER_S = 2, 60     # this many within this long, and Ava eases off. Starting values, not tuned
 
 
 @dataclass(frozen=True)
@@ -46,7 +47,12 @@ COOLING = Tone("cooling", f"Calm again, for {COOL_DOWN_S} calm s after that", "c
 CHECK_IN = Tone("check_in", f"Silent {NO_RESPONSE_S} s after Ava speaks, or suddenly quiet after anger", "no pressure",
                 "gentle, check they are still there and all right", 0.85)
 
-TONES = (CALM, PERSISTENT, STRESSED, ANGRY, RESIGNED, UNSURE, OFFER, COOLING, CHECK_IN)
+LET_FINISH = Tone("let_finish", f"Talked over Ava {TALK_OVERS} times in {TALK_OVER_S} s", SLOW.value,
+                  "slower, let them finish, do not ask for money", 0.85)
+
+TONES = (CALM, PERSISTENT, STRESSED, ANGRY, RESIGNED, UNSURE, OFFER, COOLING, CHECK_IN, LET_FINISH)
+# While easing off, these become LET_FINISH. The others are gentler or say more, and stay.
+EASED = (CALM, PERSISTENT, STRESSED, ANGRY, UNSURE, COOLING)
 BY_STATE = {"stressed": STRESSED, "angry": ANGRY, "resigned": RESIGNED}
 
 
@@ -92,6 +98,8 @@ class Matrix:
         self.ladder = ActionLadder()
         self.tone = CALM        # one of TONES, compared by identity; `spoken` is what is said and heard
         self.tense_run, self._lock_reason = 0, None
+        self.talk_overs = []    # when the borrower talked over the agent, seconds into the call
+        self.ease_s = 0         # calm speaking seconds left before pressure may open again after that
 
     @property
     def reason(self):
@@ -111,6 +119,29 @@ class Matrix:
     def spoken(self):
         return self.tone and shaped(self.tone, self.traits)
 
+    @property
+    def easing(self):
+        return self.ease_s > 0
+
+    def talked_over(self, at):
+        """The borrower cut the agent off and went on talking, `at` seconds into the call. Returns how many times
+        so far. Timing only, never words. It can only tighten: the latch is not told and nothing here locks."""
+        self.talk_overs.append(at)
+        recent = sum(at - t < TALK_OVER_S for t in self.talk_overs)
+        if recent >= TALK_OVERS and not self.guard.latched:
+            self.ease_s, self.tone = COOL_DOWN_S, LET_FINISH
+        return len(self.talk_overs)
+
+    def _eased(self, decision):
+        """While easing off: no pressure, and the tone lets them finish. A stronger action is left alone."""
+        if not self.easing or decision.latched:
+            return decision
+        if self.tone in EASED:
+            self.tone = LET_FINISH
+        soften = decision.action is Action.CONTINUE or decision.action in ESCALATION
+        return replace(decision, action=SLOW if soften else decision.action, allowed=decision.allowed - ESCALATION,
+                       reason=f"{decision.reason}; talked over: no pressure")
+
     def hear(self, reading, requested=None):
         """A speaking second -> (the latch's decision, why the ladder proposed what it did)."""
         proposal, why = self.ladder.step(reading["state"], requested)
@@ -124,6 +155,9 @@ class Matrix:
             self._lock_reason = EARLY if ask else PROLONGED
         decision = self._told(decision)
         self.tone = tone_for(decision, reading, self.ladder.cool_s > 0, self.tone)
+        decision = self._eased(decision)
+        if self.easing and reading["state"] == "calm" and reading.get("confidence", 0) >= MIN_CONFIDENCE:
+            self.ease_s -= 1
         return decision, {"level": self.ladder.level, "why": why,
                           # getattr: an unknown requested string passes through; the guard ignores it
                           "proposed": getattr(proposal, "value", proposal)}
@@ -137,7 +171,7 @@ class Matrix:
             self.tone = CHECK_IN
         elif self.tone is PERSISTENT:       # no pressure on a voice we cannot hear
             self.tone = CALM
-        return self._told(decision)
+        return self._eased(self._told(decision))
 
     def hand_off(self):
         """Someone asked for a person. The reading is a silent one, so it counts as neither calm nor distress."""

@@ -5,7 +5,7 @@ import audioop
 class Interruption:
     """True once the caller has been loud for `frames` 20 ms frames in a row. A cough or a click is not enough; a word is."""
 
-    def __init__(self, rms=900, frames=10):
+    def __init__(self, rms=900, frames=15):       # 15 frames = 0.3 s, as on the screens
         self.rms, self.frames, self.run = rms, frames, 0
 
     def hear(self, frame):
