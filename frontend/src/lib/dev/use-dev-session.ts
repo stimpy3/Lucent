@@ -223,7 +223,8 @@ export function useDevSession(listeners: Listeners = {}) {
   /** Stops or resumes listening. With `onCut`, speaking over Ava meanwhile resumes it and calls that. */
   const mute = useCallback((on: boolean, onCut?: () => void) => {
     muted.current = on;
-    cutting.current = on && onCut ? { loud: stopDetector(voice.current.level()), stop: onCut, held: [] } : null;
+    cutting.current =
+      on && onCut ? { loud: stopDetector(voice.current.level()), stop: onCut, held: [] } : null;
   }, []);
 
   return { running, engine, records, error, backlog, wave, start, stop, mute };

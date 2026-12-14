@@ -1194,31 +1194,31 @@ A small version that shows one idea: the voice alone changes the agent's tone, o
 | Test scripts | Point to `e8f7b1e` | Copying them into `demo/soumil` | Run here they would apply different rules and print different numbers |
 | Screens and the distress rule | The backend says whether distress was heard (`trace.latch.distress_heard`) | The screen working it out from the readings | One place for the rule, so the screen cannot drift from the latch |
 
-## 17. Next version: values to change (not in the demo)
+## 17. Next version: changes on `next-version` (not in the demo)
 
-Decided 15 Dec: the demo keeps every value as it is. These are changes to try afterwards, one at a time, each tested before it is kept. The new numbers are our judgement, informed by the sources in [JUDGE_QA.md](JUDGE_QA.md) Part 2b; none is a sourced setting. **None of them is built.** Never tune on the test split.
+Decided 15 Dec: the demo keeps every value as it is. These are changes to try afterwards, one at a time, each tested before it is kept. The new numbers are our judgement, informed by the sources in [JUDGE_QA.md](JUDGE_QA.md) Part 2b; none is a sourced setting. Rows marked **Built** are in the code on this branch (15 Dec) with automated tests; none has been tried on a real microphone, phone or Hindi call, so "check before keeping" still applies to every one. Never tune on the test split.
 
 ### Changes with a suggested value
 
 | Value | Demo now | Next version | Why | Where | Check before keeping |
 |---|---|---|---|---|---|
-| Audio kept before an interruption | 0.5 s (about 0.2 s before speech starts) | 0.6 s, or 0.8 s | Published lead-ins are 0.3 s (OpenAI) and 0.5 s (LiveKit) before speech | `KEPT_PIECES` 6 or 8 in `frontend/src/lib/dev/use-dev-session.ts`; `KEEP_FRAMES` 30 or 40 in `backend/phone/__main__.py` | First words are no longer clipped, and Ava's own voice does not get through |
-| Speed of the "persistent" tone | 1.1 | 1.0, with the firmness in the wording | No evidence that faster collecting helps | `PERSISTENT` in `backend/lucent/matrix.py` | Tests pass; listen to it |
-| Drop that counts as "sudden calm" | 8 dB | 4 to 5 dB | Irritated phone speech was about 4.3 dB above neutral (Laukka 2011) | `DROP_DB` in `backend/lucent/flags.py` | False flags on calm calls; it only blocks pressure |
-| Wait before Ava replies | about 0.9 to 1.8 s (from the code, not timed) | 0.6 to 0.8 s, only if calls feel slow | Published defaults are about 0.5 to 0.6 s. Cost: more cutting into pauses | Start the reply from the 0.5 s quiet run (`TURN_PAUSE_S`), not from a whole silent second | Time it first; count replies that cut the borrower off |
-| Second "are you there" line | Same line twice | Reword the second | Google's conversation design advises rephrasing | The silence prompt in `backend/api/app.py` | Listen to it |
+| Audio kept before an interruption | 0.5 s (about 0.2 s before speech starts) | **Built: 0.6 s.** Try 0.8 s if first words are still clipped | Published lead-ins are 0.3 s (OpenAI) and 0.5 s (LiveKit) before speech | `KEPT_PIECES` in `frontend/src/lib/dev/mic.ts`; `KEEP_FRAMES` in `backend/phone/__main__.py` | First words are no longer clipped, and Ava's own voice does not get through |
+| Speed of the "persistent" tone | 1.1 | **Built: 1.0** (the wording already asks her to be more persistent) | No evidence that faster collecting helps | `PERSISTENT` in `backend/lucent/matrix.py` | Tests pass; listen to it |
+| Drop that counts as "sudden calm" | 8 dB | **Built: 5 dB** | Irritated phone speech was about 4.3 dB above neutral (Laukka 2011) | `DROP_DB` in `backend/lucent/flags.py` | False flags on calm calls; it only blocks pressure |
+| Wait before Ava replies | about 0.9 to 1.8 s (from the code, not timed) | **Not built:** time it first. 0.6 to 0.8 s, only if calls feel slow | Published defaults are about 0.5 to 0.6 s. Cost: more cutting into pauses | Start the reply from the 0.5 s quiet run (`TURN_PAUSE_S`), not from a whole silent second | Time it first; count replies that cut the borrower off |
+| Second "are you there" line | Same line twice | **Built:** reworded | Google's conversation design advises rephrasing | The silence prompt in `backend/api/app.py` | Listen to it |
 
-Keep the interruption level (RMS 900) unless noise cuts Ava off; then raise it to 1000 or more.
+The default interruption level (RMS 900) now moves with the borrower's voice; see the microphone table below.
 
 ### Screen
 
 | Problem | Demo now | Next version | Where | Check before keeping |
 |---|---|---|---|---|
-| When Ava only thanks the borrower because pressure is closed, the Talk screen's call chart lights "Ask again" (seen 15 Dec, cosmetic) | No box for a thank-you | Add one, or light nothing | The call chart on the Talk screen | The chart matches what she said |
+| When Ava only thanks the borrower because pressure is closed, the Talk screen's call chart lights "Ask again" (seen 15 Dec, cosmetic) | No box for a thank-you | **Built:** nothing new lights | The call chart on the Talk screen | The chart matches what she said |
 
 ### Tests
 
-The tests of the current agent, matrix and talk-over rules are on `main` and here (`backend/tests/test_agent_rules.py`, `test_matrix_rules.py`, `test_barge_in.py`, `test_phone_barge.py`, `frontend/tests/`). The changes in this section have **no tests of their own**, since none is built: write or update the test with each change.
+Each built change has its own tests on this branch (`backend/tests/`, `frontend/tests/`). On 15 Dec: 621 backend and 14 browser tests passed. The values without a source (below), Sarvam's code-mix mode, the reply language mix and the measurements on real audio are not built: they need data or a decision.
 
 ### No source yet: set from data before changing
 
@@ -1233,23 +1233,21 @@ The tests of the current agent, matrix and talk-over rules are on `main` and her
 
 ### Mixed Hindi and English
 
-The demo's toggle sets the language Ava speaks and the hint sent to speech-to-text. It does not reach the voice analysis. A borrower can mix the two, but mixed-language calls are **not tested**. None of this is built.
+The demo's toggle sets the language Ava speaks and the hint sent to speech-to-text. It does not reach the voice analysis. A borrower can mix the two, but mixed-language calls are **not tested**.
 
 | Part | Demo now | Next version | Check before keeping |
 |---|---|---|---|
 | Speech-to-text (Sarvam) | `mode=transcribe` with `hi-IN` or `en-IN` (`backend/lucent/sarvam.py`) | Try Sarvam's [code-mix mode](https://docs.sarvam.ai/api/getting-started/models/saaras). Its pages disagree on whether `saaras:v3` is still the current model; check first | Mixed sentences are transcribed and sorted into the right reply type |
 | Ava's reply | The chosen language only | Decide whether she should answer in the same mix | Fixed lines and the voice still sound right |
-| Offline and phone | The local speech-to-text and the phone call are fixed to English (`backend/lucent/asr.py`, `backend/phone/__main__.py`) | Let both take the call's language | A Hindi call works on each |
+| Offline and phone | The local speech-to-text and the phone call are fixed to English (`backend/lucent/asr.py`, `backend/phone/__main__.py`) | **Built:** `python -m phone --lang hi` (the Mac's Lekha voice), and Whisper takes over in the call's language when Sarvam cannot be reached. The fully offline Ava still speaks English only. | A Hindi call works on each |
 | Voice analysis | Calm Hindi is often read as distressed; mixed speech not measured | Measure on calm mixed-language recordings | False handoffs on calm calls |
 
 ### A sensitive or loud microphone
 
 Tested 15 Dec on two computer-generated voices (`say`, one English, one Hindi), so it says nothing about real rooms. The same speech from 10 dB quieter to 10 dB louder than a normal level (-30 dBFS) scored the same: the encoder evens out the loudness of each window before it listens (`backend/lucent/model.py`). So an average-volume "yelling" rule is not needed for the model's reading. At 20 and 30 dB louder the audio clipped, was rejected as poor, and the call handed off after about 10 s. At 20 dB quieter the English take lost two seconds of speech and locked on 3 distressed or unsure seconds of 5.
 
-None of this is built.
-
 | Problem | Demo now | Next version | Check before keeping |
 |---|---|---|---|
-| Mic so loud it clips: a handoff the borrower did not cause | Poor audio is skipped; 10 s of it hands off | Warn "turn your mic down" at the start of a call that clips | The warning shows on a loud mic and not on a normal one; the 10 s handoff stays |
-| Barge-in level is fixed (RMS 900, browser 0.027), so noise on a sensitive mic could stop Ava | `stopDetector` in `frontend/src/lib/dev/mic.ts`, `Interruption` in `backend/phone/barge.py` | Set the level from the borrower's own speaking volume on this call | Noise does not stop her; a soft voice still does |
+| Mic so loud it clips: a handoff the borrower did not cause | Poor audio is skipped; 10 s of it hands off | **Built:** two clipped seconds in the first 10 show "mic too loud: turn it down" on Talk and Chats. | The warning shows on a loud mic and not on a normal one; the 10 s handoff stays |
+| Barge-in level is fixed (RMS 900, browser 0.027), so noise on a sensitive mic could stop Ava | `stopDetector` in `frontend/src/lib/dev/mic.ts`, `Interruption` in `backend/phone/barge.py` | **Built:** a third of the borrower's usual speaking level, between half and three times the old value. | Noise does not stop her; a soft voice still does |
 | Very quiet mic: seconds of speech missed | Quiet is judged against the call's noise floor, never below -55 dBFS | Measure on real quiet mics before changing anything | Speech seconds read against what was said |
