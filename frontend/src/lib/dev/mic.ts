@@ -90,19 +90,53 @@ export async function openFile(file: File) {
 
 /**
  * Returns a listener for 0.1 s pieces: true once they have been loud for 0.3 s in a row, so someone is talking
- * over Ava. A click is not enough. The level is the phone's (about -31 dBFS), a starting value, not tuned.
+ * over Ava. A click is not enough. The default level is the phone's (about -31 dBFS); speakingLevel() moves it to
+ * the borrower's voice. Starting values, not tuned.
  */
 export function stopDetector(level = 0.027, pieces = 3) {
   let run = 0;
   return (chunk: Float32Array) => {
-    const power = chunk.reduce((sum, v) => sum + v * v, 0) / chunk.length;
-    run = Math.sqrt(power) >= level ? run + 1 : 0;
+    run = loudness(chunk) >= level ? run + 1 : 0;
     return run >= pieces;
   };
 }
 
 /** Tenths of a second kept while Ava speaks, so talking over her loses no first word. */
 export const KEPT_PIECES = 6;
+
+/** How loud a 0.1 s piece is (RMS, 1 = full scale). */
+function loudness(chunk: Float32Array) {
+  return Math.sqrt(chunk.reduce((sum, v) => sum + v * v, 0) / chunk.length);
+}
+
+/**
+ * Sets the level that counts as talking over Ava from how loud this borrower speaks on this call: a third of
+ * their usual speaking level (about 10 dB under it), never below half the default or above three times it. Until
+ * a second of speech has been heard, the default.
+ */
+export function speakingLevel(base = 0.027) {
+  const heard: number[] = [];
+  return {
+    /** A piece from while the borrower is being listened to. */
+    learn(chunk: Float32Array) {
+      const level = loudness(chunk);
+      if (level < base / 2) return;
+      heard.push(level);
+      if (heard.length > 300) heard.shift(); // the last 30 s of sound
+    },
+    level() {
+      if (heard.length < 10) return base;
+      const sorted = [...heard].sort((a, b) => a - b);
+      const usual = sorted[Math.floor(0.75 * (sorted.length - 1))];
+      return Math.min(Math.max(usual / 3, base / 2), base * 3);
+    },
+  };
+}
+
+/** True when the mic clipped in two or more of the first 10 seconds: it is turned up too high. */
+export function clipsAtStart(records: { t: number; audio_problem?: string }[]) {
+  return records.filter((r) => r.t <= 10 && r.audio_problem === 'clipped').length >= 2;
+}
 
 export function concat(chunks: Float32Array[]) {
   const out = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));

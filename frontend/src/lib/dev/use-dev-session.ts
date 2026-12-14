@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { API } from '@/config';
 import { post } from '@/lib/api';
 import type { Ticket } from '@/lib/tickets';
-import { concat, KEPT_PIECES, openFile, openMic, SAMPLE_RATE, stopDetector } from './mic';
+import { concat, KEPT_PIECES, openFile, openMic, SAMPLE_RATE, speakingLevel, stopDetector } from './mic';
 import type { CallInfo, DevEngine, DevRecord } from './types';
 
 const SEND_SAMPLES = SAMPLE_RATE / 2;
@@ -45,6 +45,8 @@ export function useDevSession(listeners: Listeners = {}) {
   const close = useRef<(() => void) | null>(null);
   /** Nothing is analysed while the agent speaks, so its voice is never read as the borrower's. */
   const muted = useRef(false);
+  /** How loud this call's borrower speaks, which sets what counts as talking over Ava. */
+  const voice = useRef(speakingLevel());
   /** Set while Ava says a line that may be cut off. */
   const cutting = useRef<{
     loud: (chunk: Float32Array) => boolean;
@@ -92,6 +94,7 @@ export function useDevSession(listeners: Listeners = {}) {
       void stop();
       const id = run.current;
       muted.current = startMuted;
+      voice.current = speakingLevel();
       setRunning(true);
       setError(null);
       setRecords([]);
@@ -151,7 +154,10 @@ export function useDevSession(listeners: Listeners = {}) {
         buffer.copyWithin(0, chunk.length);
         buffer.set(chunk, buffer.length - chunk.length);
         if (!ready) return;
-        if (!muted.current) return queue([chunk]);
+        if (!muted.current) {
+          voice.current.learn(chunk);
+          return queue([chunk]);
+        }
         const cut = cutting.current;
         if (!cut) return;
         cut.held = [...cut.held.slice(1 - KEPT_PIECES), chunk];
@@ -217,7 +223,7 @@ export function useDevSession(listeners: Listeners = {}) {
   /** Stops or resumes listening. With `onCut`, speaking over Ava meanwhile resumes it and calls that. */
   const mute = useCallback((on: boolean, onCut?: () => void) => {
     muted.current = on;
-    cutting.current = on && onCut ? { loud: stopDetector(), stop: onCut, held: [] } : null;
+    cutting.current = on && onCut ? { loud: stopDetector(voice.current.level()), stop: onCut, held: [] } : null;
   }, []);
 
   return { running, engine, records, error, backlog, wave, start, stop, mute };

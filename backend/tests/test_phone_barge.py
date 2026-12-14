@@ -227,3 +227,59 @@ def test_the_phone_sends_nothing_while_ava_speaks_and_nobody_talks_over():
 
 def test_six_tenths_of_a_second_are_kept_before_a_cut_as_on_the_screens():
     assert phone.KEEP_FRAMES == 30          # 20 ms frames
+
+
+def level(sample):
+    return np.full(160, sample, "<i2").tobytes()
+
+
+def after_speaking_at(sample):
+    ear = Interruption(rms=900, frames=1)
+    for _ in range(100):
+        ear.learn(level(sample))
+    ear.reset()
+    return ear
+
+
+def test_on_a_loud_line_noise_no_longer_stops_her():
+    assert Interruption(frames=1).hear(level(1500))
+    ear = after_speaking_at(9000)
+    assert not ear.hear(level(1500)) and ear.hear(level(9000))
+
+
+def test_a_soft_caller_still_stops_her():
+    assert not Interruption(frames=1).hear(level(700))
+    assert after_speaking_at(700).hear(level(700))
+
+
+@pytest.mark.parametrize("speaking, rms", [(500, 450), (3000, 1000), (20000, 2700)])
+def test_the_level_follows_the_voice_within_limits(speaking, rms):
+    assert after_speaking_at(speaking).rms == rms
+
+
+def test_less_than_a_second_of_speech_keeps_the_default():
+    ear = Interruption()
+    for _ in range(49):
+        ear.learn(level(9000))
+    ear.reset()
+    assert ear.rms == 900
+
+
+def test_the_call_learns_the_callers_voice_while_it_listens():
+    async def go():
+        line = Line()
+        talk = phone.Talk(line, None, SimpleNamespace(barge_in=True, barge_rms=900), lambda text: None, None)
+
+        async def post(path, **kwargs):
+            return {"records": []}
+        talk.post = post
+        listening = asyncio.ensure_future(talk.listen())
+        for _ in range(60):
+            line.rx.put_nowait(level(9000))
+        while not line.rx.empty():
+            await asyncio.sleep(0.01)
+        talk.over = True
+        await listening
+        talk.ear.reset()
+        assert talk.ear.rms == 2700
+    asyncio.run(go())

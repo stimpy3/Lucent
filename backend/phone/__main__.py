@@ -209,6 +209,7 @@ class Talk:
                         self.log(f"the interruption was not reported: {e}")
                 continue
             recent.clear()
+            self.ear.learn(frame)
             pieces.append(frame)
             held += len(frame) // 2
             if held < SEND_S * 8000:

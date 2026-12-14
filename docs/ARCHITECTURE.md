@@ -158,7 +158,7 @@ Limits: the reply model is small, so its wording does not always match the tone,
 
 ## Talking over Ava
 
-- While Ava says an ordinary line, 0.3 s of speech on the mic stops her; the 0.6 s before is kept, so no first word is lost. The opening (it carries the recording notice), the handoff and goodbyes are never cut. A switch on Talk and Chats turns this off; use headphones, or she hears herself. Otherwise nothing is analysed while she speaks.
+- While Ava says an ordinary line, 0.3 s of speech on the mic stops her (the level follows how loud this borrower speaks, between half and three times a default); the 0.6 s before is kept, so no first word is lost. The opening (it carries the recording notice), the handoff and goodbyes are never cut. A switch on Talk and Chats turns this off; use headphones, or she hears herself. Otherwise nothing is analysed while she speaks.
 - The screen or phone only reports the cut (`POST /calls/{id}/interrupted`). The backend counts it as a talk-over if 1 s or more of speech follows within 3 s. Timing and loudness only, never words.
 - **Two talk-overs within 60 s** of each other: the tone becomes "let them finish" (no asking for money; a resigned, offer or check-in tone stays) and pressure closes until 60 calm speaking seconds after the latest one. It never locks or hands off, never changes a voice score or the credibility score, and never allows anything that was not allowed without it (tested over random calls).
 - The values are untuned starting points. Spec: [SPEC-barge-in.md](SPEC-barge-in.md).

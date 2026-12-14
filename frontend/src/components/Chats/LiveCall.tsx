@@ -13,6 +13,7 @@ import { cn } from '@/lib/cn';
 import type { Borrower } from '@/lib/borrowers';
 import type { DevRecord, Tone } from '@/lib/dev/types';
 import { useDevSession } from '@/lib/dev/use-dev-session';
+import { clipsAtStart } from '@/lib/dev/mic';
 import { hush, speak } from '@/lib/speak';
 import type { Ticket } from '@/lib/tickets';
 import { BACKUP, HandoffPopup } from './HandoffPopup';
@@ -376,6 +377,7 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
                 {PHASES[phase]}
               </Tag>
               {phase === 'saved' && locked && <Tag tone="alert">Handed to a person</Tag>}
+              {live && clipsAtStart(session.records) && <Tag tone="alert">mic too loud: turn it down</Tag>}
               <span className="mr-auto" />
               {live ? (
                 <>

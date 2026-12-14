@@ -14,6 +14,7 @@ import { StateTag } from '@/components/ui/StateTag/StateTag';
 import { Tag } from '@/components/ui/Tag/Tag';
 import { post } from '@/lib/api';
 import { useDevSession } from '@/lib/dev/use-dev-session';
+import { clipsAtStart } from '@/lib/dev/mic';
 import type { CallInfo } from '@/lib/dev/types';
 import { hush, speak } from '@/lib/speak';
 
@@ -288,6 +289,7 @@ export function TalkPage() {
           {evading && <Tag>possibly evading</Tag>}
           {talkedOver && <Tag>talked over Ava: {talkedOver}</Tag>}
           {easing && <Tag>talked over: no pressure</Tag>}
+          {clipsAtStart(records) && <Tag tone="alert">mic too loud: turn it down</Tag>}
           {backlog > 2 && <Tag tone="alert">{backlog.toFixed(0)} s behind</Tag>}
           {engine && !engine.recognizer && <Tag tone="alert">speech recognition is off</Tag>}
         </p>
