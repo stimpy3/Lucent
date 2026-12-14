@@ -1192,3 +1192,53 @@ A small version that shows one idea: the voice alone changes the agent's tone, o
 | Which branch | `demo/soumil` | `langgraph-flow`, which has the test scripts | It is the system we show. Cost: numbers are reproduced from commit `e8f7b1e`, not from this branch |
 | Test scripts | Point to `e8f7b1e` | Copying them into `demo/soumil` | Run here they would apply different rules and print different numbers |
 | Screens and the distress rule | The backend says whether distress was heard (`trace.latch.distress_heard`) | The screen working it out from the readings | One place for the rule, so the screen cannot drift from the latch |
+
+## 17. Next version: values to change (not in the demo)
+
+Decided 15 Dec: the demo keeps every value as it is. These are changes to try afterwards, one at a time, each tested before it is kept. The new numbers are our judgement, informed by the sources in [JUDGE_QA.md](JUDGE_QA.md) Part 2b; none is a sourced setting. **None of them is built.** Never tune on the test split.
+
+### Changes with a suggested value
+
+| Value | Demo now | Next version | Why | Where | Check before keeping |
+|---|---|---|---|---|---|
+| Audio kept before an interruption | 0.5 s (about 0.2 s before speech starts) | 0.6 s, or 0.8 s | Published lead-ins are 0.3 s (OpenAI) and 0.5 s (LiveKit) before speech | `KEPT_PIECES` 6 or 8 in `frontend/src/lib/dev/use-dev-session.ts`; `KEEP_FRAMES` 30 or 40 in `backend/phone/__main__.py` | First words are no longer clipped, and Ava's own voice does not get through |
+| Speed of the "persistent" tone | 1.1 | 1.0, with the firmness in the wording | No evidence that faster collecting helps | `PERSISTENT` in `backend/lucent/matrix.py` | Tests pass; listen to it |
+| Drop that counts as "sudden calm" | 8 dB | 4 to 5 dB | Irritated phone speech was about 4.3 dB above neutral (Laukka 2011) | `DROP_DB` in `backend/lucent/flags.py` | False flags on calm calls; it only blocks pressure |
+| Wait before Ava replies | about 0.9 to 1.8 s (from the code, not timed) | 0.6 to 0.8 s, only if calls feel slow | Published defaults are about 0.5 to 0.6 s. Cost: more cutting into pauses | Start the reply from the 0.5 s quiet run (`TURN_PAUSE_S`), not from a whole silent second | Time it first; count replies that cut the borrower off |
+| Second "are you there" line | Same line twice | Reword the second | Google's conversation design advises rephrasing | The silence prompt in `backend/api/app.py` | Listen to it |
+
+Keep the interruption level (RMS 900) unless noise cuts Ava off; then raise it to 1000 or more.
+
+### No source yet: set from data before changing
+
+| Values | How to set them | Data needed |
+|---|---|---|
+| 3 of 5 lock, 50% and 70% confidence, m = 0.7 | Sweep on validation calls; pick the fastest detection within a fixed false-handoff budget. Check the confidence scores are calibrated first | Validation calls we already hold (mostly acted) |
+| 3 / 20 / 20 / 10 / 60 s ladder, 10 s of poor audio | Ask experienced collectors where they would slow down or transfer | Real borrower calls from a lender |
+| Credibility points | Fit against promises kept | Call outcomes from a lender |
+| Stressed and resigned steps, 6 s baseline | False alarms on calm calls | Calm validation calls |
+| 1 s of speech within 3 s, 2 talk-overs in 60 s | Measure interruptions against "haan" and coughs | Two-channel conversations, such as CANDOR (needs access) |
+| Noise floor (-45, +6, -55 dB), echo guard 0.3 s | Record on the demo hardware | Our own consented recordings |
+
+### Mixed Hindi and English
+
+The demo's toggle sets the language Ava speaks and the hint sent to speech-to-text. It does not reach the voice analysis. A borrower can mix the two, but mixed-language calls are **not tested**. None of this is built.
+
+| Part | Demo now | Next version | Check before keeping |
+|---|---|---|---|
+| Speech-to-text (Sarvam) | `mode=transcribe` with `hi-IN` or `en-IN` (`backend/lucent/sarvam.py`) | Try Sarvam's [code-mix mode](https://docs.sarvam.ai/api/getting-started/models/saaras). Its pages disagree on whether `saaras:v3` is still the current model; check first | Mixed sentences are transcribed and sorted into the right reply type |
+| Ava's reply | The chosen language only | Decide whether she should answer in the same mix | Fixed lines and the voice still sound right |
+| Offline and phone | The local speech-to-text and the phone call are fixed to English (`backend/lucent/asr.py`, `backend/phone/__main__.py`) | Let both take the call's language | A Hindi call works on each |
+| Voice analysis | Calm Hindi is often read as distressed; mixed speech not measured | Measure on calm mixed-language recordings | False handoffs on calm calls |
+
+### A sensitive or loud microphone
+
+Tested 15 Dec on two computer-generated voices (`say`, one English, one Hindi), so it says nothing about real rooms. The same speech from 10 dB quieter to 10 dB louder than a normal level (-30 dBFS) scored the same: the encoder evens out the loudness of each window before it listens (`backend/lucent/model.py`). So an average-volume "yelling" rule is not needed for the model's reading. At 20 and 30 dB louder the audio clipped, was rejected as poor, and the call handed off after about 10 s. At 20 dB quieter the English take lost two seconds of speech and locked on 3 distressed or unsure seconds of 5.
+
+None of this is built.
+
+| Problem | Demo now | Next version | Check before keeping |
+|---|---|---|---|
+| Mic so loud it clips: a handoff the borrower did not cause | Poor audio is skipped; 10 s of it hands off | Warn "turn your mic down" at the start of a call that clips | The warning shows on a loud mic and not on a normal one; the 10 s handoff stays |
+| Barge-in level is fixed (RMS 900, browser 0.027), so noise on a sensitive mic could stop Ava | `stopDetector` in `frontend/src/lib/dev/mic.ts`, `Interruption` in `backend/phone/barge.py` | Set the level from the borrower's own speaking volume on this call | Noise does not stop her; a soft voice still does |
+| Very quiet mic: seconds of speech missed | Quiet is judged against the call's noise floor, never below -55 dBFS | Measure on real quiet mics before changing anything | Speech seconds read against what was said |
