@@ -43,6 +43,51 @@ export async function openMic(onChunk: (chunk: Float32Array) => void) {
   return close;
 }
 
+/**
+ * Opens an audio file. `play` sounds it aloud and hands it over as the microphone would: 16 kHz mono, 0.1 s
+ * pieces, in real time. `onEnd` comes after the file and 2 s of silence, which closes the last turn.
+ * `close` stops it, played or not.
+ */
+export async function openFile(file: File) {
+  const context = new AudioContext({ sampleRate: SAMPLE_RATE });
+  let audio: AudioBuffer;
+  try {
+    audio = await context.decodeAudioData(await file.arrayBuffer());
+  } catch {
+    void context.close();
+    throw new Error(`${file.name} is not an audio file the browser can read`);
+  }
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const close = () => {
+    clearInterval(timer);
+    void context.close();
+  };
+  const play = (onChunk: (chunk: Float32Array) => void, onEnd: () => void) => {
+    const samples = new Float32Array(audio.length + 2 * SAMPLE_RATE);
+    for (let c = 0; c < audio.numberOfChannels; c++) {
+      const channel = audio.getChannelData(c);
+      for (let i = 0; i < channel.length; i++) samples[i] += channel[i] / audio.numberOfChannels;
+    }
+    const player = context.createBufferSource();
+    player.buffer = audio;
+    player.connect(context.destination);
+    player.start();
+    void context.resume();
+    const began = context.currentTime;
+    const piece = SAMPLE_RATE / 10;
+    let at = 0;
+    timer = setInterval(() => {
+      const due = Math.min((context.currentTime - began) * SAMPLE_RATE, samples.length);
+      for (; at + piece <= due; at += piece) onChunk(samples.slice(at, at + piece));
+      if (at + piece > samples.length) {
+        clearInterval(timer);
+        onEnd();
+      }
+    }, 100);
+  };
+  return { play, close };
+}
+
 export function concat(chunks: Float32Array[]) {
   const out = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
   let at = 0;

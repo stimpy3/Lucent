@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { API } from '@/config';
 import { post } from '@/lib/api';
 import type { Ticket } from '@/lib/tickets';
-import { concat, openMic, SAMPLE_RATE } from './mic';
+import { concat, openFile, openMic, SAMPLE_RATE } from './mic';
 import type { CallInfo, DevEngine, DevRecord } from './types';
 
 const SEND_SAMPLES = SAMPLE_RATE / 2;
@@ -33,7 +33,7 @@ interface Listeners {
   onLost?: () => void;
 }
 
-/** Microphone in, per-second pipeline records out. Used by Dev and by the live call. */
+/** Microphone (or, on Dev, a recorded file) in, per-second pipeline records out. Used by Dev and by the live call. */
 export function useDevSession(listeners: Listeners = {}) {
   const [running, setRunning] = useState(false);
   const [engine, setEngine] = useState<DevEngine | null>(null);
@@ -82,7 +82,7 @@ export function useDevSession(listeners: Listeners = {}) {
   }, [stop]);
 
   const start = useCallback(
-    async (options: CallOptions, startMuted = false): Promise<CallInfo | null> => {
+    async (options: CallOptions, startMuted = false, file?: File): Promise<CallInfo | null> => {
       void stop();
       const id = run.current;
       muted.current = startMuted;
@@ -97,9 +97,15 @@ export function useDevSession(listeners: Listeners = {}) {
       let queued = 0;
       let sending = false;
       let ready = false;
+      /** A file has been played to its end: the call stops once its audio is sent. */
+      let played = false;
 
       const send = async () => {
-        if (id !== run.current || sending || !ready || queued < SEND_SAMPLES) return;
+        if (id !== run.current || sending || !ready) return;
+        if (queued < SEND_SAMPLES) {
+          if (played) void stop();
+          return;
+        }
         sending = true;
         const all = concat(pending);
         const rest = all.slice(MAX_SEND_SAMPLES);
@@ -126,25 +132,38 @@ export function useDevSession(listeners: Listeners = {}) {
         void send();
       };
 
+      const hear = (chunk: Float32Array) => {
+        const buffer = wave.current;
+        buffer.copyWithin(0, chunk.length);
+        buffer.set(chunk, buffer.length - chunk.length);
+        if (!ready || muted.current) return;
+        pending.push(chunk);
+        queued += chunk.length;
+        void send();
+      };
+
+      /** A file starts only once the call exists, so none of it is lost. */
+      let take: Awaited<ReturnType<typeof openFile>> | null = null;
       try {
-        const closeMic = await openMic((chunk) => {
-          const buffer = wave.current;
-          buffer.copyWithin(0, chunk.length);
-          buffer.set(chunk, buffer.length - chunk.length);
-          if (!ready || muted.current) return;
-          pending.push(chunk);
-          queued += chunk.length;
-          void send();
-        });
-        if (id !== run.current) {
-          closeMic();
-          return null;
+        if (file) {
+          take = await openFile(file);
+          if (id !== run.current) {
+            take.close();
+            return null;
+          }
+          close.current = take.close;
+        } else {
+          const closeMic = await openMic(hear);
+          if (id !== run.current) {
+            closeMic();
+            return null;
+          }
+          close.current = closeMic;
         }
-        close.current = closeMic;
       } catch (e) {
         if (id !== run.current) return null;
         setRunning(false);
-        setError(`No microphone: ${(e as Error).message}`);
+        setError(file ? (e as Error).message : `No microphone: ${(e as Error).message}`);
         return null;
       }
 
@@ -157,9 +176,16 @@ export function useDevSession(listeners: Listeners = {}) {
         callId.current = info.id;
         setEngine(info);
         ready = true;
+        take?.play(hear, () => {
+          played = true;
+          if (ready) void send();
+          else void stop(); // the backend went away during the take
+        });
         return info;
       } catch (e) {
-        if (id === run.current) setError((e as Error).message);
+        if (id !== run.current) return null;
+        setError((e as Error).message);
+        if (file) void stop();
         return null;
       }
     },

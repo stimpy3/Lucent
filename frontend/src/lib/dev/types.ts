@@ -61,7 +61,13 @@ export interface DevTrace {
   p_scaled?: number[];
   m?: number;
   turn_so_far: State[];
-  latch: { recent_bad: boolean[]; calm_run: number; latched: boolean; reason: string };
+  latch: {
+    recent_bad: boolean[];
+    calm_run: number;
+    distress_heard: boolean;
+    latched: boolean;
+    reason: string;
+  };
 }
 
 export interface DevRecord {
