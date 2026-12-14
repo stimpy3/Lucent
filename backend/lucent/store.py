@@ -17,7 +17,7 @@ from psycopg.types.json import Jsonb
 from lucent.profiles import BORROWERS, Borrower
 from lucent.tickets import samples
 
-URL = os.environ.get("DATABASE_URL", "postgresql://lucent:lucent@127.0.0.1:5433/lucent")
+URL = os.environ.get("DATABASE_URL", "postgresql://lucent:lucent@127.0.0.1:5434/lucent")
 BORROWER_SQL = Path(__file__).parent.parent / "db/borrower.sql"
 STATES = ("calm", "stressed", "angry", "distressed", "resigned")
 log = logging.getLogger("lucent")
@@ -86,7 +86,7 @@ class Store:
                 return call and {**call, "lines": db.execute(
                     "select at_s, speaker, text from transcript_line where call_id = %s order by line_id",
                     (call["call_id"],)).fetchall(), "ticket": db.execute(
-                    "select t.*, e.what = 'made' as new from ticket_event e join ticket t using (number) "
+                    "select t.*, e.what = 'made' as new, e.report from ticket_event e join ticket t using (number) "
                     "where e.call_id = %s order by e.event_id desc limit 1", (call["call_id"],)).fetchone()}
         except psycopg.Error as e:
             log.warning("no saved call: %s", str(e).splitlines()[0])
@@ -98,6 +98,7 @@ class Store:
         """Makes the table if it is not there and writes the made-up borrowers. Calls and tickets stay."""
         def work(db):
             db.execute(BORROWER_SQL.read_text())
+            db.execute("alter table ticket_event add column if not exists report jsonb")   # databases made before 14 Dec
             for b in BORROWERS:
                 row = {**asdict(b), "history": Jsonb(b.history)}
                 keep = ", ".join(f"{c} = excluded.{c}" for c in row if c != "borrower_id")
@@ -116,7 +117,7 @@ class Store:
 
     # ---- tickets ----
 
-    def ticket(self, call_id, borrower, amount, kind, words, state, person, close_by):
+    def ticket(self, call_id, borrower, amount, kind, words, state, person, close_by, report=None):
         """Updates the borrower's open ticket of this type, or makes one. Returns it, with "new", or None if it
         could not be saved. Once a ticket needs a person it stays so until it is closed."""
         row = {"borrower_name": borrower, "type": kind, "amount": amount, "words": words, "state": state,
@@ -134,7 +135,8 @@ class Store:
             else:
                 saved = self._insert(db, "ticket", row)
             self._insert(db, "ticket_event", {"number": saved["number"], "call_id": call_id, "words": words,
-                                              "what": "updated" if old else "made", "close_by": row["close_by"]})
+                                              "what": "updated" if old else "made", "close_by": row["close_by"],
+                                              "report": Jsonb(report or {})})
             return {**saved, "new": not old}
         return self._submit(work).result()
 
@@ -159,7 +161,7 @@ class Store:
         """Every ticket with its history, the soonest to close first, or None if the database is stopped."""
         def work(db):
             rows = {t["number"]: {**t, "events": []} for t in db.execute("select * from ticket order by close_by")}
-            for event in db.execute("select number, call_id, at, what, words, close_by, latch_reason as reason "
+            for event in db.execute("select number, call_id, at, what, words, close_by, report, latch_reason as reason "
                                     "from ticket_event left join call using (call_id) order by event_id"):
                 rows[event.pop("number")]["events"].append(event)
             return list(rows.values())

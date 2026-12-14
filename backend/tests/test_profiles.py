@@ -1,6 +1,8 @@
 """The made-up borrowers (lucent/profiles.py)."""
 from dataclasses import replace
 
+import pytest
+
 from lucent import profiles
 from lucent.profiles import BORROWERS, traits
 
@@ -27,3 +29,9 @@ def test_seeding_twice_keeps_three_borrowers(store):
     store.seed_borrowers()
     store.seed_borrowers()
     assert store.borrowers() == list(BORROWERS)
+
+
+@pytest.fixture(autouse=True)
+def hni_on(monkeypatch):
+    """The HNI rules are switched off in the demo (14 Dec); these tests keep them working."""
+    monkeypatch.setattr("lucent.profiles.HNI_ON", True)

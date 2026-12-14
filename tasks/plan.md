@@ -243,3 +243,42 @@ One after the other: they share `api/app.py`, `matrix.py` and `LiveCall.tsx`.
 | Priya is handed off for speaking normally, as a neutral voice often reads as angry | High | Task 40 comes late and can be left out. Raise the 5 seconds if a real voice shows it |
 | The small model repeats a borrower's history or hardship aloud | Medium | Notes are written as instructions, not facts about the person. Task 37 reads 10 replies for each |
 | The early handoff reaches the screen with the wrong reason | Medium | Task 40 tests the reason in the record, the reply, the saved call and the ticket |
+
+# Part 6: a real phone call
+
+Built and tried on 13 Dec. Tasks: [todo.md](todo.md#part-6-a-real-phone-call).
+
+## The problem
+
+One laptop was the microphone and the speaker, so Ava's voice would have been scored as the borrower's emotion. The browser call ignores the mic while Ava speaks, which makes it turn by turn, with no interrupting, and it does not look like a phone call.
+
+## What was built
+
+An iPhone running Linphone calls the laptop over the same Wi-Fi. A small SIP phone in `backend/phone/` answers, and runs the call through the same backend routes the Chats page uses. Ava speaks with Kokoro, down the line. The caller can talk over her. The Chats page shows the call live.
+
+## Decisions
+
+- **Our own SIP code, not a phone server.** Asterisk is not in Homebrew. `pyVoIP` was tried first and dropped: it cuts the audio to 8 bits, which is too coarse for the quiet-speech checks, and it loses timing. `phone/sip.py` is about 200 lines: one call at a time, G.711 mu-law, 20 ms packets, 16-bit audio.
+- **The same routes as the browser.** The bridge posts audio to `/calls/{id}/audio`, asks `/reply` after a pause, and uses `/handoff` and `/stop`. The latch and the matrix are not edited.
+- **No Twilio, no Edesy.** Twilio's trial blocks `<Stream>` (its voice trial page lists it among the blocked verbs), and Edesy needs KYC and a rented number. A real number stays a slide.
+- **Follow, not drive.** The Chats page only reads the call (`GET /calls/phone`, `GET /calls/{id}/follow`). The bridge is the only thing that talks to the call.
+- **Kokoro in its own process**, in `.venv-tts` as for the earlier voice clips, kept loaded. The Mac's `say` voice is the fallback.
+- **The caller can interrupt any ordinary line**, not the goodbye or the hand-off line.
+
+## Order
+
+```
+44 SIP phone ─> 45 call loop ─> 46 follow on Chats ─> 47 interrupt ─> 48 Kokoro ─> 49 calls to each borrower (open)
+```
+
+## Risks
+
+| Risk | Impact | What we do |
+|---|---|---|
+| The phone line (8 kHz) makes a calm voice read as distressed, and the latch locks for no reason | High | Not measured. Make 5 or 6 calm calls and count the locks before the finals. Thresholds are not changed without asking |
+| The phone on speaker leaks Ava back in and cuts her off | Medium | Use the earpiece, or raise `--barge-rms`, or `--no-barge-in` |
+| Whisper `base` mishears numbers on a phone line ("34 December") | Low | The ticket dates come from the backend's rules, not the transcript. `--asr small` is slower and better |
+| Venue Wi-Fi blocks device-to-device traffic | High | Use the phone's hotspot for both. Test it before the finals |
+| Linphone offers encrypted audio and hangs up on our plain answer | Medium | Set media encryption to None in Linphone (it is a setting, and it cost an hour) |
+| Anyone on the network can call the laptop: there is no login check | Medium | A trusted network only |
+| Another Postgres on this Mac uses 5433 | Low | The database is on 5434 |

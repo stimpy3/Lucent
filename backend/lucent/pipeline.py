@@ -22,6 +22,7 @@ from lucent.brief_states import BriefStates
 from lucent.flags import RedFlags, poor_audio
 from lucent.matrix import Matrix
 from lucent.model import MODEL_STATES, SR, Detector, phone_line, rounded
+from lucent.tagger import SHOW_CUTS
 
 UPDATE_S = 1.0          # one reading per second
 CONTEXT_S = 3.0         # what the model sees each time
@@ -32,6 +33,9 @@ SILENCE_DBFS = -45.0    # first 3 s of a call: a 0.1 s frame quieter than this i
 FLOOR_MARGIN_DB = 6.0   # after that: quiet = within 6 dB of the call's noise floor (its quietest 10% of frames)
 MIN_VOICE_DBFS = -55.0  # never counted as voice below this, however quiet the floor (10 Dec, dev page:
 #                         after digital silence the floor fell to -95 and -61 dB noise was read as speech)
+SOUND_HELPERS = ("sigh", "breathing")
+SOUND_HELP_MIN = 0.35   # distressed (after m) must already be this high for a sigh or breathing to count
+SOUND_MEMORY_S = 3      # speaking seconds a heard sound keeps counting
 MIN_SPEECH_S = 0.2      # a second with less voiced time than this is "silent": no reading
 TURN_PAUSE_S = 0.5      # a quiet run this long ends the borrower's turn
 
@@ -74,8 +78,12 @@ class Call:
     A turn = a run of speaking seconds; when it ends (a silent second, or finish()), the record also
     carries turn = {start, end, state, confidence}: the state from the turn's averaged, scaled readings."""
 
-    def __init__(self, det: Detector, tagger=None, trace=False, vulnerable=False, cry=None, profile=None):
+    def __init__(self, det: Detector, tagger=None, trace=False, vulnerable=False, cry=None, profile=None,
+                 warmup=0, phone=True):
         self.det = det
+        self.warmup, self.spoken = warmup, 0   # the first `warmup` spoken seconds are read but act on nothing
+        self.phone = phone          # the model hears a telephone line, as in training
+        self.sounds = deque(maxlen=SOUND_MEMORY_S)   # sigh / breathing heard in the last speaking seconds
         self.trace = trace          # dev page: each record also carries every stage's inputs and outputs
         self.tagger = tagger        # lucent/tagger.py SoundTagger or None (9 Dec): crying red flag + sound tags
         self.cry = cry              # lucent/cry_addon.py CryAddon or None (11 Dec): adult crying -> red flag
@@ -196,7 +204,9 @@ class Call:
 
     def _hear(self, rec, new, speech_db, tags, crying, requested, trace):
         """A speaking second: model -> reading -> rules -> latch. Fills `rec`, returns p."""
-        window = phone_line(self._window())     # the model hears a telephone line, as in training
+        window = self._window()
+        if self.phone:
+            window = phone_line(window)
         if trace is not None:
             trace.update(spectrum_in=spectrum(new), spectrum_model=spectrum(window[-len(new):]))
         self.det.probe = trace      # the detector adds its own stages to the trace
@@ -205,7 +215,7 @@ class Call:
         finally:
             self.det.probe = None
 
-        r = self.det.reading(p)
+        r = self._sound_help(rec, self.det.reading(p), p, tags)
         flag = self.flags.speech(r["state"], speech_db)
         if self._crying(tags, crying):
             flag = "crying"
@@ -216,6 +226,12 @@ class Call:
         brief = self.brief.step(r["state"], ar, va, speech_db)
         if brief["state"] != r["state"]:     # a rule state: the latch must hear it too
             r = dict(r, state=brief["state"])
+        self.spoken += 1
+        if self.spoken <= self.warmup and flag != "crying":     # their first seconds are often misread
+            self.turn.append((self.t, p))
+            rec.update(p=[round(float(x), 3) for x in p], tags=tags, arousal=ar, valence=va, reading=r, brief=brief,
+                       warming=True, action=None, latched=self.guard.latched, reason=self.matrix.reason)
+            return p
         d, ladder = self.matrix.hear(r, requested)
         self.turn.append((self.t, p))
         scores = {**dict(zip(MODEL_STATES, rounded(self.det.scaled(p)))), **self.brief.strengths()}
@@ -223,6 +239,20 @@ class Call:
                    ladder=ladder, action=d.action.value, allowed=sorted(a.value for a in d.allowed), latched=d.latched,
                    reason=d.reason)
         return p
+
+    def _sound_help(self, rec, r, p, tags):
+        """A sigh or heavy breathing nearby + distress already raised -> this second reads distressed."""
+        if tags is None:
+            return r
+        self.sounds.append(next((k for k in SOUND_HELPERS if tags.get(k, 0) >= SHOW_CUTS[k]), None))
+        near = next((s for s in reversed(self.sounds) if s), None)
+        if near:
+            rec["sound_near"] = near
+        q = float(self.det.scaled(p)[MODEL_STATES.index("distressed")])
+        if not near or r["state"] == "distressed" or q < SOUND_HELP_MIN:
+            return r
+        rec["sound_helped"] = near
+        return dict(r, state="distressed", confidence=q)
 
     def _crying(self, tags, crying):
         """Counts crying seconds in a row. True when there are enough for the red flag."""

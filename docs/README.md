@@ -8,9 +8,9 @@ This is **`demo/soumil`**, a small demo of that one idea. The training code, sav
 
 | Screen | What it does |
 |---|---|
-| **Chats** (`/`) | Two sample chats and three made-up borrowers you can call, with scores, tone, allowed actions, a graph of the voice and the ticket beside it. A handoff opens a popup |
+| **Talk** (`/`) | The call screen: pick a borrower and Hindi or English, speak with Ava, and watch the call's route, the voice reading and what she may do. A report comes up at the end. Needs `SARVAM_API_KEY` |
+| **Chats** (`/chats`) | Two sample chats and three made-up borrowers you can call, with scores, tone, allowed actions, a graph of the voice and the ticket beside it. A handoff opens a popup |
 | **Tickets** | What every call ended in, as a table or a board by closing date |
-| **Talk** | A plain conversation, to check the mic, speech and reply model. No emotion detection |
 | **Matrix** | The decision table, and a strip to try it second by second |
 | **Dev** | Every stage of the pipeline, live from the microphone |
 
@@ -48,6 +48,8 @@ emotion2vec+ (about 1.2 GB) downloads itself the first time the backend starts. 
 
 Do not install `librosa`: the code stands in for it.
 
+For Ava in Hindi and English, put `SARVAM_API_KEY` (and, optionally, `GROQ_API_KEY`) in a `.env` file at the repository root. The borrower's audio and words then go to those services. Without the key she speaks English and everything stays on the laptop.
+
 ## Run
 
 Docker Desktop must be open. Use one terminal each, and leave out `ollama serve` if Ollama is already running.
@@ -78,6 +80,16 @@ Wait until the backend prints `API on http://127.0.0.1:8765`, then open http://l
 | Docker is not running | Everything works, but calls and tickets are not saved |
 | You want to delete every saved call and ticket | `docker compose down -v`, then `docker compose up -d`, then restart the backend to get the sample tickets back |
 
+### Answer a real phone call (optional)
+
+An iPhone with the Linphone app calls the laptop over the same Wi-Fi. No number, no account. Ava's voice needs the separate `.venv-tts` environment with Kokoro (the Mac's own voice is used without it), and the Mac's firewall may ask once whether to allow Python.
+
+```bash
+cd backend && .venv/bin/python -m phone --ip <this Mac's Wi-Fi address>
+```
+
+In Linphone, add a SIP account: username and password anything, domain `<that address>:5090`, transport **UDP**, and set **media encryption to None** (or it hangs up at once). Then dial `ava`. Open Chats on the laptop: the call appears in the list. `--borrower <id>` picks one of the three; `--no-barge-in` stops callers cutting Ava off; `--mac-voice` uses the Mac's voice. Add `--call-me` and Ava rings the phone instead (once Linphone has logged in; keep it open on screen, as iOS stops a closed app from ringing). The phone and the laptop must be on the same network, and a hotspot is safer than venue Wi-Fi.
+
 ## Check
 
 ```bash
@@ -93,6 +105,7 @@ cd frontend && npm run typecheck && npm run build
 ```
 backend/api/        the routes and the open calls
 backend/lucent/     the model, the rules, the safety latch, the matrix, Whisper, Ollama, tickets, saving
+backend/phone/      a real phone call: the SIP phone, the call loop, interruption, Ava's voice
 backend/db/         the five tables
 frontend/src/       the five screens
 compose.yaml        Postgres, the only thing in Docker

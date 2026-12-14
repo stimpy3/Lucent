@@ -518,6 +518,7 @@ def test_cli_cpu_flag_forces_cpu_device(monkeypatch):
     monkeypatch.setattr(cli, "make_detector", lambda engine, device=None: seen.update(det=(engine, device)) or det)
     monkeypatch.setattr(cli, "make_tagger", lambda device=None: seen.update(tagger=device) or None)
     monkeypatch.setattr(cli, "make_recognizer", lambda size, device=None: seen.update(asr=(size, device)) or None)
+    monkeypatch.setattr(cli, "load_key", lambda *a, **kw: None)
     monkeypatch.setattr(cli.llm, "warm", lambda: None)
     monkeypatch.setattr(cli, "Store", lambda: type("S", (), {"ready": lambda self: False,
                                                              "seed_borrowers": lambda self: None,
@@ -532,3 +533,43 @@ def test_cli_cpu_flag_forces_cpu_device(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["api"])
     cli.main()
     assert seen == {"det": ("e2v-gru", None), "tagger": None, "asr": ("base", None)}
+
+
+@pytest.fixture(autouse=True)
+def old_settings(monkeypatch):
+    """These tests count seconds from the start of a call and use the HNI rules, both changed 14 Dec."""
+    monkeypatch.setattr("api.sessions.WARMUP_S", 0)
+    monkeypatch.setattr("lucent.profiles.HNI_ON", True)
+
+
+def test_the_hni_rules_are_off_by_default(monkeypatch):
+    monkeypatch.undo()
+    from lucent import matrix, profiles
+    assert "hni" not in profiles.traits(profiles.BORROWERS[0])
+    assert matrix.run(["angry"] * 6, profiles.BORROWERS[0])[-1]["latched"] is False
+
+
+def test_a_screen_can_follow_a_phone_call_and_still_read_it_after_it_ends(client):
+    assert client.get("/calls/phone").json() is None
+    call = start(client, phone=1)
+    now = client.get("/calls/phone").json()
+    assert now["id"] == call and now["live"] is True
+    first = client.get(f"/calls/{call}/follow").json()
+    assert first["lines"][0]["speaker"] == "ai" and first["records"] == [] and first["ended"] is False
+    send(client, call, audio(2))
+    seen = client.get(f"/calls/{call}/follow").json()
+    assert len(seen["records"]) == 2
+    assert client.get(f"/calls/{call}/follow?records=2&lines=1").json()["records"] == []     # only what is new
+    client.post(f"/calls/{call}/stop")
+    over = client.get(f"/calls/{call}/follow").json()
+    assert over["ended"] is True and over["lines"][-1]["text"] == "Call ended"
+    assert client.get("/calls/phone").json()["live"] is False
+
+
+def test_a_call_from_the_browser_is_not_offered_as_a_phone_call(client):
+    start(client)
+    assert client.get("/calls/phone").json() is None
+
+
+def test_following_a_call_that_is_gone_says_so(client):
+    assert client.get("/calls/nope/follow").status_code == 404

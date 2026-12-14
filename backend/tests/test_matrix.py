@@ -185,3 +185,9 @@ def test_prolonged_tension_hands_off_at_40_seconds_unless_calm_resets():
     assert locked["latched"] and locked["reason"] == PROLONGED and locked["tone"] is None
     reset = last(("angry", 20), ("calm", 10), ("angry", 20))
     assert not reset["latched"] and reset["action"] == "offer restructuring"
+
+
+@pytest.fixture(autouse=True)
+def hni_on(monkeypatch):
+    """The HNI rules are switched off in the demo (14 Dec); these tests keep them working."""
+    monkeypatch.setattr("lucent.profiles.HNI_ON", True)

@@ -348,7 +348,7 @@ docs/          stale files removed; README and ARCHITECTURE rewritten at the end
 ## Commands
 
 ```
-docker compose up -d                                   # database, port 5433
+docker compose up -d                                   # database, port 5434
 ollama serve                                           # if it is not already running
 ollama pull qwen2.5:1.5b                               # once
 cd backend && python -m api                            # GRU engine by default

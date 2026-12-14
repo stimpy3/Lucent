@@ -11,6 +11,7 @@ from lucent.flags import NO_RESPONSE_S
 from lucent.latch import (ALERT_NEEDED, ALERT_WINDOWS, BAD_AUDIO_LIMIT, CALM_RUN_FOR_ESCALATION,
                           ESCALATE_CONFIDENCE, MIN_CONFIDENCE, Action, CallGuard)
 from lucent.policy import CALM_RESET_S, COOL_DOWN_S, TENSE_ENTER_S, TENSE_STEP_S, ActionLadder
+from lucent import profiles
 from lucent.profiles import HNI_TENSE_S, SENIOR_SPEED, SLOWEST, table, traits
 
 PUSH, SLOW = Action.PUSH_PAYMENT_TODAY, Action.SLOW_DOWN_EMPATHISE
@@ -161,7 +162,7 @@ def rows(crying):
         {"trigger": "Distressed or unsure", "off": None,
          "rule": f"{ALERT_NEEDED} of the last {ALERT_WINDOWS} speaking seconds. Unsure is under {MIN_CONFIDENCE:.0%} confidence"},
         {"trigger": "Stressed, angry, resigned, distressed or unsure, HNI only",
-         "rule": f"{HNI_TENSE_S} speaking seconds in a row", "off": None},
+         "rule": f"{HNI_TENSE_S} speaking seconds in a row", "off": None if profiles.HNI_ON else "switched off"},
         {"trigger": "Stressed, angry or resigned (prolonged tension)",
          "rule": f"{TENSE_STEP_S} speaking seconds at slow down, then {TENSE_STEP_S} more at offer restructuring ({2 * TENSE_STEP_S} s total without {CALM_RESET_S} calm s in a row)",
          "off": None},

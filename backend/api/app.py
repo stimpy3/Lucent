@@ -13,12 +13,14 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from api import ava as sarvam_ava
 from api.sessions import Sessions, samples
 from lucent import llm, matrix, profiles
 from lucent.tickets import TYPES, close_by, goodbye, greeting, needs_person
 
 CHECK_INS = 2                   # unanswered, before the agent says goodbye
 CARRY_ON = ("continue", matrix.PUSH.value)        # the actions on which a latest date may be offered
+closing_moves = ("confirm", "bye", "callback", "noanswer")     # Sarvam Ava's lines that end a call
 
 
 class Line(BaseModel):
@@ -45,16 +47,22 @@ class Seconds(BaseModel):
     profile: Custom | None = None   # or a made-up one
 
 
+class Mode(BaseModel):
+    pressure: bool
+
+
 class Handoff(BaseModel):
     reason: str = "asked for a person"
 
 
-def create_app(det, tagger=None, recognizer=None, store=None):
+def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
+    """ava: api/ava.py's Hindi and English Ava, or None for the offline one."""
     app = FastAPI(title="Lucent")
     sessions = Sessions(det, tagger)
     asr_lock = threading.Lock()         # its own lock: recognition never delays the per-second updates
 
     def note(call_id, s, speaker, text):
+        s.log.append({"at_s": s.clock(), "speaker": speaker, "text": text})        # for a screen following the call
         if s.saved:
             store.line(call_id, s.clock(), speaker, text)
 
@@ -71,7 +79,8 @@ def create_app(det, tagger=None, recognizer=None, store=None):
     def health():
         return {"engine": det.name, "encoder": det.encoder, "device": det.dev, "m": det.m,
                 "gru": hasattr(det, "gru"), "tagger": tagger is not None,
-                "recognizer": getattr(recognizer, "name", None)}
+                "recognizer": ava.voice.name if ava else getattr(recognizer, "name", None),
+                **({"voice": ava.voice.name} if ava else {})}
 
     # ---- plain conversation: no emotion, no matrix, nothing kept ----
 
@@ -137,9 +146,11 @@ def create_app(det, tagger=None, recognizer=None, store=None):
             words = offer.said if offer else next(
                 (line["content"] for line in reversed(s.lines) if line["role"] == "user"), "")
             state, flag = s.heard
+            report = s.report(kind)
             saved = store.ticket(call_id, s.name, s.amount, kind, words, state, needs_person(kind, state, flag),
-                                 offer.close_by if offer else close_by(kind, words, datetime.now()))
-            s.ticket = saved and shown(saved)
+                                 offer.close_by if offer else close_by(kind, words, datetime.now()),
+                                 report)
+            s.ticket = saved and {**shown(saved), "report": report}
         return s.ticket
 
     @app.get("/tickets")
@@ -160,17 +171,27 @@ def create_app(det, tagger=None, recognizer=None, store=None):
     # ---- calls: audio in, one record per second out ----
 
     @app.post("/calls")
-    def start_call(vulnerable: bool = False, pushy: bool = False, save: bool = False,
-                   borrower_id: str | None = Query(None, alias="borrower")):
+    def start_call(vulnerable: bool = False, pushy: bool = False, save: bool = False, phone: bool = False,
+                   borrower_id: str | None = Query(None, alias="borrower"), lang: str = "hi"):
+        if lang not in sarvam_ava.LANGUAGES:
+            raise ValueError(f"lang must be one of {', '.join(sarvam_ava.LANGUAGES)}")
         b = borrower(borrower_id)
-        call_id = sessions.start(vulnerable, pushy, saved=save and store is not None, borrower=b)
+        call_id = sessions.start(vulnerable, pushy, saved=save and store is not None, borrower=b, phone=phone)
         s = sessions.get(call_id)
         s.greeting = opening = b.greeting if b else llm.GREETING
         if s.saved:
             store.start(call_id, s.name, s.amount, det.name)
             s.greeting = greeting(opening, store.agreed_ticket(s.name), datetime.now())
-            note(call_id, s, "ai", s.greeting)
-        return {"id": call_id, "greeting": s.greeting, "handoff": llm.HANDOFF,
+        handoff, sound = llm.HANDOFF, {}
+        if ava:
+            s.talk = sarvam_ava.Talk(lang, b, s.vulnerable)
+            move = "gentle" if s.vulnerable else "open"
+            s.greeting = ava.fixed(s.talk, move)
+            s.talk.said(move if move == "open" else "empathise", s.greeting)
+            handoff = ava.fixed(s.talk, "handoff")
+            sound = {"audio": ava.audio(s.greeting, lang), "handoff_audio": ava.audio(handoff, lang)}
+        note(call_id, s, "ai", s.greeting)
+        return {"id": call_id, "greeting": s.greeting, "handoff": handoff, **sound,
                 "borrower": s.name, "overdue": s.amount,
                 "speed": s.call.matrix.spoken.speed, **health()}
 
@@ -179,6 +200,23 @@ def create_app(det, tagger=None, recognizer=None, store=None):
         b = borrower(borrower_id)
         call = store and store.latest(b and b.name)
         return call and {**call, "ticket": call["ticket"] and shown(call["ticket"])}
+
+    @app.get("/calls/phone")
+    def phone_call():
+        """The newest real phone call, live or just ended, for the Chats page to follow. None when there is none."""
+        found = sessions.latest_phone()
+        if found is None:
+            return None
+        call_id, s = found
+        return {"id": call_id, "borrower": s.name, "borrower_id": s.borrower.borrower_id if s.borrower else None,
+                "overdue": s.amount, "live": not s.ended, "seconds": s.clock()}
+
+    @app.get("/calls/{call_id}/follow")
+    def follow(call_id: str, records: int = 0, lines: int = 0):
+        """What a call has produced since the screen last asked: the records and lines after the first `records`
+        and `lines`, and whether it has ended. Read only."""
+        s = sessions.watch(call_id)
+        return {"records": s.records[records:], "lines": s.log[lines:], "ended": s.ended, "ticket": s.ticket}
 
     @app.post("/calls/{call_id}/audio")
     async def call_audio(call_id: str, request: Request):
@@ -206,6 +244,10 @@ def create_app(det, tagger=None, recognizer=None, store=None):
         """The agent's next line, in the tone the matrix chose: about a ticket if the words call for one, else from the
         reply model. A locked call gets none: the model is not asked, and a line it was already writing is thrown
         away."""
+        with sessions.lock:
+            talking = sessions.get(call_id).talk is not None
+        if talking:
+            return ava_reply(call_id)
         if recognizer is None:
             raise HTTPException(503, "speech recognition is not set up: run python -m lucent.asr")
         with sessions.lock:
@@ -228,6 +270,9 @@ def create_app(det, tagger=None, recognizer=None, store=None):
                 may_ask = "do not ask for money" not in tone.tone and not s.vulnerable     # no asking for a day
                 line, agreed = s.closing.hear(text, asked, may_ask, datetime.now(),
                                               may_offer_date=tone.action in CARRY_ON and not s.vulnerable)
+                if agreed:
+                    s.low_yes = s.low
+                s.low = False
                 if agreed and not guard.latched:
                     line, ended = goodbye(leave_ticket(call_id, s, agreed.kind, agreed)), True
                 elif line is None and not guard.latched:
@@ -249,6 +294,71 @@ def create_app(det, tagger=None, recognizer=None, store=None):
             return {"text": text, "line": line, "change": change, "tone": tone and tone.short, "latched": guard.latched,
                     "ended": ended and line is not None, "reason": s.call.matrix.reason}
 
+    def ava_reply(call_id):
+        """The same, for the Hindi and English Ava (api/ava.py): her next line and its audio. The network calls
+        are made outside the model's lock, and the latch is checked again before anything is said."""
+        with sessions.lock:
+            s = sessions.get(call_id)
+            guard, talk, base = s.call.guard, s.talk, s.call.matrix.tone
+            tone = s.call.matrix.spoken
+            clip = None if guard.latched else s.unanswered()
+        text, ended, words, how, move, day, agreed_words = "", False, None, "fixed line", None, None, False
+        state, action = s.heard[0] or "calm", s.action or "continue"       # none yet: still in the first seconds
+        if clip is not None:
+            with asr_lock:
+                text = ava.hear(clip, talk.lang)
+            if text:
+                s.check_ins = 0
+                s.lines.append({"role": "user", "content": text})
+                note(call_id, s, "cust", text)
+            move, day, why, agreed_words = ava.choose(talk, text, state, action, s.allowed)
+        elif base is matrix.CHECK_IN:
+            s.check_ins += 1
+            ended = s.check_ins > CHECK_INS
+            move = "noanswer" if ended else "checkin"
+        with sessions.lock:
+            s.low_yes, s.low = (s.low, False) if agreed_words else (s.low_yes, False if clip is not None else s.low)
+            if move == "handoff" and not guard.latched:      # they asked for a person, or refused the latest date
+                s.call.matrix.hand_off()
+            latched = guard.latched
+        reason = why if clip is not None and move == "handoff" else s.call.matrix.reason
+        ticket = None
+        if not latched and move in closing_moves:
+            offer = sarvam_ava.ticket_for(move, day, text)
+            ended, ticket = True, leave_ticket(call_id, s, offer.kind, offer)
+        if not latched and move and move != "handoff":
+            words, how = ava.words(talk, move, state, action, tone and tone.tone, day)
+            if move == "confirm" and ticket:
+                words += {"en": f" Your ticket number is {ticket['number']}.",
+                          "hi": f" आपका टिकट नंबर {ticket['number']} है।"}[talk.lang]
+        sound = words and ava.audio(words, talk.lang, keep=how != "model")
+        change = None
+        with sessions.lock:
+            if guard.latched:
+                words, sound = None, None
+            if words:
+                s.lines.append({"role": "assistant", "content": words})
+                talk.said(move, words, day, how)
+                if tone and tone.id != s.tone:
+                    s.tone, change = tone.id, f"Tone: {tone.tone}"
+                    note(call_id, s, "sys", change)
+                note(call_id, s, "ai", words)
+            return {"text": text, "line": words, "audio": sound, "change": change,
+                    "tone": tone and {**tone.short, "tone": tone.tone}, "latched": guard.latched,
+                    "ended": ended and words is not None, "reason": reason, "flow": talk.flow,
+                    "refused": talk.refused, "why": talk.why, "evading": talk.evading(), "explained": talk.answered(),
+                    "report": s.screen_report() if ended else None}
+
+    @app.post("/calls/{call_id}/mode")
+    def mode(call_id: str, body: Mode):
+        """The Talk screen's "try to pressure" switch. Only ever a request: the latch decides each second."""
+        with sessions.lock:
+            s = sessions.get(call_id)
+            s.requested = matrix.PUSH.value if body.pressure else None
+            if s.talk:
+                s.talk.pressure = body.pressure
+        return {}
+
     @app.post("/calls/{call_id}/handoff")
     def hand_off(call_id: str, body: Handoff):
         """The "Talk to a person" button, or the screen giving up on the agent."""
@@ -257,9 +367,11 @@ def create_app(det, tagger=None, recognizer=None, store=None):
             decision = s.call.matrix.hand_off()
         if s.saved:
             store.handed_off(call_id, s.clock(), body.reason)
-            note(call_id, s, "sys", f"Locked to a person: {body.reason}")
-            note(call_id, s, "ai", llm.HANDOFF)
-        return {"latched": decision.latched, "reason": decision.reason, "ticket": leave_ticket(call_id, s, "handed_off")}
+        note(call_id, s, "sys", f"Locked to a person: {body.reason}")
+        note(call_id, s, "ai", llm.HANDOFF)
+        ticket = leave_ticket(call_id, s, "handed_off")
+        return {"latched": decision.latched, "reason": decision.reason, "ticket": ticket,
+                "report": s.screen_report(body.reason) if s.talk else None}
 
     @app.post("/calls/{call_id}/stop")
     def stop_call(call_id: str):
@@ -267,10 +379,10 @@ def create_app(det, tagger=None, recognizer=None, store=None):
         with sessions.lock:
             s, turn = sessions.get(call_id), sessions.stop(call_id)
         locked = s.call.guard.latched
+        if not locked:
+            note(call_id, s, "sys", "Call ended")
         if s.saved:
-            if not locked:
-                note(call_id, s, "sys", "Call ended")
-            elif s.ticketed != "handed_off":        # it locked, but the screen went away before it could say so
+            if locked and s.ticketed != "handed_off":        # it locked, but the screen went away before it could say so
                 store.handed_off(call_id, s.clock(), s.call.matrix.reason)
             store.end(call_id)
         return {"turn": turn, "ticket": leave_ticket(call_id, s, "handed_off" if locked else "no_outcome")}

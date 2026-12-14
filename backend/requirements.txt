@@ -6,6 +6,7 @@ numpy==2.4.6
 scipy==1.17.1
 funasr==1.4.29          # emotion2vec+. Do not install librosa: lucent/model.py stands in for it
 scikit-learn==1.9.1     # the crying add-on
+soundfile==0.14.0       # the WAV sent to Sarvam
 
 # API
 fastapi==0.166.0

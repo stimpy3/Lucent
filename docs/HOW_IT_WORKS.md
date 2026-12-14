@@ -1151,7 +1151,7 @@ A small version that shows one idea: the voice alone changes the agent's tone, o
 
 | What | Decision |
 |---|---|
-| Screens | Chats (two samples, three borrowers to call), Tickets, Talk, Matrix, Dev. The call desk, promises, borrower pages and scripted calls stay on `main` |
+| Screens | Talk (the call screen, first page), Tickets, Chats (two samples, three borrowers to call), Matrix, Dev. The call desk, promises, borrower pages and scripted calls stay on `main` |
 | Agent's words | A small free model on Ollama (`qwen2.5:1.5b`), in English. It replaces the fixed lines. It never decides anything |
 | Agent's voice | The browser's own speech, because it has a speed setting |
 | Tone | New: each decision also gives a tone and a speed (`lucent/matrix.py`). One distressed or unsure second, before the one that locks, gets a slower, reassuring tone |

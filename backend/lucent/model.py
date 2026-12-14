@@ -23,7 +23,7 @@ POOL = 5                # 5 x 20 ms frames = one 0.1 s step
 MODEL_STATES = ("calm", "angry", "distressed")
 MODELS = Path(__file__).resolve().parent.parent / "models"
 GRU_DIR = MODELS / "calls_e2v_s42"
-GRU_M = 0.4             # distressed scaling, picked on validation calls (docs/MODEL.md)
+GRU_M = 0.7             # distressed scaling. 0.4 was picked on validation; raised 13 Dec after trying it by voice, not re-measured
 BAND = butter(4, [300, 3400], btype="bandpass", fs=PHONE_SR, output="sos")
 
 

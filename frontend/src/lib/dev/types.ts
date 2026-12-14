@@ -17,6 +17,9 @@ export interface DevEngine {
 export interface CallInfo extends DevEngine {
   id: string;
   greeting: string;
+  /** Their audio (base64 WAV), from the Sarvam Ava only. */
+  audio?: string | null;
+  handoff_audio?: string | null;
   /** Sent at the start, so it can be said even if the backend is gone. */
   handoff: string;
   borrower: string;
@@ -65,6 +68,11 @@ export interface DevRecord {
   t: number;
   speech: boolean;
   skipped?: string;
+  /** One of the first spoken seconds: read, but nothing acts on it. */
+  warming?: boolean;
+  /** A sigh or heavy breathing heard lately, and whether it made this second read distressed. */
+  sound_near?: string;
+  sound_helped?: string;
   red_flag?: string;
   p?: number[];
   /** All five states as the decision sees them; stressed and resigned are rule strengths. */

@@ -1,6 +1,13 @@
 import type { TagTone } from '@/components/ui/Tag/Tag';
 import type { State } from '@/types/desk';
 
+/** Seconds heard per state and, on a promise to pay, the voice-only score (backend/lucent/credibility.py). */
+export interface VoiceReport {
+  heard?: Record<string, number>;
+  credibility?: { score: number | null; reasons: string[] } | null;
+  broken_promises?: number;
+}
+
 /** What a call ended in, as the backend sends it. */
 export interface Ticket {
   number: number;
@@ -17,6 +24,7 @@ export interface Ticket {
   sample: boolean;
   /** False when the call updated a ticket that was already open. */
   new?: boolean;
+  report?: VoiceReport | null;
 }
 
 /** A ticket on the Tickets page. */
@@ -28,6 +36,7 @@ export interface TicketWithHistory extends Ticket {
     close_by: string;
     /** Why the call was handed to a person, if it was. */
     reason: string | null;
+    report?: VoiceReport | null;
   }[];
 }
 

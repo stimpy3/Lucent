@@ -62,7 +62,7 @@ export function RightPane({
                 ['Mood', signed(voice.mood)],
               ]}
             />
-            <p className="text-2xs text-muted">Stressed and resigned need 15 seconds of speech first.</p>
+            <p className="text-2xs text-muted">Stressed and resigned need 6 seconds of speech first.</p>
           </>
         )}
       </Card>

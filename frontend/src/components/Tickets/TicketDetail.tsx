@@ -4,6 +4,7 @@ import { Facts } from '@/components/ui/Facts/Facts';
 import { StateTag } from '@/components/ui/StateTag/StateTag';
 import { Tag } from '@/components/ui/Tag/Tag';
 import { day, groupOf, type TicketWithHistory } from '@/lib/tickets';
+import { VoiceReport } from './VoiceReport';
 
 const WHAT = { made: 'Made', updated: 'Updated', closed: 'Closed' };
 
@@ -59,6 +60,7 @@ export function TicketDetail({ ticket, onClose, onHide }: TicketDetailProps) {
               {event.what !== 'closed' && <p className="text-muted">Close by {day(event.close_by)}</p>}
               {event.words && <p>“{event.words}”</p>}
               {event.reason && <p>Handed to a person: {event.reason}</p>}
+              <VoiceReport report={event.report} />
             </li>
           ))}
         </ol>
