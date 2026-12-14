@@ -57,10 +57,10 @@ Which dataset emotion becomes which state: [DATASETS.md](DATASETS.md) section 3.
 | State | Sounds like | How we get it |
 |---|---|---|
 | Calm | Steady, engaged. Also covers "cooperative" | Trained (neutral, calm, happy clips) |
-| Stressed | Tense, hesitant, pitch and loudness up. Also covers "evasive" | A rule (no data labels it): energy above **their own** normal, mood neutral or negative, not angry or distressed. Pitch above their normal as a supporting check |
+| Stressed | Tense, hesitant, pitch and loudness up. Also covers "evasive" | A rule (no data labels it): energy above **their own** normal, mood neutral or negative, not angry or distressed |
 | Angry | Loud, firm, voice stays strong | Trained (angry clips) |
 | Distressed | Shaky, breaking, crying | Trained (sad, fear clips) |
-| Resigned | Has given up: quieter, flatter, slower than **their own** first 15–20 s | A rule, not trained (no data labels it) |
+| Resigned | Has given up: lower energy and quieter than **their own** first 6 speaking seconds | A rule, not trained (no data labels it) |
 
 **Why stressed is defined this way (decided 7 Dec, from research):**
 - Psychologists place emotions on an energy × mood map (Russell's circumplex model). Stress sits at **high energy, bad mood**, like angry but milder.
@@ -68,20 +68,19 @@ Which dataset emotion becomes which state: [DATASETS.md](DATASETS.md) section 3.
 - Compare each person to **their own normal**: one study found stressed-speech accuracy drops 11–18% without it.
 - It's safe even though we can't score it: stressed only makes the bot slow down. It never latches. A wrong "stressed" just means a gentler bot.
 
-**The exact rules (thresholds and window lengths are set on validation data only):**
+**The exact rules (`lucent/brief_states.py`; starting values, not tuned on validation data):**
 
 *Stressed* (decided 7 Dec; training has calm 5,823, distressed 4,316, angry 2,723, stressed 0):
-- All of: arousal (model output) clearly **above the borrower's own baseline** (first 15–20 s); valence neutral or below; the model does not say angry or distressed.
-- Supporting check: pitch above the borrower's own baseline. Whether it helps is decided on validation data.
+- All of, averaged over the last 3 speaking seconds: arousal (model output) at least 0.15 **above the borrower's own normal** (first 6 speaking seconds); valence 0.05 or lower; the model says calm.
 - Research basis: stress sits in the high-arousal, negative-valence area of the circumplex model (Russell 1980); stress raises pitch (F0) and loudness (systematic review, PLOS ONE 2025; F0 meta-analysis, Stress and Health 2025); without per-speaker normalisation, stressed-speech accuracy drops 11–18% (SIGDIAL 2010). Speech rate findings are mixed, so it is not used.
 - Effect: triggers "slow down and empathise" and blocks escalation while it lasts; never latches.
 - Report: rule-derived with no human labels to score it against, so no accuracy claim. Stress has no single agreed definition across studies (Sci. Reports 2022), so we state ours.
 
 *Resigned* (decided 6 Dec; kept, not merged into distressed, not a trained class):
-- For about 10 s or more, all of: arousal and valence both below the borrower's baseline; lower loudness; flatter pitch (smaller pitch range); slower speaking rate; shorter replies with longer pauses before answering and no interruptions.
-- Always measured against the borrower's **own** first 15–20 s, never fixed levels: some people are naturally quiet, and tired or distracted people also sound low-energy.
-- How "their own normal" is set (9 Dec, `lucent/brief_states.py`): the first 15 speaking seconds are split into 3 parts of 5 s. Each part gets its average energy (arousal) and its typical loudness (median dB). The 2 parts closest to each other are averaged and the odd one out is dropped. So one unusual 5 s (a shout, a coughing fit, a quiet aside) cannot shift the normal. Made-up check: calm speech with a 5 s shout in the middle gave a normal of −0.01 (old plain average: +0.20, which would have hidden stress for the rest of the call). Not tested on real calls yet; used for the dashboard only.
-- **Voice only. No words.** Phrases like "jo karna hai karo" are never used as a signal. Turn timing (reply length, pause before answering) is allowed because it needs no transcript.
+- All of, averaged over the last 5 speaking seconds: arousal at least 0.15 below the borrower's normal; speech at least 4 dB quieter; the model says calm. Pitch, speaking rate, valence and reply timing are not used.
+- Always measured against the borrower's **own** first 6 speaking seconds, never fixed levels: some people are naturally quiet, and tired or distracted people also sound low-energy.
+- How "their own normal" is set (`lucent/brief_states.py`): the first 6 speaking seconds (15 until 13 Dec: replies are too short) are split into 3 parts of 2 s. Each part gets its average energy (arousal) and its typical loudness (median dB). The 2 parts closest to each other are averaged and the odd one out is dropped, so one odd stretch (a shout, a cough, a quiet aside) cannot shift the normal. Not tested on real calls yet.
+- **Voice only. No words.** Phrases like "jo karna hai karo" are never used as a signal. Turn timing would be allowed because it needs no transcript, but the rule does not use it.
 - Resigned counts as **vulnerability** (option A, chosen 6 Dec). The brief says "a borrower in real hardship must be routed to a human immediately" and no input may produce an escalation action "once distress or vulnerability is detected". So resigned **latches like distress**.
 - **10 Dec:** resigned is still detected and shown and blocks pressure, but **no longer locks the call**. Whether it should lock is undecided (section 6).
 - Accepted cost: more false alarms (tired or naturally quiet people may be handed off). The personal baseline keeps this down; report the false-alarm rate on Svarah.
@@ -433,7 +432,8 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | Fewer angry clips than calm | Inverse-frequency class weights (section 10) |
 | OMG clips have energy/mood but no state label | They train only the energy/mood output |
 | Licences forbid uploading some data | Train locally on the laptop GPU, not Kaggle |
-| No training clip is labelled "stressed" | Made it a research-backed rule: energy above the person's own normal, mood neutral or negative, not angry or distressed; pitch as a supporting check (section 4) |
+| No training clip is labelled "stressed" | Made it a research-backed rule: energy above the person's own normal, mood neutral or negative, not angry or distressed (section 4) |
+| Many thresholds had no stated source (15 Dec) | Each was checked against published defaults and papers: only the brief's two are taken from a source, several are consistent with published values, most decision thresholds have none and are called untuned ([JUDGE_QA.md](JUDGE_QA.md) Part 2b) |
 | Acted clips hold one emotion for ~3 s, so memory can't be tested on them | Simulated calls: one person's clips stitched into 40–70 s calls (calm, then angry or distressed); 288 fixed validation calls |
 | Running all training jobs at once ran out of memory (Windows paging file, crashed runs) | One job at a time in a queue; call data loaded in the main process as float16 |
 | Was the call GRU better because of memory, or just because it trained on calls? | Trained the no-memory model on the same calls: it barely improved, so the gain is from memory (section 14) |
@@ -1166,7 +1166,7 @@ A small version that shows one idea: the voice alone changes the agent's tone, o
 
 | What | Decision |
 |---|---|
-| Screens | Talk (the call screen, first page), Tickets, Chats (two samples, three borrowers to call), Matrix, Dev. The call desk, promises, borrower pages and scripted calls are in the full version (commit `4b29ad2`) |
+| Screens | Chats (first page: two samples, three borrowers to call), Tickets, Talk (the Hindi and English call screen), Matrix, Dev. The call desk, promises, borrower pages and scripted calls are in the full version (commit `4b29ad2`) |
 | Agent's words | A small free model on Ollama (`qwen2.5:1.5b`), in English. It replaces the fixed lines. It never decides anything |
 | Agent's voice | The browser's own speech, because it has a speed setting |
 | Tone | New: each decision also gives a tone and a speed (`lucent/matrix.py`). One distressed or unsure second, before the one that locks, gets a slower, reassuring tone |
