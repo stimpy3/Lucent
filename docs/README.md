@@ -45,7 +45,7 @@ Team ReBased, Perfios × Techfest IIT Bombay, Problem 1. Finals 15–18 Dec 2026
 
 - Backend API (FastAPI, `backend/api/`) replaces the demo server and its web page. Docker files for it.
 - **Talk** screen: Ava hears you (Whisper), answers aloud in Hindi or English, and the safety latch limits her. "Pressure more" can be refused.
-- Sound tags shown. The crying red flag is off while it is tested.
+- Sound tags shown. Adult crying hands off; a sigh or heavy breathing tips raised distress over.
 - Desk: use an audio file, check a collector recording's tone, promises kept across restarts.
 - Code to cut training features as the live system does, and to write the results table.
 

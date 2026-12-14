@@ -83,12 +83,12 @@ audio (file or mic, 16 kHz) → every 1 s: WavLM on the last 3 s → GRU (memory
 | 7 | Matched-text pair in the demo (same words, two emotions) | Brief demo requirement | Sohan's "haan ji" recordings or MaSERC/SUBESCO (Part 2 rules) |
 | 8 | Ethics note: how distress → handoff is enforced in code | Brief demo requirement | Point to `CallGuard` + fuzz tests |
 | 9 | Stressed rule | Our 5 states | Arousal above the caller's own start, mood neutral or negative, not angry/distressed (docs/HOW_IT_WORKS.md section 4) |
-| 10 | Resigned rule (latches like distress) | Our 5 states; catches quiet giving-up | Quieter, flatter, slower than the caller's own first 15–20 s, for ~10 s (section 4) |
+| 10 | Resigned rule (latches like distress) | Our 5 states; catches quiet giving-up | Quieter, flatter, slower than the caller's own first 6 s of speech, for ~10 s (section 4) |
 | 11 | Red flags: no reply to a direct question, sudden calm after anger | Our design | Close the latch at once (section 6) |
 | 12 | Better silence detection | Robustness | Now a simple loudness check (−45 dBFS); a proper voice-activity detector if needed |
 | 13 | A simple scripted bot for Mode A | Demo | The bot *requests* actions; the latch decides |
 | — | Extras, only after 1–13 (cut order below) | | Feedback loop, collector tone monitor (brief stretch goal), "haan ji" detection, Mode B handoff screen + tip card, crying/sigh tags |
-| ✗ | Commitment-credibility score | Cut 7 Dec | Brief lists it; we document it as not attempted |
+| ✓ | Commitment-credibility score | Built 13 Dec (was cut 7 Dec) | Points checklist, not tested on outcomes |
 
 **Checked 8 Dec:** live features match the training features (correlation 0.96 per clip), the GRU stepping matches offline exactly, and per-clip readings agree (0.71). An earlier "0.09" was a flawed comparison (single seconds drift apart over a call). Full 288-call live vs offline handoff check: running (result in docs/HOW_IT_WORKS.md section 14). Live calm clips read a little more distressed than offline (0.13 vs 0.09 on average).
 
@@ -131,7 +131,7 @@ audio (file or mic, 16 kHz) → every 1 s: WavLM on the last 3 s → GRU (memory
 - Engine: our GRU on emotion2vec+ large features, `models/calls_e2v_s42`, m = 0.4 (pass `--m 0.4`: the pipeline default is still 0.28). Reads calm / angry / distressed every second.
 - Safety latch (`lucent/latch.py`): fuzz test 100,000 calls, all 5 rules held; 15 unit tests pass (9 Dec).
 - Action ladder (`lucent/policy.py`): slow down, then offer restructuring; blocks pushing for payment for 60 s after tension. Never hands off itself.
-- Stressed / resigned (`lucent/brief_states.py`): rules against the borrower's own first 15 s (2 closest of three 5 s parts). Display only, thresholds not tuned.
+- Stressed / resigned (`lucent/brief_states.py`): rules against the borrower's own first 6 s of speech (2 closest of three 2 s parts). Display only, thresholds not tuned.
 - Sound tagger (`lucent/tagger.py`, `--tags`): shows crying, sigh, sneeze, etc. Display only.
 - Dashboard: `scripts/lucent_demo.py` (README 3b).
 
@@ -155,8 +155,8 @@ audio (file or mic, 16 kHz) → every 1 s: WavLM on the last 3 s → GRU (memory
 
 **Done on `dev/soumil`, 10 Dec** (details: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) sections 6, 14, 15; task list: [docs/PLAN.md](docs/PLAN.md)):
 - [x] Pipeline behind a backend API, call desk, Dev and Talk screens, Docker files, results-table script
-- [x] Rules changed: lock only on distress, unsure, crying or 10 s of poor audio; resigned, sudden calm and silence shown, not locked; crying off
-- [ ] Test crying, then switch it on
+- [x] Rules changed: lock only on distress, unsure, crying or 10 s of poor audio; resigned, sudden calm and silence shown, not locked
+- [x] Crying is in the final version (13 Dec): the crying add-on hands off
 - [x] Decide whether resigned, sudden calm and silence lock: decided 12 Dec, none do; silence has no effect at all
 - [ ] Test the 10 s poor-audio limit
 - [ ] Re-measure false handoffs (the 11.5% was measured on 9 Dec, before these changes, not re-tested yet)
@@ -254,7 +254,7 @@ Never cut the Hindi + Indian English matched-text recordings: the brief makes th
 - [x] **Call end, report and last date (built 13 Dec, not tried with real speech):** (1) Ava ends the call once the checklist is complete: the borrower has agreed to pay on a date. (2) A short report: what was said and the agreed date. (3) A users DB per customer, with the **latest repayment date** the lender allows. (4) When the borrower keeps pushing the date out, Ava says that is the latest date she can offer. Rules to keep: only the lender's stored date (the model never invents one), said only while the latch is open and the voice reads calm, never for a vulnerable customer, no threat or urgency words. Decided 13 Dec: refusing the latest date hands off to a person. A distressed voice hands off at once (as now); a vulnerable customer gets a gentle line with no date or amount.
 - [ ] **Resigned on payment replies (13 Dec, not built):** check it once per reply to a payment question (voice only, at least 3 speaking seconds); add a second reason from the conversation when they agree only after 3 dodges.
 - [ ] **Try branch `langgraph-flow` by voice (first thing 14 Dec):** its folder has no voice model or `.env`, so bring it into the main folder first.
-- [ ] **Commitment-credibility score (open, discussed 13 Dec, not built; was cut 7 Dec):** three versions of one points checklist (words only, voice only, both), start 50 of 100 and borrower history, points chosen by us and not validated, no score if distressed, a low score never means pushing harder.
+- [x] **Commitment-credibility score (built 13 Dec, not tried on a real call):** a points checklist from the voice only, in the call report and ticket (`lucent/credibility.py`). Words-only comparison dropped: no payment results. Points chosen by us and not validated.
 - [ ] **Agreed on 13 Dec, not built:** confirm who answered before any amount; hand a vulnerable borrower off with no question; fixed offers (earlier date, latest date, late fee only if asked); call outcomes and follow-up list in the database.
 - **Decided 13 Dec, building on `langgraph-flow`** (compared with `origin/demo/soumil`, which stays untouched):
   1. Hindi and English through Sarvam. A language model reads replies; no word lists. Rules pick Ava's line; tone and pace follow how they sound and who they are.
@@ -296,7 +296,7 @@ Undecided (decide on the next team call):
 - [x] **Silence after a question:** decided 12 Dec: no lock and no effect on pressure. It is only recorded, for the answer-delay feature.
 
 Being tested (Sohan):
-- [ ] **Crying red flag:** stays off (`CRY_CUT = None`) until the crying tests finish. The PR turned it on (0.001, set on clean audio, no phone check); asked to switch it back off.
+- [x] **Crying red flag (13 Dec):** in the final version through the crying add-on. No further testing planned; not checked on phone-quality audio or real calls. The plain tagger cut `CRY_CUT` stays `None`.
 - [ ] **Phone filter on live audio** (PR passes mic/file audio through `phone_line` before the model): does it help or hurt? Hypothesis, not measured: it may hurt the downloaded emotion2vec+ engine, which was not trained on phone audio.
 
 To do:

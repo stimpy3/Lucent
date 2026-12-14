@@ -23,6 +23,9 @@ interface Ticket {
       lock?: string | null;
       evading?: string[];
       voice_states?: (string | null)[];
+      heard?: Record<string, number>;
+      credibility?: { score: number | null; reasons: string[] } | null;
+      broken_promises?: number;
     } | null;
   }[];
 }
@@ -121,6 +124,23 @@ export function TicketsPage() {
                   {!!last.report?.voice_states?.length &&
                     ` · sounded ${last.report.voice_states.map((s) => s ?? 'unsure').join(', ')}`}
                   {last.words && ` · “${last.words}”`}
+                </p>
+              )}
+              {last?.report?.credibility && (
+                <p className="mt-1">
+                  <b>Credibility {last.report.credibility.score?.toFixed(2) ?? 'not scored'}</b>
+                  <span className="text-muted"> · {last.report.credibility.reasons.join('; ')}</span>
+                  {!!last.report.broken_promises && (
+                    <span className="text-muted"> · on record: {last.report.broken_promises} broken promises</span>
+                  )}
+                </p>
+              )}
+              {Object.keys(last?.report?.heard ?? {}).length > 0 && (
+                <p className="mt-1 text-muted">
+                  Heard:{' '}
+                  {Object.entries(last?.report?.heard ?? {})
+                    .map(([state, seconds]) => `${state} ${seconds} s`)
+                    .join(', ')}
                 </p>
               )}
             </article>

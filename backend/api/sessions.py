@@ -1,13 +1,15 @@
 """Calls whose audio arrives over the API (the dev page, the talk screen, later a phone line)."""
 import itertools
+import os
 import threading
 import time
+from collections import Counter
 from datetime import date, timedelta
 
 import numpy as np
 
 from lucent.agent import ANSWERS, ASKS, PAYMENT_MOVES, SOFT_MOVES, TOPICS
-from lucent import closing, profiles
+from lucent import closing, credibility, profiles
 from lucent.dialog import Dialog
 from lucent.latch import Action
 from lucent.pipeline import SR, Call, make_cry_addon
@@ -17,6 +19,7 @@ STEPS = {"open": 1, "ask_date": 1, "restructure": 2, "lastdate": 3, "readback": 
 STUCK_LIMIT = 3             # replies in a row that move nothing forward before the last question
 MAX_CHUNK_BYTES = SR * 4 * 30     # at most 30 s of float32 audio in one request
 MAX_CALLS = 8                     # old ones are dropped; this is a demo server
+WARMUP_S = 2                # spoken seconds at the start of a call that cannot raise distress (13 Dec)
 PUSH = "push for payment today"
 KEPT_S = 60                       # audio kept in memory per call, for speech recognition only
 
@@ -46,6 +49,7 @@ class Session:
         self.queried = set()                    # checklist questions they have asked at least once
         self.state, self.action, self.allowed = None, None, []      # state, action: last second with speech
         self.low, self.mismatch = None, None    # how they sounded low since Ava last replied; a yes said that way
+        self.heard = Counter()                  # spoken seconds per state (model, or a stressed/resigned rule)
 
     def feed(self, body):
         x = np.clip(samples(body), -1, 1)
@@ -55,8 +59,11 @@ class Session:
             self.audio, self.start_s = self.audio[extra:], self.start_s + extra / SR
         records = self.call.feed(x, self.requested)
         for r in records:
-            if r["speech"]:
+            if r.get("warming"):        # their first seconds: taken as calm, the model is often wrong here
+                self.state, self.action = "calm", "continue"
+            elif r["speech"]:
                 self.state, self.action = r["reading"]["state"], r["action"]
+                self.heard[r.get("brief", {}).get("state") or self.state] += 1
                 if self.state == "distressed":
                     self.low = "distressed"
                 elif r.get("brief", {}).get("state") == "resigned":
@@ -143,6 +150,11 @@ class Session:
                 "latest_date": latest.isoformat() if latest else None,
                 "agreed_date": self.agreed.isoformat() if self.agreed else None,
                 "outcome": self.outcome or "not completed: no date agreed",
+                "heard": dict(self.heard),
+                # only a promise to pay gets a score (lucent/credibility.py)
+                "credibility": credibility.score(self.heard, low_yes=self.mismatch is not None,
+                                                 locked=self.call.guard.latched) if self.agreed else None,
+                "broken_promises": self.record.get("broken", 0),   # from our records, not part of the score
                 "voice_states": self.states, "check": self.mismatch, "evading": self.dodges, "answered": self.checklist(),
                 "conversation": [{"who": who, "text": text} for who, text in self.history]}
 
@@ -175,10 +187,11 @@ class Sessions:
         self.det, self.tagger = det, tagger
         self.cry = make_cry_addon(det, tagger)
         self.open = {}
-        self.ids = itertools.count(1)
+        # from the clock: ids are saved in the database, so a restart must not reuse them
+        self.ids = itertools.count(int(time.time()))
         self.lock = threading.Lock()        # one model, so one request uses it at a time
 
-    def start(self, vulnerable=False, pushy=False, borrower=None, today=date.today):
+    def start(self, vulnerable=False, pushy=False, borrower=None, today=date.today, phone=None):
         with self.lock:
             sid = f"C-{next(self.ids)}"
             if borrower is None:
@@ -187,8 +200,11 @@ class Sessions:
                 found = profiles.traits(borrower)
                 days = profiles.UNLIKELY_LATEST_DAYS if "unlikely" in found else closing.LATEST_DAYS
                 record = {"name": borrower.name, "amount": borrower.overdue, "notes": borrower.notes,
-                          "traits": found, "latest_date": today() + timedelta(days=days)}
-            self.open[sid] = Session(Call(self.det, self.tagger, trace=True, vulnerable=vulnerable, cry=self.cry), pushy,
+                          "traits": found, "broken": borrower.broken_promises, "latest_date": today() + timedelta(days=days)}
+            self.open[sid] = Session(Call(self.det, self.tagger, trace=True, vulnerable=vulnerable, cry=self.cry, warmup=WARMUP_S,
+                                          # LUCENT_PHONE=0: skip the telephone-line step, to compare (13 Dec)
+                                          phone=os.environ.get("LUCENT_PHONE") != "0" if phone is None else phone),
+                                     pushy,
                                      record, vulnerable)
             while len(self.open) > MAX_CALLS:
                 del self.open[next(iter(self.open))]

@@ -80,7 +80,7 @@ The desk is for a collections specialist at the (fictional) lender Lucent. **Ava
 
 ## Promises (`/tickets`)
 
-A promise is what a borrower said they will pay. It is never treated as certain: **credibility is "not attempted"**.
+A promise is what a borrower said they will pay. It is never treated as certain. A live call scores each one (`lucent/credibility.py`, in the report and ticket); the sample Promises page still shows **"not attempted"**.
 
 | Widget | How it works |
 |---|---|
@@ -178,7 +178,7 @@ Speak, then pause for a second. While she talks you are not heard. Your words ch
 | **Safety latch** | The one piece of code every action passes through (`lucent/latch.py`) |
 | **Locked / latched** | Only "hand off to a human" is possible, for the rest of the call. Nothing reopens it |
 | **Handoff** | A person takes the call |
-| **Red flag** | `sudden_calm` (anger, then much quieter calm) is shown and blocks pressure, without locking. `no_response` (8 s silent after a question) is only noted. `crying` would lock; it is switched off while it is tested |
+| **Red flag** | `sudden_calm` (anger, then much quieter calm) is shown and blocks pressure, without locking. `no_response` (8 s silent after a question) is only noted. `crying` locks: crying hands off through the crying add-on (adult crying, 2 speaking seconds in a row) |
 | **Pressure action** | "Push for payment today", "warn about consequences". Needs 3 calm readings in a row at 70% or more, and never for a vulnerable borrower |
 | Other actions | Continue, slow down and empathise, offer restructuring, hand off |
 | **Action ladder** | Suggests slowing down, then restructuring if tension lasts. It can only suggest |

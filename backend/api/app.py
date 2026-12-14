@@ -141,21 +141,23 @@ def create_app(det, tagger=None, wav=None, mic=False, requested=None, save_audio
     # ---- calls whose audio comes over the API ----
 
     @app.post("/calls")
-    def start_call(vulnerable: bool = False, pushy: bool = False, borrower: str | None = None):
+    def start_call(vulnerable: bool = False, pushy: bool = False, borrower: str | None = None,
+                   save: bool = True, phone: bool | None = None):
+        """save=0: a test of the voice only, no ticket. phone: the telephone-line step, on or off."""
         runner.end()        # the desk run and these calls share one model
         who = None
         if borrower:
             who = next((b for b in borrowers() if b.borrower_id == borrower), None)
             if who is None:
                 raise HTTPException(404, f"no such borrower: {borrower}")
-        if db:      # a person is already handling them: Ava does not call until the ticket is closed
+        if db and save:      # a person is already handling them: Ava does not call until the ticket is closed
             name = who.name if who else closing.customer(path=customers)["name"]
             number = db.person_ticket(name)
             if number:
                 raise HTTPException(409, f"ticket #{number} is open and a person is handling this. Close it first.")
-        call_id = sessions.start(vulnerable, pushy, borrower=who, today=today)
+        call_id = sessions.start(vulnerable, pushy, borrower=who, today=today, phone=phone)
         s = sessions.get(call_id)
-        if db:
+        if db and save:
             s.saved = True
             db.start(call_id, s.record["name"], s.record["amount"], det.name)
         return {"id": call_id, "saving": s.saved, **health()}

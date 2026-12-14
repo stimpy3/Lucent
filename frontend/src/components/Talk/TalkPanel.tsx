@@ -30,7 +30,8 @@ export function TalkPanel({
   onPressure: (on: boolean) => void;
 }) {
   const latest = records.at(-1);
-  const heard = records.findLast((r) => r.speech && r.reading);
+  // The first 2 spoken seconds act on nothing (the backend marks them), so they are not shown either.
+  const heard = records.findLast((r) => r.speech && r.reading && !r.warming);
   const scores = heard?.trace?.p_scaled ?? heard?.p;
   const allowed = records.findLast((r) => r.allowed)?.allowed;
   // The one state shown on top: crying first, then a rule (stressed, resigned), then the model's.
@@ -56,7 +57,7 @@ export function TalkPanel({
     let path = '';
     let drawing = false;
     for (const r of records) {
-      const v = r.speech ? (r.trace?.p_scaled ?? r.p)?.[k] : undefined;
+      const v = r.speech && !r.warming ? (r.trace?.p_scaled ?? r.p)?.[k] : undefined;
       const x = at(r.t);
       if (v !== undefined)
         path += `${drawing ? 'L' : 'M'}${x.toFixed(1)} ${(H - 3 - v * (H - 6)).toFixed(1)}h0`;

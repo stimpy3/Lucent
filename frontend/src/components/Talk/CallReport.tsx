@@ -21,6 +21,12 @@ export interface Report {
   agreed_date: string | null;
   outcome: string;
   voice_states: (string | null)[];
+  /** Spoken seconds per state over the call. */
+  heard?: Record<string, number>;
+  /** Set only when a date was agreed: a 0..1 points checklist, not tested against real payments. */
+  credibility?: { score: number | null; reasons: string[] } | null;
+  /** From the customer's record, not from this call. */
+  broken_promises?: number;
   check?: string | null;
   evading: string[];
   answered: string[];
@@ -232,6 +238,28 @@ export function CallReport({
               )}
             </ol>
           </Box>
+
+          {report.credibility && (
+            <Box icon="check" label="Commitment credibility from voice: check this promise (0 to 1, not a chance of payment)">
+              <p className="text-lg font-extrabold">
+                {report.credibility.score?.toFixed(2) ?? 'Not scored'}
+              </p>
+              <p className="text-xs text-muted">{report.credibility.reasons.join('; ')}</p>
+              {!!report.broken_promises && (
+                <p className="text-xs text-muted">On record: {report.broken_promises} broken promises before</p>
+              )}
+            </Box>
+          )}
+
+          {Object.keys(report.heard ?? {}).length > 0 && (
+            <Box icon="activity" label="Seconds of speech in each state">
+              <p className="text-xs font-semibold capitalize">
+                {Object.entries(report.heard ?? {})
+                  .map(([state, seconds]) => `${state} ${seconds} s`)
+                  .join(' · ')}
+              </p>
+            </Box>
+          )}
 
           {notes.length > 0 && (
             <div className="grid grid-cols-2 gap-2">

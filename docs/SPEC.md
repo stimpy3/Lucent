@@ -16,7 +16,7 @@ Finals scoring: live demo 25%, success metrics 30%, evaluation rigour 15%, respo
 2. The overall approach stays: voice → encoder → small GRU with memory → rules → latch. It is sound; the faults are in how it is fed, wired and measured.
 3. Datasets, features and model weights exist on a GPU machine. This checkout has none (`backend/data/` holds only a run log).
 4. Demo grade: one machine, one user, state in memory, no login, no database.
-5. Commitment credibility stays "not attempted". The collector tone flag stays scripted unless P2 time remains.
+5. Commitment credibility: a points checklist on live promises (13 Dec). The collector tone flag stays scripted unless P2 time remains.
 
 ## Is the approach correct?
 
@@ -174,7 +174,7 @@ Asked for after approval: speech recognition and a talk-back engine for Ava (wor
 
 ## Out of scope
 
-Commitment-credibility score, feedback loop, post-call summary, authentication, database, deployment, mobile layout, more training data.
+Feedback loop, post-call summary, authentication, database, deployment, mobile layout, more training data.
 
 ## Open questions
 

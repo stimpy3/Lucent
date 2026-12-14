@@ -40,7 +40,7 @@ The brief lists seven states and allows merging where public data is too thin. N
 | Stressed (includes evasive) | rule | energy above their own normal, mood neutral or negative |
 | Resigned | rule | quieter and lower in energy than their own normal |
 
-The two rules compare against the borrower's own first 15 speaking seconds (three 5 s parts, the odd one dropped) and only apply while the model says calm. Thresholds are starting values, not tuned, and no labels exist to score them. **They are indicators only (12 Dec):** they are shown, and neither goes to the safety latch or the action ladder.
+The two rules compare against the borrower's own first 6 speaking seconds (15 until 13 Dec; three 2 s parts, the odd one dropped) and only apply while the model says calm. Thresholds are starting values, not tuned, and no labels exist to score them. **They are indicators only (12 Dec):** they are shown, and neither goes to the safety latch or the action ladder.
 
 ## Actions
 
@@ -69,7 +69,7 @@ The promise: no input produces a pressure action once distress is detected.
 - Pressure needs 3 calm readings in a row, each at 0.7 or more.
 - A requested handoff, or any error inside the guard, closes it.
 
-Red flags are `crying`, `sudden_calm` and `no_response`. The live pipeline raises the last two; crying is switched off (`CRY_CUT = None`) while it is tested. `no_response` needs the caller to say a question was asked (`Call.asked()`), which the Dev and Talk pages do.
+Red flags are `crying`, `sudden_calm` and `no_response`. The live pipeline raises all three; crying hands off through the crying add-on (adult crying, 2 speaking seconds in a row) (`lucent/cry_addon.py`, needs `models/cry_addon/`; the plain tagger cut `CRY_CUT` stays `None`). A sigh or heavy breathing with distress already at 35% or more reads that second as distressed (13 Dec, `SOUND_HELP_MIN`). `no_response` needs the caller to say a question was asked (`Call.asked()`), which the Dev and Talk pages do.
 
 A call started for a **vulnerable** borrower (`CallGuard(vulnerable=True)`) never allows a pressure action.
 
@@ -91,7 +91,7 @@ Two data sources share one record shape and the same components:
 - **Replay:** scripted calls (fictional borrowers), run through `src/lib/guard.ts`, a copy of the latch. Started with **Start scripted calls**.
 - **Live line:** one real call from the backend, which the browser reaches through `/api/lucent`. If the connection drops mid-call, the call is handed to a person. It has no transcript.
 
-Scripted only, not detected by any model: the collector tone flag, transcripts and the matched pair. Commitment credibility shows "not attempted". State is in memory, so a reload resets it. Every widget is described in [FEATURES.md](FEATURES.md). Before a file-mode demo, name the dataset in `AUDIO_CREDIT` (`src/config.ts`).
+Scripted only, not detected by any model: the collector tone flag, transcripts and the matched pair. Commitment credibility is a points checklist on live promises (`lucent/credibility.py`); the sample Promises page still shows "not attempted". State is in memory, so a reload resets it. Every widget is described in [FEATURES.md](FEATURES.md). Before a file-mode demo, name the dataset in `AUDIO_CREDIT` (`src/config.ts`).
 
 ## Talking with Ava
 

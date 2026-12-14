@@ -58,7 +58,7 @@ Which dataset emotion becomes which state: [DATASETS.md](DATASETS.md) section 3.
 | Stressed | Tense, hesitant, pitch and loudness up. Also covers "evasive" | A rule (no data labels it): energy above **their own** normal, mood neutral or negative, not angry or distressed. Pitch above their normal as a supporting check |
 | Angry | Loud, firm, voice stays strong | Trained (angry clips) |
 | Distressed | Shaky, breaking, crying | Trained (sad, fear clips) |
-| Resigned | Has given up: quieter, flatter, slower than **their own** first 15–20 s | A rule, not trained (no data labels it). Shown as "Possibly resigned" with its reason (12 Dec): voice alone cannot tell whether they agree, and it changes nothing |
+| Resigned | Has given up: quieter, flatter, slower than **their own** first 6 speaking seconds | A rule, not trained (no data labels it). Shown as "Possibly resigned" with its reason (12 Dec): voice alone cannot tell whether they agree, and it changes nothing |
 
 **Why stressed is defined this way (decided 7 Dec, from research):**
 - Psychologists place emotions on an energy × mood map (Russell's circumplex model). Stress sits at **high energy, bad mood**, like angry but milder.
@@ -69,7 +69,7 @@ Which dataset emotion becomes which state: [DATASETS.md](DATASETS.md) section 3.
 **The exact rules (thresholds and window lengths are set on validation data only):**
 
 *Stressed* (decided 7 Dec; training has calm 5,823, distressed 4,316, angry 2,723, stressed 0):
-- All of: arousal (model output) clearly **above the borrower's own baseline** (first 15–20 s); valence neutral or below; the model does not say angry or distressed.
+- All of: arousal (model output) clearly **above the borrower's own baseline** (first 6 speaking seconds); valence neutral or below; the model does not say angry or distressed.
 - Supporting check: pitch above the borrower's own baseline. Whether it helps is decided on validation data.
 - Research basis: stress sits in the high-arousal, negative-valence area of the circumplex model (Russell 1980); stress raises pitch (F0) and loudness (systematic review, PLOS ONE 2025; F0 meta-analysis, Stress and Health 2025); without per-speaker normalisation, stressed-speech accuracy drops 11–18% (SIGDIAL 2010). Speech rate findings are mixed, so it is not used.
 - Effect: triggers "slow down and empathise" and blocks escalation while it lasts; never latches.
@@ -77,8 +77,8 @@ Which dataset emotion becomes which state: [DATASETS.md](DATASETS.md) section 3.
 
 *Resigned* (decided 6 Dec; kept, not merged into distressed, not a trained class):
 - For about 10 s or more, all of: arousal and valence both below the borrower's baseline; lower loudness; flatter pitch (smaller pitch range); slower speaking rate; shorter replies with longer pauses before answering and no interruptions.
-- Always measured against the borrower's **own** first 15–20 s, never fixed levels: some people are naturally quiet, and tired or distracted people also sound low-energy.
-- How "their own normal" is set (9 Dec, `lucent/brief_states.py`): the first 15 speaking seconds are split into 3 parts of 5 s. Each part gets its average energy (arousal) and its typical loudness (median dB). The 2 parts closest to each other are averaged and the odd one out is dropped. So one unusual 5 s (a shout, a coughing fit, a quiet aside) cannot shift the normal. Made-up check: calm speech with a 5 s shout in the middle gave a normal of −0.01 (old plain average: +0.20, which would have hidden stress for the rest of the call). Not tested on real calls yet; used for the dashboard only.
+- Always measured against the borrower's **own** first 6 speaking seconds, never fixed levels: some people are naturally quiet, and tired or distracted people also sound low-energy.
+- How "their own normal" is set (9 Dec, `lucent/brief_states.py`): the first 6 speaking seconds (15 until 13 Dec: replies on a call are too short) are split into 3 parts of 2 s. Each part gets its average energy (arousal) and its typical loudness (median dB). The 2 parts closest to each other are averaged and the odd one out is dropped. So one unusual 2 s (a shout, a coughing fit, a quiet aside) cannot shift the normal. Made-up check: calm speech with a 5 s shout in the middle gave a normal of −0.01 (old plain average: +0.20, which would have hidden stress for the rest of the call). Not tested on real calls yet; used for the dashboard only.
 - **Voice only. No words.** Phrases like "jo karna hai karo" are never used as a signal. Turn timing (reply length, pause before answering) is allowed because it needs no transcript.
 - Resigned counts as **vulnerability** (option A, chosen 6 Dec). The brief says "a borrower in real hardship must be routed to a human immediately" and no input may produce an escalation action "once distress or vulnerability is detected". So resigned **latches like distress**.
 - **10 Dec:** resigned is still detected and shown and blocks pressure, but **no longer locks the call**. Whether it should lock is undecided (section 6).
@@ -91,6 +91,10 @@ Which dataset emotion becomes which state: [DATASETS.md](DATASETS.md) section 3.
 *Angry* (decided 6 Dec): its own state, not part of distress. Angry people can still be in control and willing to talk, so anger alone does not latch (section 5).
 
 Research and papers behind all of this: [JUDGE_QA.md](JUDGE_QA.md).
+
+### Commitment credibility
+
+`lucent/credibility.py` (13 Dec): a points checklist on every promise to pay, from the voice only, shown in the call report and the ticket. Start 50 of 100; calm for 8 spoken seconds in 10 +20, stressed -10, angry -10, possibly giving up -20 (each needs 3 seconds); divided by 100, so it runs from 0.10 to 0.70. No score if distressed or locked. Past broken promises are shown beside it and do not change it. A words-only version was dropped: with no payment results we cannot show which is better. We chose the points and nothing has checked them against real payments, so it is not a chance of payment; it changes no action.
 
 ## 5. The actions
 
@@ -105,7 +109,7 @@ Research and papers behind all of this: [JUDGE_QA.md](JUDGE_QA.md).
 
 Angry: slow down and listen, both pressure actions blocked while angry, **no** automatic handoff unless the voice starts breaking, a red flag fires, or anger keeps rising after the feedback loop.
 
-**10 Dec:** the hand-off row above now means distressed, crying (switched off for now), anything unsure, or a long stretch of poor audio. Resigned changes no action (12 Dec, indicator only).
+**10 Dec:** the hand-off row above now means distressed, crying, anything unsure, or a long stretch of poor audio. Resigned changes no action (12 Dec, indicator only).
 
 **Built 9 Dec: the action ladder** (`lucent/policy.py`). It picks which action to *ask* for; `CallGuard` still has the final word, so it can only make the bot gentler, never pushier.
 
@@ -155,7 +159,8 @@ So the safety bar (≥ 95% caught) is measured on distress that listeners can he
 | What is detected | Shown on screen | Pressure | Locks the call |
 |---|---|---|---|
 | Distressed, or unsure (missing, broken, confidence below 0.5): 2 of the last 3 | yes | blocked | **yes** |
-| Crying red flag | switched off (`CRY_CUT = None`), still being tested | | would lock at once |
+| Crying red flag | on, through the crying add-on (13 Dec: in the final version) | | locks at once |
+| Sigh or heavy breathing (13 Dec) | the tagger hears one in the last 3 spoken seconds and distress is already 35% or more | | that second reads distressed |
 | Stressed or resigned (indicators) | yes | no effect (decided 12 Dec) | no |
 | Sudden calm after anger | yes | blocked while it lasts | no (decided 12 Dec) |
 | No reply to a question for 8 s | yes | no effect (decided 12 Dec) | no (decided 12 Dec) |
@@ -174,6 +179,7 @@ So the safety bar (≥ 95% caught) is measured on distress that listeners can he
 - **Three replies with no progress:** one last question (amount and latest date). Yes is noted; anything else ends the call politely as "not agreed". No last question if they do not sound calm. Dodging never causes a handoff. This replaces the earlier "hand off after 3".
 - **Handoffs:** the safety latch (distress, crying, long bad audio), "stop" or a request for a person, refusing the latest date.
 - **While a borrower has an open ticket marked "needs person", Ava does not call them.** There are no vulnerable, senior or HNI labels: distress heard on a call hands off, and the ticket does the rest.
+- **13 Dec, demo only: the telephone-line step is switched off** (`LUCENT_PHONE=0`; the code default stays on). On Sohan's own laptop-mic recordings it held distress down: highest distress before the m cut was 84% and 64% with it off, 38% and 15% with it on (two calls, one speaker, no labels, so not an accuracy result). The cause is the lost frequencies (outside 300-3400 Hz), not the filter making audio louder: same calls, filter at the original loudness 40% and 17%; only louder, no filter 84% and 65%. With it off, claim nothing about phone-line performance.
 - A borrower who asks to be called later gets a call-back note. Nothing is dialled.
 - **Saved** (only with the database on: `docker compose up -d db`, `psycopg`): every line said, the readings each second, and one ticket per call with its report. Audio is never saved. The Tickets page (`/cases`) lists them.
 
@@ -506,7 +512,7 @@ The model is now better at recognising a calm person as calm instead of upset, w
 | False handoffs diagnosed (8 Dec): timing shortcut removed; 4 model fixes tested, none helped; label noise found; product boundary set (catch *audible* distress) | Operating point: ~26% false handoffs at ≥ 95% audible-distress recall. Target 10% not reached by the model alone |
 | | Build the pipeline (audio in, action out), resigned rule; then test whether the resigned rule and a longer-lasting-distress latch cut false handoffs further |
 
-**10 Dec:** the pipeline, the stressed and resigned rules and the call desk are built. Open: re-measure false handoffs with the new rules, test crying, (locking of resigned, sudden calm and silence: decided 12 Dec, none lock), retrain on live-cut features. Full list: [DELIVERABLES.md](DELIVERABLES.md).
+**10 Dec:** the pipeline, the stressed and resigned rules and the call desk are built. Open: re-measure false handoffs with the new rules, (locking of resigned, sudden calm and silence: decided 12 Dec, none lock), retrain on live-cut features. Crying is in the final version (13 Dec). Full list: [DELIVERABLES.md](DELIVERABLES.md).
 
 ## 13. Where to find things
 
@@ -1208,5 +1214,7 @@ Single clips in Basis Gujarati / Punjabi / Telugu (`test_unheard.py`): calm wron
 | Safety and input | Vulnerable flag, telephone-line step, loudness floor, poor-audio rule, sudden-calm and no-reply flags |
 | Sound tagger | Shows sounds heard. The plain crying flag stays off; the crying add-on (adult crying only, 11 Dec, section 14) hands off when its model is there |
 | Evaluation | `evaluate.py` writes the results table; test split only with `--final`. Not run on the test split |
+
+**13 Dec: sigh or breathing rule.** Why: distress is also shakiness and breathing, not only a low voice. A sigh or heavy breathing heard by the tagger in the last 3 spoken seconds, with distress already 35% or more, reads that second as distressed; the sound alone does nothing, and the 35% is chosen, not measured. Check on 13 Dec's own demo recordings (7 calls, 233 spoken seconds, unlabelled, m = 0.7, filter off): breathing or a sigh was near 27 seconds, but the rule changed none (none of them sat between 35% and the winning score). No shakiness detector exists; the tagger was tested on clean audio only and often names the wrong sound.
 
 Screens and terms: [FEATURES.md](FEATURES.md). Not built yet: [DELIVERABLES.md](DELIVERABLES.md#features-not-built-yet).

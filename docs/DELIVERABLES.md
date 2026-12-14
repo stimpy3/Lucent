@@ -63,8 +63,8 @@ Judges have read this. Each item is either built or stated in the report as not 
 
 | Promise | Status |
 |---|---|
-| Crying and sigh events from an audio tagger | Tags shown; the crying red flag is off while it is tested |
-| Red flags: crying, sudden calm, no response | Sudden calm and no response shown, no lock; crying off. Untuned |
+| Crying and sigh events from an audio tagger | Tags shown; adult crying hands off through the add-on; a sigh or breathing tips raised distress over (13 Dec) |
+| Red flags: crying, sudden calm, no response | Crying hands off. Sudden calm and no response shown, no lock. Untuned |
 | Separate borrower and collector audio channels | No |
 | Training audio with G.711/AMR-NB and noise | Done |
 | Baseline against the borrower's first 15–20 seconds | Partly: rules only, not inside the model |
@@ -74,7 +74,7 @@ Judges have read this. Each item is either built or stated in the report as not 
 | False alarms on calm Indian-accented speech (Svarah) | No (T10) |
 | Baselines: eGeMAPS, text-only, no adversarial head | Partly: eGeMAPS only |
 | Borrowers told AI assists the call; only scores stored | Partly: audio is no longer saved by default; no spoken notice yet |
-| Commitment-credibility score (stretch) | No: cut |
+| Commitment-credibility score (listed in the challenge and again under stretch goals; not in Minimum Viable) | Built 13 Dec: points checklist, not tested on outcomes |
 | Collector conduct monitoring (stretch) | Partly: a recording check for an angry tone, not tested on real collectors |
 | Second Indian language (stretch) | Partly: Hindi, Marathi, Bengali data |
 
@@ -85,7 +85,7 @@ Judges have read this. Each item is either built or stated in the report as not 
 | Proper backend API | Done | T11, T12 |
 | Docker for the backend | Partly: files written, never built | T20 |
 | Ava hears speech and talks back | Done, with Sarvam and fixed-line fallback; tried with synthetic voices only | T21, T23, T24 |
-| Crying red flag on | Switched off again: still being tested | T22 |
+| Crying red flag on | On through the crying add-on (13 Dec); not checked on phone audio | T22 |
 
 ## Features not built yet
 
@@ -114,5 +114,5 @@ Judges have read this. Each item is either built or stated in the report as not 
 | Adversarial head against word leakage | Promised in Round 1, not built | Retraining |
 | Skipping sneezes and sniffs, "haan ji" detection | Not measured, or no labels | |
 | Spoken notice that an AI assists the call | Not written | A line from the sales team |
-| Commitment-credibility score, feedback loop, post-call summary | Cut | |
+| Feedback loop, post-call summary | Cut | |
 | Login, database, deployment, mobile layout | Not needed for a demo | |

@@ -55,7 +55,7 @@ export function TalkPage() {
   const [report, setReport] = useState<Report | null>(null);
   const [closed, setClosed] = useState(false); // the report pop-up
   const closeReport = useCallback(() => setClosed(true), []);
-  /** Ava has confirmed a date: hang up when her line has played. */
+  /** Ava is done (ended or handed over): hang up when her line has played. */
   const [ending, setEnding] = useState(false);
   /** The last second already checked for a finished turn. */
   const seen = useRef(0);
@@ -129,7 +129,7 @@ export function TalkPage() {
         setToPerson(answer.handoff ?? false);
         setReport(answer.report ?? null);
         setFlow(answer.flow ?? null);
-        setEnding(answer.ended ?? false);
+        setEnding(handed.current); // confirmed, said goodbye or handed over: stop listening
         setEvading(answer.evading ?? null);
         if (answer.mismatch) setMismatch(answer.mismatch);
         setExplained(answer.explained ?? []);

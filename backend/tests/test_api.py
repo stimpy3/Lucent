@@ -436,6 +436,7 @@ def test_a_saved_call_leaves_one_ticket_with_its_report(tmp_path):
     c.post(f"/calls/{call}/stop")
     assert [t["type"] for t in db.tickets_made] == ["promise"] and db.ended and db.seconds
     assert db.tickets_made[0]["report"]["outcome"] == "agreed to pay"
+    assert db.tickets_made[0]["report"]["credibility"]["reasons"]      # a promise gets a score, or says why not
     assert ("cust", "words") in db.lines and any(who == "ai" for who, _ in db.lines)
 
 

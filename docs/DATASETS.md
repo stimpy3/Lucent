@@ -179,6 +179,20 @@ Rules for every licensed dataset: never put data or weights trained on licensed 
 | EMNS, Emozionalmente, EmoGator, ESCorpus-PE | Single speaker, Italian, no cry/sigh category, or Spanish |
 | Rasa, other languages | Only 2 speakers per language. Only if a third language is attempted; fetch one language at a time (full set is 388 GB) |
 
+### Search for real, labelled collection-call audio (13 Dec)
+
+Looked for real debt-collection or finance calls, labelled with our states, in Indian languages. **Found none we can use.** A web search, not a full survey: absence here is not proof.
+
+| Found | What it is | Why we can't use it |
+|---|---|---|
+| CC-Debt ([Martín-Doñas et al. 2024](https://aclanthology.org/2024.icnlsp-1.14.pdf)) | Real **Spanish** debt-collection calls, 30.5 h labelled (emotion, arousal, valence), from a company | The paper gives no release or request route |
+| [MeghanaKap/speech-to-speech-collections](https://huggingface.co/datasets/MeghanaKap/speech-to-speech-collections) | Real **Hindi/Hinglish** collection-bot calls (176), call outcomes (promise, refuse, dispute) | No emotion labels; gated, "internal research on speech-to-speech models" only; publisher not named |
+| NSED ([Abhishek & Bhattacharyya 2023](https://arxiv.org/abs/2308.03150)) | Real Hindi-English customer-care calls (car servicing), emotion + arousal/valence | Paper says it "remains a proprietary dataset" |
+| CusEmo ([Feng & Devillers 2023](https://arxiv.org/abs/2310.02281)) | Real French call-centre calls, arousal/valence | Not public |
+| [AxonData](https://huggingface.co/datasets/AxonData/multilingual-call-center-speech-dataset) call-centre sets | Sold call audio, some finance | Cards list no emotion labels |
+
+None has calm / angry / distressed / stressed / resigned together. Open routes: ask Perfios for sample calls; record our own consented role-play collection calls over a real phone line and label them by ear (still acted, but the right domain and channel).
+
 ## 8. Citations
 Cite every dataset above that is used, in the report and on a credits slide.
 

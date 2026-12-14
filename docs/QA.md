@@ -30,7 +30,7 @@ Keep answers short and honest. **Lucent's outputs are estimates from the voice, 
 
 **What if the model or audio fails?** The reading counts as unsure; two of three hand off. Any error inside the gate hands off. A dropped connection in the call desk hands off.
 
-**Does the crying detector hand off?** Not yet. It is shown only until tested on phone audio.
+**Does the crying detector hand off?** Yes, for adult crying heard 2 spoken seconds in a row. It has not been checked on phone-quality audio or real calls.
 
 **How was the threshold set?** On validation calls only. A false handoff costs a person's time; a miss costs harm.
 
