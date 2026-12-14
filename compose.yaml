@@ -9,7 +9,7 @@ services:
       POSTGRES_USER: lucent
       POSTGRES_PASSWORD: lucent     # a local demo, reachable from this machine only
     ports:
-      - "127.0.0.1:5433:5432"       # not 5432, so it never meets a Postgres installed on the machine
+      - "127.0.0.1:5434:5432"       # not 5432, so it never meets a Postgres installed on the machine
     volumes:
       - calls:/var/lib/postgresql/data
       - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro

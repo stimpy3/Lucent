@@ -17,7 +17,7 @@ from psycopg.types.json import Jsonb
 from lucent.profiles import BORROWERS, Borrower
 from lucent.tickets import samples
 
-URL = os.environ.get("DATABASE_URL", "postgresql://lucent:lucent@127.0.0.1:5433/lucent")
+URL = os.environ.get("DATABASE_URL", "postgresql://lucent:lucent@127.0.0.1:5434/lucent")
 BORROWER_SQL = Path(__file__).parent.parent / "db/borrower.sql"
 STATES = ("calm", "stressed", "angry", "distressed", "resigned")
 log = logging.getLogger("lucent")

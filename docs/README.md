@@ -80,6 +80,16 @@ Wait until the backend prints `API on http://127.0.0.1:8765`, then open http://l
 | Docker is not running | Everything works, but calls and tickets are not saved |
 | You want to delete every saved call and ticket | `docker compose down -v`, then `docker compose up -d`, then restart the backend to get the sample tickets back |
 
+### Answer a real phone call (optional)
+
+An iPhone with the Linphone app calls the laptop over the same Wi-Fi. No number, no account. Ava's voice needs the separate `.venv-tts` environment with Kokoro (the Mac's own voice is used without it), and the Mac's firewall may ask once whether to allow Python.
+
+```bash
+cd backend && .venv/bin/python -m phone --ip <this Mac's Wi-Fi address>
+```
+
+In Linphone, add a SIP account: username and password anything, domain `<that address>:5090`, transport **UDP**, and set **media encryption to None** (or it hangs up at once). Then dial `ava`. Open Chats on the laptop: the call appears in the list. `--borrower <id>` picks one of the three; `--no-barge-in` stops callers cutting Ava off; `--mac-voice` uses the Mac's voice. Add `--call-me` and Ava rings the phone instead (once Linphone has logged in; keep it open on screen, as iOS stops a closed app from ringing). The phone and the laptop must be on the same network, and a hotspot is safer than venue Wi-Fi.
+
 ## Check
 
 ```bash
@@ -95,6 +105,7 @@ cd frontend && npm run typecheck && npm run build
 ```
 backend/api/        the routes and the open calls
 backend/lucent/     the model, the rules, the safety latch, the matrix, Whisper, Ollama, tickets, saving
+backend/phone/      a real phone call: the SIP phone, the call loop, interruption, Ava's voice
 backend/db/         the five tables
 frontend/src/       the five screens
 compose.yaml        Postgres, the only thing in Docker
