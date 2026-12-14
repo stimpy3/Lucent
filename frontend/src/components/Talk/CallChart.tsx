@@ -51,6 +51,7 @@ function route(flow: Flow | null): Node[] {
     return ['reply', 'stop', 'person'];
   }
   if (flow.line === 'confirm') return [...judged, 'readback', 'agreed'];
+  if (flow.line === 'thank') return judged; // thanked, not asked: no box beyond what they said
   if (flow.line === 'readback') return [...judged, 'readback'];
   if (flow.line === 'lastdate') return [...judged, 'latest'];
   if (['empathise', 'restructure'].includes(flow.line)) return ['reply', 'stop', 'calm', 'easier'];

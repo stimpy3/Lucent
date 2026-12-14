@@ -21,6 +21,8 @@ STEPS = {"thank": 2, "readback": 3, "restructure": 4, "final": 4, "push": 4, "la
 TEXT = {
     "checkin_en": "Are you still there? Please take your time.",
     "checkin_hi": "क्या आप सुन पा रहे हैं? आराम से बताइए।",
+    "checkin_again_en": "I am still on the line. Can you hear me?",
+    "checkin_again_hi": "मैं लाइन पर हूँ। क्या आप मेरी आवाज़ सुन सकते हैं?",
     "noanswer_en": "I cannot hear you, so we will call you another time. Goodbye.",
     "noanswer_hi": "आपकी आवाज़ नहीं आ रही है, हम बाद में कॉल करेंगे। नमस्ते।",
     "gentle_en": "Hello, Ava, an AI assistant from Lucent. This call is recorded, analysed and may be shared. "
@@ -60,7 +62,7 @@ class Talk:
             self.explained.append(self.pending)
         self.pending = None
         self.history.append(("ava", words))
-        if move in ("repeat", "thank", "checkin"):
+        if move in ("repeat", "thank", "checkin", "checkin_again"):
             return
         self.question = words if move in agent.PAYMENT_MOVES or move in agent.SOFT_MOVES else None
         self.soft = agent.SOFT_MOVES.get(move)

@@ -314,7 +314,7 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
         elif base is matrix.CHECK_IN:
             s.check_ins += 1
             ended = s.check_ins > CHECK_INS
-            line = llm.NO_ANSWER if ended else llm.CHECK_IN
+            line = llm.NO_ANSWER if ended else llm.CHECK_IN if s.check_ins == 1 else llm.CHECK_IN_AGAIN
         with sessions.lock:
             if guard.latched:
                 line = None
@@ -353,7 +353,7 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
         elif base is matrix.CHECK_IN:
             s.check_ins += 1
             ended = s.check_ins > CHECK_INS
-            move = "noanswer" if ended else "checkin"
+            move = "noanswer" if ended else "checkin" if s.check_ins == 1 else "checkin_again"
         with sessions.lock:
             s.low_yes, s.low = (s.low, False) if agreed_words else (s.low_yes, False if clip is not None else s.low)
             if move == "handoff" and not guard.latched:      # they asked for a person, or refused the latest date

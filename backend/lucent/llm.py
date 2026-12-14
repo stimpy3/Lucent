@@ -43,6 +43,7 @@ NAMES = re.compile(r",?\s*(?:(?:Mr|Ms|Mrs|Miss)\b\.?/?\s*)+(?:\[[^\]]*\]|[A-Z][a
 GREETING = "Hello, this is Ava calling about your loan. This call is assisted by AI. Is this a good time to talk?"
 NOT_HEARD = "Sorry, I did not catch that. Could you say it again?"
 CHECK_IN = "Are you still there? Please take your time."
+CHECK_IN_AGAIN = "I am still on the line. Can you hear me?"     # the second time, in other words
 NO_ANSWER = "I cannot hear you, so I will call you another time. Goodbye."
 HANDOFF = "I am connecting you to a person from our team now. Please stay on the line."
 

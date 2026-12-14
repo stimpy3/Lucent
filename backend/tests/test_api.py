@@ -348,7 +348,7 @@ def test_no_answer_to_two_check_ins_ends_the_call(store):
         c.post(f"/calls/{call}/asked")
         send(c, call, np.zeros(8 * SR, "<f4").tobytes())
         answers.append(c.post(f"/calls/{call}/reply").json())
-    assert [a["line"] for a in answers] == [llm.CHECK_IN, llm.CHECK_IN, llm.NO_ANSWER]
+    assert [a["line"] for a in answers] == [llm.CHECK_IN, llm.CHECK_IN_AGAIN, llm.NO_ANSWER]
     assert [a["ended"] for a in answers] == [False, False, True]
     assert c.post(f"/calls/{call}/stop").json()["ticket"]["type"] == "no_outcome" and the_ticket(c)
 

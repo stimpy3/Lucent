@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.app import create_app
-from api.ava import Ava
+from api.ava import TEXT, Ava
 from lucent import agent
 from lucent.dialog import LINES
 from lucent.model import SR
@@ -166,3 +166,15 @@ def test_a_push_being_worded_is_dropped_if_the_latch_withdraws_it():
                                            ("मैं आपकी मदद कर सकती हूँ। कब तक हो पाएगा?", True)])
 def test_a_reply_that_takes_the_borrower_for_a_woman_is_not_spoken(written, fine):
     assert agent.safe(written, "ask_date") == fine
+
+
+@pytest.mark.parametrize("lang", ["en", "hi"])
+def test_the_second_check_in_is_worded_differently(lang):
+    client, info = call(Voice(), lang=lang)
+    lines = []
+    for _ in range(3):
+        client.post(f"/calls/{info['id']}/asked")
+        client.post(f"/calls/{info['id']}/audio", content=np.zeros(8 * SR, "<f4").tobytes())
+        lines.append(client.post(f"/calls/{info['id']}/reply").json()["line"])
+    assert lines == [TEXT[f"{name}_{lang}"] for name in ("checkin", "checkin_again", "noanswer")]
+    assert lines[0] != lines[1]
