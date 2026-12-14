@@ -119,6 +119,7 @@ docs/, tasks/       everything written
 | Doc | Contents |
 |---|---|
 | [SPEC-demo.md](SPEC-demo.md) | What this demo is, its decision matrix, and how it did against its success criteria |
+| [SPEC-barge-in.md](SPEC-barge-in.md) | Proposed: letting the borrower talk over Ava |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the demo works: pipeline, states, safety latch, endpoints |
 | [DEMO.md](DEMO.md) | What may be played, the demo script, what to check before going on stage |
 | [HOW_IT_WORKS.md](HOW_IT_WORKS.md) | The whole project in plain English, every decision, challenges (10b), run log (14) |
