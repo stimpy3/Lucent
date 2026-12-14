@@ -85,7 +85,7 @@ export function Heatmap({
         className="w-full rounded-sm bg-surface-sunken [image-rendering:pixelated]"
         style={{ height }}
       />
-      <figcaption className="mt-0.5 text-2xs text-muted">
+      <figcaption className="mt-0.5 truncate text-2xs text-muted">
         {label} · full colour = ±{scale.toFixed(2)}
       </figcaption>
     </figure>
@@ -146,7 +146,7 @@ export function LoudnessBars({
           <span
             key={i}
             title={`${v} dBFS`}
-            className={cn('flex-1 rounded-sm', voiced[i] ? 'bg-accent-strong' : 'bg-calm')}
+            className={cn('flex-1 rounded-sm', voiced[i] ? 'bg-accent-strong' : 'bg-line')}
             style={{ height: height(v) }}
           />
         ))}

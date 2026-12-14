@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Avatar } from '@/components/ui/Avatar/Avatar';
 import { Button } from '@/components/ui/Button/Button';
+import { Icon } from '@/components/ui/Icon/Icon';
 import { SegmentedControl } from '@/components/ui/SegmentedControl/SegmentedControl';
 import { ChatLine } from '@/components/ui/ChatLine/ChatLine';
 import { Tag } from '@/components/ui/Tag/Tag';
+import { TalkOverSwitch } from '@/components/Talk/TalkOverSwitch';
 import { get, post } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import type { Borrower } from '@/lib/borrowers';
@@ -69,7 +72,7 @@ interface Locked {
   takenBy?: string;
 }
 
-const PANEL = 'rounded-card border border-line bg-surface';
+const PANEL = 'rounded-card bg-surface';
 /** The room still rings with the agent's last word for a moment after it ends. */
 const ECHO_MS = 300;
 
@@ -93,6 +96,7 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
   const [saved, setSaved] = useState<SavedCall | null>(null);
   const [lock, setLock] = useState<Locked | null>(null);
   const [lang, setLang] = useState<'hi' | 'en'>('hi');
+  const [talkOver, setTalkOver] = useState(true);
   /** The Sarvam Ava is on: she speaks Hindi as well. */
   const [voiced, setVoiced] = useState(false);
   useEffect(() => {
@@ -122,14 +126,22 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
     setLines((old) => [...old, { from, at, text, alert }]);
   };
 
-  /** The microphone is ignored while the agent speaks. */
-  const say = async (text: string, speed: number, audio?: string | null) => {
+  /** The microphone is ignored while the agent speaks, unless the line may be cut off by speaking over it. */
+  const say = async (text: string, speed: number, audio?: string | null, cuttable = false) => {
     const { current } = call;
-    session.mute(true);
+    let cut = false;
+    const stopHer = () => {
+      cut = true;
+      hush();
+    };
+    session.mute(true, cuttable && talkOver ? stopHer : undefined);
     setPhase('speaking');
     add('agent', text);
     await speak(text, speed, audio);
-    await new Promise((resolve) => setTimeout(resolve, ECHO_MS));
+    if (!cut) {
+      session.mute(true); // the line is over: nothing left to cut
+      await new Promise((resolve) => setTimeout(resolve, ECHO_MS));
+    }
     if (current.over) return;
     // After every line, whatever it says: the words must not decide whether silence counts.
     await post(`calls/${current.id}/asked`);
@@ -171,7 +183,7 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
       if (reply.line && reply.tone) {
         if (reply.change) add('system', reply.change);
         if (reply.ended) return void end(reply.line, reply.tone.speed, reply.audio);
-        await say(reply.line, reply.tone.speed, reply.audio);
+        await say(reply.line, reply.tone.speed, reply.audio, true);
       } else {
         setPhase('listening');
       }
@@ -186,6 +198,9 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
     const { current } = call;
     if (current.over) return;
     if (record.latched) return void handOff(record.reason ?? 'safety latch');
+    if (record.talk_over) {
+      add('system', `Talked over Ava (${record.talk_over})${record.easing ? ': she eases off' : ''}`);
+    }
     if (record.turn) current.turn = true;
     const quiet = !record.speech && !record.skipped;
     const noAnswer = record.red_flag === 'no_response';
@@ -302,6 +317,9 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
         {phase === 'idle' || phase === 'starting' ? (
           <section className={cn(PANEL, 'grid place-items-center p-6')}>
             <div className="flex max-w-sm flex-col items-center gap-3 text-center">
+              <Avatar size="2xl" tone="accent">
+                <Icon name="user" size={28} />
+              </Avatar>
               <h1 className="text-lg font-extrabold">{borrower.name}</h1>
               <p className="text-xs text-muted">
                 Ava talks, you answer. How you sound changes her tone, or hands the call to a person.
@@ -317,11 +335,9 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
                   onChange={setLang}
                 />
               )}
-              <Button
-                onClick={begin}
-                disabled={phase === 'starting' || busyWith !== null}
-                className="disabled:opacity-40"
-              >
+              <TalkOverSwitch on={talkOver} onChange={setTalkOver} />
+              <Button variant="accent" onClick={begin} disabled={phase === 'starting' || busyWith !== null}>
+                <Icon name="phone" />
                 {phase === 'starting' ? PHASES.starting : 'Start talking live'}
               </Button>
               {elsewhere}
@@ -343,13 +359,27 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
                   ? `Last call, ${new Date(saved.started_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`
                   : `Call with ${borrower.name}`}
               </h1>
-              <Tag tone={phase === 'person' ? 'alert' : phase === 'listening' ? 'accent' : 'neutral'}>
+              <Tag
+                dot={live}
+                tone={
+                  phase === 'person'
+                    ? 'alert'
+                    : phase === 'listening'
+                      ? 'calm'
+                      : phase === 'speaking'
+                        ? 'accent'
+                        : phase === 'thinking'
+                          ? 'stressed'
+                          : 'neutral'
+                }
+              >
                 {PHASES[phase]}
               </Tag>
               {phase === 'saved' && locked && <Tag tone="alert">Handed to a person</Tag>}
               <span className="mr-auto" />
               {live ? (
                 <>
+                  <TalkOverSwitch on={talkOver} onChange={setTalkOver} />
                   <Button size="sm" variant="alert" onClick={() => handOff('asked for a person')}>
                     Talk to a person
                   </Button>
@@ -359,12 +389,7 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
                 </>
               ) : (
                 <>
-                  <Button
-                    size="sm"
-                    onClick={begin}
-                    disabled={busyWith !== null}
-                    className="disabled:opacity-40"
-                  >
+                  <Button size="sm" variant="accent" onClick={begin} disabled={busyWith !== null}>
                     Start a new call
                   </Button>
                   {elsewhere}
@@ -372,7 +397,7 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
               )}
             </header>
             {lock && (
-              <p className="bg-alert-soft px-3 py-2 text-xs font-semibold text-alert-ink">
+              <p className="enter bg-alert-soft px-3 py-2 text-xs font-semibold text-alert-ink">
                 Locked to a person at {lock.at} · {lock.reason}
                 {lock.takenBy && ` · taken by ${lock.takenBy} (simulated)`}
               </p>

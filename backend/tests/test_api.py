@@ -1,6 +1,7 @@
 """The backend API (api/app.py), with a stand-in model."""
 import base64
 import time
+from unittest.mock import MagicMock
 
 import httpx
 import numpy as np
@@ -10,6 +11,7 @@ from fastapi.testclient import TestClient
 from api.app import create_app
 from api.sessions import Sessions
 from lucent import llm, tickets
+from lucent.dialog import LINES
 from lucent.model import SR, Detector
 from lucent.profiles import BORROWERS
 from lucent.store import Store
@@ -104,8 +106,16 @@ def test_bad_input_has_one_error_shape(client):
         assert set(response.json()) == {"error"}
 
 
+def test_a_server_error_does_not_send_its_details_to_the_browser():
+    det = detector()
+    det.infer = MagicMock(side_effect=RuntimeError("/secret/path/model.pt is broken"))
+    c = TestClient(create_app(det), raise_server_exceptions=False)
+    response = send(c, start(c), audio())
+    assert response.status_code == 500 and "secret" not in response.json()["error"]
+
+
 def test_the_matrix_screen_gets_its_rows_and_can_run_them(client):
-    assert len(client.get("/matrix").json()["tones"]) == 10
+    assert len(client.get("/matrix").json()["tones"]) == 11
     seconds = client.post("/matrix/run", json={"inputs": ["angry", "distressed", "distressed", "distressed"]}).json()["seconds"]
     assert [s["latched"] for s in seconds] == [False, False, False, True]
 
@@ -225,6 +235,12 @@ def test_a_line_being_written_when_the_call_locks_is_thrown_away(monkeypatch):
     c, call, _ = live(monkeypatch, Hears("hello"), lock_meanwhile)
     answer = c.post(f"/calls/{call}/reply").json()
     assert answer["line"] is None and answer["latched"]
+
+
+@pytest.mark.parametrize("written", ["Pay today or we will go to court.", "Please send it immediately."])
+def test_an_unsafe_sentence_from_the_reply_model_is_not_spoken(monkeypatch, written):
+    c, call, _ = live(monkeypatch, Hears("hello"), lambda history, tone=None, borrower=None: written)
+    assert c.post(f"/calls/{call}/reply").json()["line"] == LINES["empathise_en"]["text"]
 
 
 def test_silence_after_a_question_gets_a_check_in(monkeypatch):
@@ -595,3 +611,44 @@ def test_no_latest_date_once_distress_has_been_heard(monkeypatch, distressed_s, 
     hear(c, call, det, distressed_s)
     answer = c.post(f"/calls/{call}/reply").json()
     assert answer["line"].startswith("The latest date I can offer is") == offered and not answer["latched"]
+
+
+# ---- talking over (docs/SPEC-barge-in.md) ----
+
+QUIET = np.zeros(2 * SR, "<f4").tobytes()
+
+
+def cut_in(client, call, seconds=2):
+    """The screen cut the agent off, then the borrower spoke for `seconds`, then paused."""
+    client.post(f"/calls/{call}/interrupted")
+    return send(client, call, audio(seconds) + QUIET).json()["records"]
+
+
+def test_two_talk_overs_close_pressure(client):
+    call = start(client, pushy=True)
+    assert "push for payment today" in send(client, call, audio(8) + QUIET).json()["records"][-3]["allowed"]
+    first = cut_in(client, call)
+    assert [r["talk_over"] for r in first if "talk_over" in r] == [1] and not any(r.get("easing") for r in first)
+    second = cut_in(client, call)
+    assert [r["talk_over"] for r in second if "talk_over" in r] == [2]
+    spoken = [r for r in second if r["speech"]]
+    assert spoken[-1]["easing"] and spoken[-1]["tone"]["id"] == "let_finish" and not spoken[-1]["latched"]
+    assert "push for payment today" not in spoken[-1]["allowed"]
+
+
+def test_a_cut_with_under_a_second_of_speech_does_not_count(client):
+    call = start(client)
+    send(client, call, audio(3) + QUIET)
+    records = cut_in(client, call, seconds=1) + send(client, call, audio(3)).json()["records"]      # 0.7 s of speech
+    assert not any("talk_over" in r or "easing" in r for r in records)
+
+
+def test_a_counted_talk_over_is_written_into_the_call(monkeypatch):
+    c, call, _ = live(monkeypatch, Hears("hello"))
+    cut_in(c, call)
+    lines = c.get(f"/calls/{call}/follow").json()["lines"]
+    assert [line["text"] for line in lines if line["speaker"] == "sys"] == ["Talked over Ava"]
+
+
+def test_an_interruption_on_an_unknown_call_is_an_error(client):
+    assert client.post("/calls/nope/interrupted").status_code == 404

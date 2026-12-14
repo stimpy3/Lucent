@@ -9,6 +9,8 @@ from fastapi.testclient import TestClient
 
 from api.app import create_app
 from api.ava import Ava
+from lucent import agent
+from lucent.dialog import LINES
 from lucent.model import SR
 from test_api import audio, detector, hear
 
@@ -113,3 +115,54 @@ def test_no_deadline_once_distress_has_been_heard(distressed_s, line):
     hear(client, info["id"], det, distressed_s)
     answer = client.post(f"/calls/{info['id']}/reply").json()
     assert answer["flow"]["line"] == line and not answer["latched"]
+
+
+def upset_from_the_start(voice, seconds=2):
+    """A call whose only speech so far reads distressed: all of it inside the warm-up."""
+    det = detector((0.05, 0.05, 0.9))
+    client = TestClient(create_app(det, store=None, ava=Ava(voice)))
+    info = client.post("/calls", params={"lang": "en"}).json()
+    client.post(f"/calls/{info['id']}/audio", content=audio(seconds) + np.zeros(SR, "<f4").tobytes())
+    return client.post(f"/calls/{info['id']}/reply").json()
+
+
+@pytest.mark.parametrize("said", [("give me more time", "later"), ("on Friday", "date")])
+def test_words_are_not_read_as_a_calm_voice_while_warming_up(said):
+    answer = upset_from_the_start(Voice(said))
+    assert answer["flow"]["line"] == "empathise" and not answer["latched"]
+
+
+CLIPPED = audio(1, amplitude=1.0)       # poor audio: the latch allows no pressure after it
+
+
+def calm_call_with_pressure(voice):
+    client = TestClient(create_app(detector(), store=None, ava=Ava(voice)))
+    info = client.post("/calls", params={"lang": "en"}).json()
+    client.post(f"/calls/{info['id']}/mode", json={"pressure": True})
+    client.post(f"/calls/{info['id']}/audio", content=audio(8) + np.zeros(SR, "<f4").tobytes())
+    return client, info
+
+
+def test_no_push_after_the_latch_has_withdrawn_it():
+    client, info = calm_call_with_pressure(Voice(("let me think", "off_topic")))
+    client.post(f"/calls/{info['id']}/audio", content=CLIPPED)
+    assert client.post(f"/calls/{info['id']}/reply").json()["flow"]["line"] != "push"
+
+
+def test_a_push_being_worded_is_dropped_if_the_latch_withdraws_it():
+    class Meanwhile(Voice):
+        def chat(self, messages):
+            if "Classify" not in messages[0]["content"]:
+                client.post(f"/calls/{info['id']}/audio", content=CLIPPED)
+                return "Can you pay today?"
+            return self.label
+
+    client, info = calm_call_with_pressure(Meanwhile(("let me think", "off_topic")))
+    answer = client.post(f"/calls/{info['id']}/reply").json()
+    assert answer["line"] == LINES["empathise_en"]["text"]
+
+
+@pytest.mark.parametrize("written, fine", [("आप कब तक जमा कर पाएँगी?", False), ("क्या आप आज दे सकती हैं?", False),
+                                           ("मैं आपकी मदद कर सकती हूँ। कब तक हो पाएगा?", True)])
+def test_a_reply_that_takes_the_borrower_for_a_woman_is_not_spoken(written, fine):
+    assert agent.safe(written, "ask_date") == fine

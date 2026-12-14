@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button/Button';
 import { Card } from '@/components/ui/Card/Card';
 import { Facts } from '@/components/ui/Facts/Facts';
@@ -16,9 +17,19 @@ interface TicketDetailProps {
 
 export function TicketDetail({ ticket, onClose, onHide }: TicketDetailProps) {
   const { label, tone } = groupOf(ticket);
+  /** A closed ticket cannot be reopened, so closing takes a second click. */
+  const [sure, setSure] = useState(false);
+  useEffect(() => {
+    if (!sure) return;
+    const timer = setTimeout(() => setSure(false), 4000);
+    return () => clearTimeout(timer);
+  }, [sure]);
 
   return (
-    <aside aria-label={`Ticket ${ticket.number}`} className="flex min-h-0 flex-col gap-3 overflow-y-auto">
+    <aside
+      aria-label={`Ticket ${ticket.number}`}
+      className="enter flex min-h-0 flex-col gap-3 overflow-y-auto"
+    >
       <Card icon="inbox" title={ticket.label} subtitle={`Ticket ${ticket.number} · ${ticket.borrower_name}`}>
         <div className="flex flex-wrap gap-1.5">
           <Tag tone={tone}>{label}</Tag>
@@ -39,8 +50,16 @@ export function TicketDetail({ ticket, onClose, onHide }: TicketDetailProps) {
         )}
         <div className="flex gap-2 pt-1">
           {ticket.status !== 'closed' && (
-            <Button size="sm" onClick={onClose}>
-              Close ticket
+            <Button
+              size="sm"
+              variant={sure ? 'alert' : 'primary'}
+              onClick={() => {
+                if (!sure) return setSure(true);
+                setSure(false);
+                onClose();
+              }}
+            >
+              {sure ? 'Confirm: close it' : 'Close ticket'}
             </Button>
           )}
           <Button size="sm" variant="outline" onClick={onHide}>

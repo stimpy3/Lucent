@@ -2,26 +2,27 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { STAGES, type StageId } from './stage-info';
 
-/** The "i" beside a stage: its description on hover or keyboard focus. */
+/** The "i" beside a stage opens its description over the page, so nothing around it moves or clips it. */
 function InfoTip({ id }: { id: StageId }) {
   return (
-    <span className="group relative inline-flex">
+    <>
       <button
         type="button"
         aria-label={`About: ${STAGES[id].title}`}
-        aria-describedby={`info-${id}`}
-        className="grid size-4.5 place-items-center rounded-full border border-line font-mono text-2xs text-muted"
+        popoverTarget={`info-${id}`}
+        className="grid size-4.5 flex-none place-items-center rounded-full bg-surface-sunken font-mono text-2xs text-muted hover:bg-ink hover:text-surface"
       >
         i
       </button>
-      <span
-        role="tooltip"
+      <div
+        popover="auto"
         id={`info-${id}`}
-        className="invisible absolute top-6 left-0 z-20 w-72 rounded-lg bg-ink px-3 py-2 text-xs font-medium text-surface shadow-float group-focus-within:visible group-hover:visible"
+        className="m-auto w-80 rounded-card bg-ink p-4 text-xs leading-relaxed text-surface shadow-float backdrop:bg-ink/30"
       >
+        <p className="mb-1 text-sm font-bold">{STAGES[id].title}</p>
         {STAGES[id].info}
-      </span>
-    </span>
+      </div>
+    </>
   );
 }
 
@@ -29,22 +30,31 @@ interface StageProps {
   id: StageId;
   step: number;
   note?: ReactNode;
-  className?: string;
+  /** The body's fixed height: it is the same empty and full, so nothing moves while recording. */
+  height: string;
+  /** What is shown is from an earlier second. */
+  held?: boolean;
   children?: ReactNode;
 }
 
-export function Stage({ id, step, note, className, children }: StageProps) {
+export function Stage({ id, step, note, height, held, children }: StageProps) {
   return (
-    <section
-      className={cn('flex min-w-0 flex-col gap-2 rounded-card border border-line bg-surface p-3', className)}
-    >
-      <header className="flex items-center gap-2">
+    <section className="flex min-w-0 flex-none flex-col gap-2 rounded-card bg-surface p-3">
+      <header className="flex h-5 items-center gap-2">
         <span className="font-mono text-2xs text-muted">{step}</span>
-        <h2 className="text-sm font-bold">{STAGES[id].title}</h2>
+        <h3 className="truncate text-sm font-bold">{STAGES[id].title}</h3>
         <InfoTip id={id} />
-        <span className="ml-auto font-mono text-2xs text-muted">{note}</span>
+        <span className="ml-auto min-w-0 truncate font-mono text-2xs text-muted">{note}</span>
       </header>
-      {children}
+      <div
+        className={cn(
+          'flex flex-col gap-1.5 overflow-x-hidden overflow-y-auto',
+          height,
+          held && 'opacity-60',
+        )}
+      >
+        {children}
+      </div>
     </section>
   );
 }

@@ -38,6 +38,8 @@ SOUND_HELP_MIN = 0.35   # distressed (after m) must already be this high for a s
 SOUND_MEMORY_S = 3      # speaking seconds a heard sound keeps counting
 MIN_SPEECH_S = 0.2      # a second with less voiced time than this is "silent": no reading
 TURN_PAUSE_S = 0.5      # a quiet run this long ends the borrower's turn
+CUT_WINDOW_S = 3        # after the agent is cut off, this many seconds ...
+CUT_SPEECH_S = 1.0      # ... must hold this much speech for it to count as talking over (a cough does not)
 
 
 def dbfs(x):
@@ -81,7 +83,7 @@ class Call:
     def __init__(self, det: Detector, tagger=None, trace=False, vulnerable=False, cry=None, profile=None,
                  warmup=0, phone=True):
         self.det = det
-        self.warmup, self.spoken = warmup, 0   # the first `warmup` spoken seconds are read but act on nothing
+        self.warmup, self.spoken = warmup, 0   # the first `warmup` spoken seconds cannot lock or open pressure
         self.phone = phone          # the model hears a telephone line, as in training
         self.sounds = deque(maxlen=SOUND_MEMORY_S)   # sigh / breathing heard in the last speaking seconds
         self.trace = trace          # dev page: each record also carries every stage's inputs and outputs
@@ -101,6 +103,7 @@ class Call:
         self.frames_db = deque(maxlen=600)   # loudness of the last 60 s of 0.1 s frames (noise floor)
         self.brief = BriefStates()   # the brief's 5 states: stressed and resigned are rules on top
         self.flags = RedFlags()       # no answer to a question, sudden calm after anger
+        self.cut = None               # [seconds left, speech heard, when] after the agent was cut off
 
     def asked(self):
         """The agent just asked something: a long silence from here is a red flag."""
@@ -116,6 +119,17 @@ class Call:
         self.turns.append(tr)
         self.turn = []
         return tr
+
+    def interrupted(self, at):
+        """The agent was cut off `at` seconds into the call. Counted only if speech follows (_count_cut)."""
+        self.cut = [CUT_WINDOW_S, 0.0, at]
+
+    def _count_cut(self, rec, speech_s):
+        left, heard, at = self.cut
+        heard += speech_s
+        if heard >= CUT_SPEECH_S:
+            rec["talk_over"] = self.matrix.talked_over(at)
+        self.cut = None if heard >= CUT_SPEECH_S or left <= 1 else [left - 1, heard, at]
 
     def finish(self):
         """Call ended: close the last turn. Returns it (or None)."""
@@ -166,6 +180,8 @@ class Call:
         if rec["speech"] and self.tagger is not None:   # tagger first: it may say "skip this second"
             tags, crying = self._tag(rec, t0)
         problem = poor_audio(new) if rec["speech"] else None
+        if self.cut:        # before the matrix hears this second, so that it already counts
+            self._count_cut(rec, float(voiced.sum()) / 10 if rec["speech"] and not problem else 0.0)
         if problem:         # skipped like silence: the model is not asked about audio it cannot trust
             self._unusable(rec, problem, tags, crying)
             rec["ms"] = round(1000 * (time.perf_counter() - t0))
@@ -177,6 +193,8 @@ class Call:
         else:
             self._silent(rec)
         rec["tone"] = self.matrix.spoken and self.matrix.spoken.short
+        if self.matrix.easing:
+            rec["easing"] = True
         if pause or not rec["speech"]:      # the borrower paused or stopped: the turn ends here
             tr = self._close_turn()
             if tr:
@@ -228,6 +246,7 @@ class Call:
             r = dict(r, state=brief["state"])
         self.spoken += 1
         if self.spoken <= self.warmup and flag != "crying":     # their first seconds are often misread
+            self.guard.note(r)                  # it cannot lock the call, but distress is not forgotten
             self.turn.append((self.t, p))
             rec.update(p=[round(float(x), 3) for x in p], tags=tags, arousal=ar, valence=va, reading=r, brief=brief,
                        warming=True, action=None, latched=self.guard.latched, reason=self.matrix.reason)

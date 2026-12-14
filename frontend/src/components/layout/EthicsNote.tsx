@@ -11,6 +11,7 @@ const SECTIONS: { title: string; points: string[] }[] = [
       'Every action passes through the safety latch. Once it locks, the only action left is hand off to a human, and nothing reopens it for that call.',
       'It locks on 3 distressed or unsure seconds out of the last 5, or after 10 seconds of unusable audio. A lost connection, a failed reply or the Talk to a person button hands over too.',
       'Pressure opens only after 5 calm, confident seconds in a row, and never for a borrower recorded as vulnerable.',
+      'You can talk over Ava. Doing it twice in a minute makes her gentler and closes pressure; it never hands a call over by itself. It is judged by timing, not words.',
       'One distressed second ends pressure for the rest of the call, however calm the voice sounds afterwards. No deadline is offered either.',
       'Resigned, sudden calm after anger and no reply after Ava speaks are shown and block pressure, but do not lock the call. Whether they should is undecided.',
     ],
@@ -70,26 +71,29 @@ export function EthicsNote() {
       <dialog
         ref={dialog}
         aria-labelledby="ethics-title"
-        className="m-auto max-h-[calc(100vh-2.5rem)] w-[min(40rem,calc(100vw-2.5rem))] overflow-y-auto rounded-card bg-surface p-5 text-ink backdrop:bg-ink/55"
+        onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
+        className="m-auto max-h-[calc(100vh-2.5rem)] w-[min(40rem,calc(100vw-2.5rem))] overflow-y-auto rounded-card bg-surface p-0 text-ink backdrop:bg-ink/55"
       >
-        <div className="flex items-center gap-3">
-          <h2 id="ethics-title" className="mr-auto text-lg font-extrabold">
-            Ethics and fairness
-          </h2>
-          <Button variant="outline" size="sm" onClick={() => dialog.current?.close()}>
-            Close
-          </Button>
+        <div className="p-5">
+          <div className="flex items-center gap-3">
+            <h2 id="ethics-title" className="mr-auto text-lg font-extrabold">
+              Ethics and fairness
+            </h2>
+            <Button variant="outline" size="sm" onClick={() => dialog.current?.close()}>
+              Close
+            </Button>
+          </div>
+          {SECTIONS.map(({ title, points }) => (
+            <section key={title} className="mt-3.5">
+              <h3 className="mb-1 text-sm font-bold">{title}</h3>
+              <ul className="list-disc pl-5 text-body leading-snug">
+                {points.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+            </section>
+          ))}
         </div>
-        {SECTIONS.map(({ title, points }) => (
-          <section key={title} className="mt-3.5">
-            <h3 className="mb-1 text-sm font-bold">{title}</h3>
-            <ul className="list-disc pl-5 text-body leading-snug">
-              {points.map((point) => (
-                <li key={point}>{point}</li>
-              ))}
-            </ul>
-          </section>
-        ))}
       </dialog>
     </>
   );

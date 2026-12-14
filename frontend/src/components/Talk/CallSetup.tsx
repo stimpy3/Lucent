@@ -80,11 +80,14 @@ export function CallSetup({
   }, [borrower, borrowers, onBorrower]);
 
   return (
-    <section className="flex flex-col gap-2" aria-label="Call setup">
-      <div className="flex flex-wrap items-stretch gap-1.5 rounded-card border border-line bg-surface p-1.5 shadow-sm">
+    <section
+      className="flex flex-col gap-3 rounded-card bg-accent p-3.5 text-accent-ink-deep"
+      aria-label="Call setup"
+    >
+      <div className="flex flex-wrap items-stretch gap-1.5">
         <Dropdown
           label="Who Ava calls"
-          className="min-w-40 flex-1"
+          className="min-w-32 flex-1"
           items={people}
           value={borrower}
           onChange={onBorrower}
@@ -99,7 +102,7 @@ export function CallSetup({
           aria-checked={lang === 'en'}
           aria-label="English (off means Hindi)"
           onClick={() => onLang(lang === 'hi' ? 'en' : 'hi')}
-          className="relative grid grid-cols-2 items-center rounded-full border border-line bg-track p-0.75 text-xs font-bold"
+          className="relative grid grid-cols-2 items-center rounded-full bg-surface p-0.75 text-xs font-bold"
         >
           <span
             aria-hidden="true"
@@ -122,10 +125,10 @@ export function CallSetup({
           onClick={running ? onStop : onStart}
           disabled={!running && !chosen}
           className={cn(
-            'inline-flex items-center justify-center gap-2 rounded-control px-4 text-sm font-extrabold disabled:opacity-50',
+            'inline-flex items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-extrabold disabled:opacity-50',
             running
-              ? 'bg-ink text-surface hover:bg-ink-hover'
-              : 'bg-accent text-accent-ink-deep hover:bg-accent-hover',
+              ? 'bg-surface text-distressed-ink hover:bg-distressed-soft'
+              : 'bg-ink text-surface enabled:hover:bg-ink-hover',
           )}
         >
           <Icon name={running ? 'x' : 'phone'} />
@@ -133,27 +136,30 @@ export function CallSetup({
         </button>
       </div>
 
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-muted">
+      <div className="flex min-h-11 flex-wrap items-end gap-x-3 gap-y-1 px-1">
         {chosen && (
           <>
-            <span>
-              <b className="text-ink">{money(chosen.overdue)}</b> {chosen.loan_type}
-            </span>
-            <span>· {chosen.days_late ? `${chosen.days_late} days late` : 'just due'}</span>
-            {!chosen.traits.includes('vulnerable') && (
-              <span>· latest date {chosen.traits.includes('unlikely') ? 5 : 10} days</span>
-            )}
+            <p className="text-figure-sm leading-none font-extrabold tracking-tight">
+              {money(chosen.overdue)}
+            </p>
+            <p className="text-xs leading-tight font-semibold">
+              {chosen.loan_type} · {chosen.days_late ? `${chosen.days_late} days late` : 'just due'}
+              {!chosen.traits.includes('vulnerable') && (
+                <span className="block">latest date {chosen.traits.includes('unlikely') ? 5 : 10} days</span>
+              )}
+            </p>
             {chosen.traits.map((trait) => (
-              <Tag key={trait} tone="accent">
-                {TRAITS[trait] ?? trait}
-              </Tag>
+              <Tag key={trait}>{TRAITS[trait] ?? trait}</Tag>
             ))}
           </>
         )}
-        <Link href="/tickets" className="ml-auto inline-flex items-center gap-1 font-bold text-accent-text">
+        <Link
+          href="/tickets"
+          className="ml-auto inline-flex items-center gap-1 rounded-full bg-surface/60 px-3 py-1.5 text-xs font-bold hover:bg-surface"
+        >
           <Icon name="inbox" size={14} /> Tickets
         </Link>
-      </p>
+      </div>
     </section>
   );
 }

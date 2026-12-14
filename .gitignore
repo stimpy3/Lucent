@@ -4,6 +4,7 @@ recordings/
 models/
 *.wav
 *.mp3
+*.m4a
 *.flv
 *.zip
 *.tar.gz

@@ -463,3 +463,39 @@ Status 14 Dec: 50 to 55 built and checked; committed locally, not pushed (58 is 
 - [x] REPORT.md rewritten; its headline call numbers recomputed from the saved results at `e8f7b1e`
 - Noted, not changed: distress heard while a Sarvam reply is being written does not reword that one reply (the latch is still re-checked)
 
+## Phase X: last changes (15 Dec)
+
+- [x] **59. Commit the review's four safety fixes** (S)
+  - Done when: warm-up distress ends pressure; no calm assumed in warm-up; no push after it is withdrawn; offline sentences are checked.
+  - Check: backend tests.
+- [x] **60. Screens reachable from this laptop only** (XS)
+  - Done when: `next dev` and `next start` listen on 127.0.0.1; localhost:3000 works, the network address is refused.
+  - Files: `frontend/package.json`
+- [x] **61. Ready the matched pair** (S; the recording itself is task 56)
+  - Done when: a recorded take cannot be committed by accident, and Play a take on Dev is checked with an `.m4a` file.
+  - Files: `.gitignore`, `docs/DEMO.md`
+- [x] **62. Small wins** (S)
+  - Done when: Ava's Hindi lines do not assume a woman borrower; a server error does not send its internals to the browser; the stale comment, note and latency row are right.
+  - Files: `voice_lines.json`, `api/app.py`, `lucent/agent.py`, `docs/RESULTS.md`
+- [x] **63. Simplify the code added by task 59** (XS)
+  - Done when: same behaviour, tests unchanged and passing.
+
+### Checkpoint X
+- [x] Backend tests, typecheck and build pass; screens load; one call end to end
+- Added during the check: a Sarvam Hindi reply addressed a male borrower as a woman; such a sentence is now replaced
+
+- [x] **64. Push `main`** (replaces task 58: `demo/soumil` was merged by PR 3)
+
+## Phase Y: talking over Ava (spec: docs/SPEC-barge-in.md)
+
+- [x] **65. Count talk-overs and ease off** (M)
+  - Done when: spec success criteria 3 to 6 hold in tests.
+  - Files: `lucent/matrix.py`, `lucent/pipeline.py`
+- [x] **66. Report a cut: route and phone** (S, needs: 65)
+  - Done when: `POST /calls/{id}/interrupted` counts; the phone reports its cuts and never cuts the opening.
+  - Files: `api/app.py`, `phone/__main__.py`, `phone/barge.py`
+- [x] **67. Stop Ava on Talk and Chats** (M, needs: 66)
+  - Done when: speech over an ordinary line stops her; opening, handoff and goodbye play through; there is a switch.
+  - Files: `frontend/src/lib/dev/`, `TalkPage.tsx`, `LiveCall.tsx`, `CallSetup.tsx`
+- [x] **68. Docs say what runs** (S, needs: 67)
+- [ ] **69. Rehearse with headphones, then merge `barge-in`** (needs: people)

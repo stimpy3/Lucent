@@ -64,8 +64,9 @@ def proposed(move, today, latest):
 
 
 TENSE = ("slow down and empathise", "offer restructuring")     # the action ladder is above "continue"
-# Their own "yes" or date is taken in every voice but distressed. Ava does not push them in these, but a borrower who
-# agrees unasked is not ignored: it is read back to them before it is noted.
+# Their own "yes" or date is read back and noted in every voice but distressed: a borrower who agrees unasked is not
+# ignored. Nothing else follows from it unless the voice is calm: no day is asked for, no later date offered, and an
+# answer to the last question does not count.
 CAN_AGREE = ("calm", "angry", "stressed", "resigned")
 
 
@@ -112,10 +113,10 @@ def from_listen(t):
 
 def from_agreement(t):
     day, latest = _agreed_day(t), t.get("latest")
-    if day is None or day < t["today"]:
-        return "ask_date"
+    if day is None or day < t["today"]:      # asking for a day is pressure too
+        return "keep_line" if t["state"] != "calm" or t.get("action") in TENSE else "ask_date"
     if latest is not None and day > latest:
-        return "more_time"
+        return "more_time" if t["state"] == "calm" else "keep_line"
     # A date is noted only after it has been read back and they said yes to it.
     if t.get("last") == "readback" and (t["label"] == "yes" or day == t.get("asked")):
         return "confirm"
@@ -124,7 +125,7 @@ def from_agreement(t):
 
 def final_day(t):
     """The date they agreed to in answer to the last question, or None."""
-    if t["state"] not in CAN_AGREE:
+    if t["state"] != "calm":
         return None
     day = _agreed_day(t)
     if day is None or day < t["today"] or (t.get("latest") is not None and day > t["latest"]):
@@ -170,7 +171,7 @@ def _build():
                             ["hand_off", "call_back", "final_answer", "keep_line", "agreement",
                              "more_time", "refused"])
     g.add_conditional_edges("final_answer", from_final, ["confirm", "bye"])
-    g.add_conditional_edges("agreement", from_agreement, ["ask_date", "read_back", "more_time", "confirm"])
+    g.add_conditional_edges("agreement", from_agreement, ["ask_date", "keep_line", "read_back", "more_time", "confirm"])
     g.add_conditional_edges("more_time", from_more_time, ["keep_line", "refused", "last_date"])
     for end in ("hand_off", "keep_line", "refused", "ask_date", "read_back", "confirm", "last_date",
                 "bye", "call_back"):

@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useEffect } from 'react';
+import type { ReactNode } from 'react';
 import { Icon } from '@/components/ui/Icon/Icon';
 import { Modal } from '@/components/ui/Modal/Modal';
 import { cn } from '@/lib/cn';
@@ -37,13 +37,13 @@ export interface Report {
 
 type IconName = Parameters<typeof Icon>[0]['name'];
 
-const RED = 'bg-[#d13b3b]';
+const RED = 'bg-distressed';
 const CHIP: Record<string, string> = {
-  calm: 'bg-accent-soft text-accent-ink',
-  angry: 'bg-alert text-surface',
-  distressed: `${RED} text-surface`,
-  stressed: 'bg-ink text-surface',
-  resigned: 'bg-ink text-surface',
+  calm: 'bg-calm-soft text-calm-ink',
+  angry: 'bg-angry-soft text-angry-ink',
+  distressed: 'bg-distressed-soft text-distressed-ink',
+  stressed: 'bg-stressed-soft text-stressed-ink',
+  resigned: 'bg-resigned-soft text-resigned-ink',
 };
 
 /** "2026-12-18" -> "18 Dec". */
@@ -140,7 +140,7 @@ function Box({
   className?: string;
 }) {
   return (
-    <div className={cn('rounded-lg border border-line px-3 py-2', className)}>
+    <div className={cn('rounded-control bg-surface-soft px-3 py-2', className)}>
       <p className="flex items-center gap-1.5 text-2xs font-bold text-muted">
         <Icon name={icon} size={13} />
         {label}
@@ -150,7 +150,7 @@ function Box({
   );
 }
 
-/** What the call came to, over the screen once it ends or is handed off. Closes by itself. */
+/** What the call came to, over the screen once it ends or is handed off. Closes by itself, unless hovered. */
 export function CallReport({
   report,
   lockedBy,
@@ -166,13 +166,6 @@ export function CallReport({
   /** Set on a handoff: the person at the desk takes the call or sends it on. */
   onTake?: (note: string) => void;
 }) {
-  const waits = onTake !== undefined;
-  useEffect(() => {
-    if (waits) return;
-    const timer = setTimeout(onClose, SHOWN_S * 1000);
-    return () => clearTimeout(timer);
-  }, [onClose, waits]);
-
   const take = (note: string) => {
     onTake?.(`${note} (simulated)`);
     onClose();
@@ -193,8 +186,8 @@ export function CallReport({
   if (report.answered.length) notes.push(['check', 'Ava answered', report.answered.join(', ')]);
 
   return (
-    <Modal className="max-w-lg">
-      <section role="dialog" aria-label="Call report" className="max-h-[85vh] overflow-y-auto">
+    <Modal className="group max-w-lg" label="Call report" onDismiss={onTake ? undefined : onClose}>
+      <section className="max-h-[85vh] overflow-y-auto">
         <header className={cn('flex items-center gap-3 px-5 py-4 text-surface', call.colour)}>
           <span className="grid size-12 flex-none place-items-center rounded-full bg-surface/20">
             <Icon name={call.icon} size={26} strokeWidth={2.25} />
@@ -248,22 +241,25 @@ export function CallReport({
           </Box>
 
           {report.credibility && (
-            <Box icon="check" label="Commitment credibility from voice: check this promise (0 to 1, not a chance of payment)">
-              <p className="text-lg font-extrabold">
-                {report.credibility.score?.toFixed(2) ?? 'Not scored'}
-              </p>
+            <Box
+              icon="check"
+              label="Commitment credibility from voice: check this promise (0 to 1, not a chance of payment)"
+            >
+              <p className="text-lg font-extrabold">{report.credibility.score?.toFixed(2) ?? 'Not scored'}</p>
               <p className="text-xs text-muted">{report.credibility.reasons.join('; ')}</p>
               {!!report.broken_promises && (
-                <p className="text-xs text-muted">On record: {report.broken_promises} broken promises before</p>
+                <p className="text-xs text-muted">
+                  On record: {report.broken_promises} broken promises before
+                </p>
               )}
             </Box>
           )}
 
           {Object.keys(report.heard ?? {}).length > 0 && (
             <Box icon="activity" label="Seconds of speech in each state">
-              <p className="text-xs font-semibold capitalize">
+              <p className="text-xs font-semibold">
                 {Object.entries(report.heard ?? {})
-                  .map(([state, seconds]) => `${state} ${seconds} s`)
+                  .map(([state, seconds]) => `${state[0].toUpperCase()}${state.slice(1)} ${seconds} s`)
                   .join(' · ')}
               </p>
             </Box>
@@ -279,7 +275,7 @@ export function CallReport({
             </div>
           )}
 
-          <Box icon="user" label="What happens next" className="bg-surface-soft">
+          <Box icon="user" label="What happens next" className="bg-accent-soft">
             <p className="font-semibold">{call.next}</p>
           </Box>
 
@@ -295,14 +291,15 @@ export function CallReport({
                 <button
                   type="button"
                   onClick={() => take(`Sent to ${COLLEAGUE}`)}
-                  className="rounded-lg border border-line px-3 py-1.5 text-xs font-bold"
+                  className="rounded-full bg-surface-sunken px-4 py-2 text-xs font-bold hover:bg-track"
                 >
                   Send to {COLLEAGUE}
                 </button>
                 <button
                   type="button"
+                  data-autofocus
                   onClick={() => take('You took the call')}
-                  className="rounded-lg bg-ink px-4 py-1.5 text-xs font-bold text-surface"
+                  className="rounded-full bg-ink px-5 py-2 text-xs font-bold text-surface hover:bg-ink-hover"
                 >
                   Take the call
                 </button>
@@ -310,8 +307,9 @@ export function CallReport({
             ) : (
               <button
                 type="button"
+                data-autofocus
                 onClick={onClose}
-                className="rounded-lg bg-ink px-4 py-1.5 text-xs font-bold text-surface"
+                className="rounded-full bg-ink px-5 py-2 text-xs font-bold text-surface hover:bg-ink-hover"
               >
                 Close
               </button>
@@ -321,9 +319,11 @@ export function CallReport({
       </section>
       {!onTake && (
         <div className="h-1.5 bg-track">
+          {/* The bar is the timer: it holds while the report is being read with the pointer. */}
           <div
-            className={cn('h-full origin-left', call.colour)}
+            className={cn('h-full origin-left group-hover:[animation-play-state:paused]!', call.colour)}
             style={{ animation: `report-timer ${SHOWN_S}s linear forwards` }}
+            onAnimationEnd={onClose}
           />
         </div>
       )}

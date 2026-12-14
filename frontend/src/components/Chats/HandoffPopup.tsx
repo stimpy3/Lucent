@@ -25,7 +25,10 @@ interface Props {
 export function HandoffPopup({ reason, at, borrower, overdue, state, ticket, onTake, onSend }: Props) {
   const dialog = useRef<HTMLDialogElement | null>(null);
   const open = () => {
-    if (dialog.current && !dialog.current.open) dialog.current.showModal();
+    const d = dialog.current;
+    if (!d || d.open) return;
+    d.showModal();
+    d.querySelector<HTMLElement>('[data-autofocus]')?.focus();
   };
   useEffect(open, []);
 
@@ -37,7 +40,7 @@ export function HandoffPopup({ reason, at, borrower, overdue, state, ticket, onT
       onKeyDown={(e) => e.key === 'Escape' && e.preventDefault()}
       // A browser may close it anyway on a second Escape.
       onClose={open}
-      className="m-auto w-[min(32rem,calc(100vw-2.5rem))] overflow-hidden rounded-card bg-surface p-0 text-ink backdrop:bg-ink/55"
+      className="enter m-auto w-[min(32rem,calc(100vw-2.5rem))] overflow-hidden rounded-card bg-surface p-0 text-ink backdrop:bg-ink/55"
     >
       <header className="flex items-center gap-3 bg-alert px-5 py-4">
         <div className="mr-auto leading-tight">
@@ -74,7 +77,9 @@ export function HandoffPopup({ reason, at, borrower, overdue, state, ticket, onT
           <Button variant="secondary" onClick={onSend}>
             Send to {BACKUP}
           </Button>
-          <Button onClick={onTake}>Take the call</Button>
+          <Button data-autofocus onClick={onTake}>
+            Take the call
+          </Button>
         </div>
       </div>
     </dialog>

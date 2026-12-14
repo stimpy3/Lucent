@@ -4,9 +4,12 @@ import random
 from pathlib import Path
 
 import pytest
+from hypothesis import given, settings, strategies as st
 
+from lucent import matrix
+from lucent.policy import COOL_DOWN_S
 from lucent.profiles import BORROWERS
-from lucent.matrix import (CALM, EARLY, FIRM, INPUTS, PERSISTENT, PROLONGED, PUSH, SKIPPED, TO_THE_POINT, TONES, Matrix,
+from lucent.matrix import (CALM, EARLY, FIRM, INPUTS, PERSISTENT, PROLONGED, PUSH, SKIPPED, SLOW, TO_THE_POINT, TONES, Matrix,
                            rows, run, shaped)
 
 
@@ -191,3 +194,61 @@ def test_prolonged_tension_hands_off_at_40_seconds_unless_calm_resets():
 def hni_on(monkeypatch):
     """The HNI rules are switched off in the demo (14 Dec); these tests keep them working."""
     monkeypatch.setattr("lucent.profiles.HNI_ON", True)
+
+
+# ---- talking over Ava (docs/SPEC-barge-in.md) ----
+
+def calm_matrix(seconds=6):
+    m = Matrix()
+    for _ in range(seconds):
+        d, _ = m.hear(INPUTS["calm"], PUSH)
+    assert PUSH in d.allowed
+    return m
+
+
+def test_one_talk_over_changes_nothing():
+    m = calm_matrix()
+    assert m.talked_over(10) == 1
+    d, _ = m.hear(INPUTS["calm"], PUSH)
+    assert d.action is PUSH and not m.easing
+
+
+def test_two_talk_overs_in_a_minute_close_pressure_and_change_the_tone():
+    m = calm_matrix()
+    m.talked_over(10)
+    m.talked_over(40)
+    assert m.easing and m.tone is matrix.LET_FINISH
+    d, _ = m.hear(INPUTS["calm"], PUSH)
+    assert d.action is SLOW and PUSH not in d.allowed and m.tone is matrix.LET_FINISH and not d.latched
+
+
+def test_two_talk_overs_far_apart_do_not_count_together():
+    m = calm_matrix()
+    m.talked_over(10)
+    m.talked_over(10 + matrix.TALK_OVER_S + 1)
+    assert not m.easing
+
+
+def test_pressure_opens_again_after_enough_calm_seconds():
+    m = calm_matrix()
+    m.talked_over(1)
+    m.talked_over(2)
+    for _ in range(COOL_DOWN_S):
+        d, _ = m.hear(INPUTS["calm"], PUSH)
+        assert PUSH not in d.allowed
+    d, _ = m.hear(INPUTS["calm"], PUSH)
+    assert d.action is PUSH and not m.easing
+
+
+@settings(max_examples=300, deadline=None)
+@given(st.lists(st.tuples(st.sampled_from([*INPUTS, *SKIPPED]), st.booleans()), max_size=80))
+def test_talking_over_never_allows_more_and_never_locks(seconds):
+    plain, cut = Matrix(), Matrix()
+    for t, (name, talked) in enumerate(seconds):
+        if talked:
+            cut.talked_over(t)
+        if name in SKIPPED:
+            a, b = plain.skip(SKIPPED[name]), cut.skip(SKIPPED[name])
+        else:
+            (a, _), (b, _) = plain.hear(INPUTS[name], PUSH), cut.hear(INPUTS[name], PUSH)
+        assert b.allowed <= a.allowed and a.latched == b.latched

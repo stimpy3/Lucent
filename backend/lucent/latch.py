@@ -152,6 +152,12 @@ class CallGuard:
             object.__setattr__(self, "_reason", reason)
             object.__setattr__(self, "_latched", True)
 
+    def note(self, reading):
+        """A reading that is not acted on (the warm-up). It cannot lock or count as calm; if it reads distressed,
+        pressure is over for this call, as after step(). Never raises."""
+        if _clean(reading).state in LOCKING_STATES:
+            self._distress_heard = True
+
     def step(self, reading, requested: Action | str | None = None) -> Decision:
         """Feed one reading; get the action. `requested` is what the bot script wants to do
         (e.g. push for payment); the guard allows it only if safe. Never raises."""

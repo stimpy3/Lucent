@@ -16,7 +16,7 @@ MAX_CHUNK_BYTES = SR * 4 * 30     # at most 30 s of float32 audio in one request
 MAX_CALLS = 8                     # old ones are dropped; this is a demo server
 KEPT_ENDED = 4                    # ended calls a screen can still read
 PUSH = "push for payment today"
-WARMUP_S = 2                      # first spoken seconds that act on nothing
+WARMUP_S = 2                      # first spoken seconds that cannot lock or open pressure
 KEPT_S = 60                       # audio kept in memory per call, for speech recognition only
 
 
@@ -59,13 +59,16 @@ class Session:
         records = self.call.feed(x, self.requested)
         self.records.extend(records)
         for r in records:
-            if "reading" in r and not r.get("warming"):
-                state = r["reading"]["state"]
-                self.heard = state, r["reading"].get("red_flag")
-                self.spoken[state] += 1
-                self.action = r.get("action") or self.action
-                self.allowed = r.get("allowed", self.allowed)
-                self.low = self.low or state in ("distressed", "resigned")
+            self.allowed = r.get("allowed", self.allowed)       # poor audio withdraws pressure with no reading
+            if "reading" not in r:
+                continue
+            state = r["reading"]["state"]
+            self.heard = state, r["reading"].get("red_flag")   # warm-up too: Ava must not take those seconds for calm
+            if r.get("warming"):
+                continue
+            self.spoken[state] += 1
+            self.action = r.get("action") or self.action
+            self.low = self.low or state in ("distressed", "resigned")
         return records
 
     def report(self, kind):

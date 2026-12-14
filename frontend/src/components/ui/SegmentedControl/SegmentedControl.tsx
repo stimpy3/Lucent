@@ -14,7 +14,7 @@ export function SegmentedControl<T extends string>({
   onChange,
 }: SegmentedControlProps<T>) {
   return (
-    <div role="group" aria-label={label} className="flex gap-1 rounded-lg bg-surface-sunken p-0.75">
+    <div role="group" aria-label={label} className="flex gap-1 rounded-full bg-surface-sunken p-1">
       {options.map((option) => (
         <button
           key={option.id}
@@ -22,7 +22,7 @@ export function SegmentedControl<T extends string>({
           aria-pressed={option.id === value}
           onClick={() => onChange(option.id)}
           className={cn(
-            'rounded-md px-3.5 py-1.5 text-xs font-bold',
+            'rounded-full px-4 py-1.5 text-xs font-bold',
             option.id === value && 'bg-ink text-surface',
           )}
         >

@@ -8,8 +8,8 @@ This is a small demo of that one idea, built on `demo/soumil` and merged into `m
 
 | Screen | What it does |
 |---|---|
-| **Talk** (`/`) | The call screen: pick a borrower and Hindi or English, speak with Ava, and watch the call's route, the voice reading and what she may do. A report comes up at the end. Needs `SARVAM_API_KEY` |
-| **Chats** (`/chats`) | Two sample chats and three made-up borrowers you can call, with scores, tone, allowed actions, a graph of the voice and the ticket beside it. A handoff opens a popup |
+| **Chats** (`/chats`, where the app opens) | Two sample chats and three made-up borrowers you can call, with scores, tone, allowed actions, a graph of the voice and the ticket beside it. A handoff opens a popup |
+| **Talk** (`/talk`) | The call screen: pick a borrower and Hindi or English, speak with Ava, and watch the call's route, the voice reading and what she may do. A report comes up at the end. Needs `SARVAM_API_KEY` |
 | **Tickets** | What every call ended in, as a table or a board by closing date |
 | **Matrix** | The decision table, and a strip to try it second by second |
 | **Dev** | Every stage of the pipeline, live from the microphone |
@@ -70,7 +70,7 @@ cd backend && .venv/bin/python -m api
 cd frontend && npm run dev
 ```
 
-Wait until the backend prints `API on http://127.0.0.1:8765`, then open http://localhost:3000 in Chrome and allow the microphone. Use headphones: Lucent ignores the mic while Ava speaks, but an echo can slip through.
+Wait until the backend prints `API on http://127.0.0.1:8765`, then open http://localhost:3000 in Chrome and allow the microphone. Use headphones: you can talk over Ava, and on speakers she would hear herself (or untick **Talk over Ava**).
 
 | If | Then |
 |---|---|
@@ -90,6 +90,13 @@ cd backend && .venv/bin/python -m phone --ip <this Mac's Wi-Fi address>
 
 In Linphone, add a SIP account: username and password anything, domain `<that address>:5090`, transport **UDP**, and set **media encryption to None** (or it hangs up at once). Then dial `ava`. Open Chats on the laptop: the call appears in the list. `--borrower <id>` picks one of the three; `--no-barge-in` stops callers cutting Ava off; `--mac-voice` uses the Mac's voice. On this branch, the **Call** button on the Talk page rings the phone while `python -m phone` is running (without it, or with `LUCENT_RING=0` in `.env`, the button makes a browser call as before). Add `--call-me` and Ava rings the phone instead (once Linphone has logged in; keep it open on screen, as iOS stops a closed app from ringing). The phone and the laptop must be on the same network, and a hotspot is safer than venue Wi-Fi.
 
+## Branches
+
+| Branch | What goes there |
+|---|---|
+| `main` | The demo: tested and working. Only fixes, with their tests |
+| `next-version` | Changes to the agent and decision matrix for after the demo ([HOW_IT_WORKS.md](HOW_IT_WORKS.md) section 17 there). Take `main` into it after each fix |
+
 ## Check
 
 ```bash
@@ -97,7 +104,7 @@ cd backend && .venv/bin/python -m pytest -q tests
 ```
 
 ```bash
-cd frontend && npm run typecheck && npm run build
+cd frontend && npm test && npm run typecheck && npm run build
 ```
 
 ## Layout
@@ -119,6 +126,7 @@ docs/, tasks/       everything written
 | Doc | Contents |
 |---|---|
 | [SPEC-demo.md](SPEC-demo.md) | What this demo is, its decision matrix, and how it did against its success criteria |
+| [SPEC-barge-in.md](SPEC-barge-in.md) | Letting the borrower talk over Ava |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the demo works: pipeline, states, safety latch, endpoints |
 | [DEMO.md](DEMO.md) | What may be played, the demo script, what to check before going on stage |
 | [HOW_IT_WORKS.md](HOW_IT_WORKS.md) | The whole project in plain English, every decision, challenges (10b), run log (14) |

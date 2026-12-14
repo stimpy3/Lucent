@@ -74,12 +74,18 @@ export interface DevRecord {
   t: number;
   speech: boolean;
   skipped?: string;
+  /** Why this second's audio could not be trusted. */
+  audio_problem?: string;
   /** One of the first spoken seconds: read, but nothing acts on it. */
   warming?: boolean;
   /** A sigh or heavy breathing heard lately, and whether it made this second read distressed. */
   sound_near?: string;
   sound_helped?: string;
   red_flag?: string;
+  /** On the second a talk-over is counted: how many so far. */
+  talk_over?: number;
+  /** Talked over often enough that pressure is closed. */
+  easing?: boolean;
   p?: number[];
   /** All five states as the decision sees them; stressed and resigned are rule strengths. */
   scores?: Scores;

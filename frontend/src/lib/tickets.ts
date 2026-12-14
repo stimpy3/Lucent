@@ -47,7 +47,7 @@ export const GROUPS = [
   { id: 'overdue', label: 'Overdue', tone: 'ink' },
   { id: 'today', label: 'Due today', tone: 'accent' },
   { id: 'upcoming', label: 'Upcoming', tone: 'neutral' },
-  { id: 'closed', label: 'Closed', tone: 'outline' },
+  { id: 'closed', label: 'Closed', tone: 'neutral' },
 ] as const satisfies { id: string; label: string; tone: TagTone }[];
 
 export const isLate = ({ status, close_by }: Ticket) =>

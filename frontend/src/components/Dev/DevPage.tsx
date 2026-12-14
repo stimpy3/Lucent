@@ -1,294 +1,458 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { VoiceChart } from '@/components/Chats/VoiceChart';
 import { Button } from '@/components/ui/Button/Button';
-import { ScoreBars } from '@/components/ui/ScoreBars/ScoreBars';
+import { ScoreBars, type Scores } from '@/components/ui/ScoreBars/ScoreBars';
 import { StateTag } from '@/components/ui/StateTag/StateTag';
 import { Tag } from '@/components/ui/Tag/Tag';
 import { cn } from '@/lib/cn';
 import type { DevEngine, DevRecord } from '@/lib/dev/types';
 import { useDevSession } from '@/lib/dev/use-dev-session';
 import { LATENCY_BUDGET_MS, summarise } from '@/lib/latency';
+import { STATES } from '@/lib/states';
 import { ACTIONS } from '@/types/desk';
 import { Bars, Heatmap, LoudnessBars, Spectrum, Waveform } from './plots';
 import { Stage } from './Stage';
 
 const OUTPUTS = ['calm', 'angry', 'distressed'];
+const HAND_OFF = 'hand off to a human';
+const NO_SCORES: Scores = { calm: null, stressed: null, angry: null, distressed: null, resigned: null };
 const named = (values: number[]): [string, number][] => values.map((v, i) => [OUTPUTS[i], v]);
 const signed = (v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
 
-const Empty = ({ children }: { children: string }) => <p className="text-xs text-muted">{children}</p>;
+const Empty = ({ children }: { children: ReactNode }) => (
+  <p className="grid h-full place-items-center px-3 text-center text-xs text-muted">{children}</p>
+);
 
-/** One bar per second of the run; pick one to inspect it. */
+/** One bar per second of the run; click one, or use the arrow keys, to inspect it. */
 function Timeline({
   records,
   shown,
+  following,
   onPick,
 }: {
   records: DevRecord[];
   shown?: DevRecord;
-  onPick: (t: number) => void;
+  following: boolean;
+  onPick: (t: number | null) => void;
 }) {
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (following && strip.current) strip.current.scrollLeft = strip.current.scrollWidth;
+  }, [records, following]);
+
+  const step = (e: React.KeyboardEvent) => {
+    const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!by || !shown) return;
+    e.preventDefault();
+    const next = records[records.indexOf(shown) + by];
+    if (!next) return;
+    onPick(next.t);
+    strip.current?.querySelector<HTMLElement>(`[data-t="${next.t}"]`)?.focus();
+  };
+
   return (
-    <div className="flex min-w-0 gap-0.5 overflow-x-auto p-0.5" aria-label="Seconds of this run">
-      {records.map((r) => (
-        <button
-          key={r.t}
-          type="button"
-          onClick={() => onPick(r.t)}
-          title={`${r.t} s · ${r.speech ? r.reading?.state : 'silent'}${r.latched ? ' · locked' : ''}`}
-          aria-label={`Second ${r.t}`}
-          className={cn(
-            'h-7 w-3 flex-none rounded-sm',
-            !r.speech && 'bg-track',
-            r.reading?.state === 'calm' && 'bg-calm',
-            r.reading?.state === 'angry' && 'bg-accent-strong',
-            r.reading?.state === 'distressed' && 'bg-alert',
-            r.latched && 'border-b-4 border-ink',
-            r === shown && 'ring-2 ring-ink',
-          )}
-        />
-      ))}
+    <div className="flex h-13 flex-none items-center gap-3 rounded-card bg-surface px-3">
+      <div
+        ref={strip}
+        onKeyDown={step}
+        className="flex h-full min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-0.5 [scrollbar-width:none]"
+        aria-label="Seconds of this run"
+      >
+        {records.length === 0 && (
+          <span className="text-xs text-muted">Each second of the run appears here.</span>
+        )}
+        {records.map((r) => (
+          <button
+            key={r.t}
+            type="button"
+            data-t={r.t}
+            onClick={() => onPick(r.t)}
+            title={`${r.t} s · ${r.speech ? r.reading?.state : 'silent'}${r.latched ? ' · locked' : ''}`}
+            aria-label={`Second ${r.t}`}
+            aria-pressed={r === shown}
+            style={r.speech && r.reading ? { backgroundColor: STATES[r.reading.state].colour } : undefined}
+            className={cn(
+              'h-7 w-3 flex-none rounded-sm bg-track',
+              r.latched && 'border-b-4 border-ink',
+              r === shown && 'ring-2 ring-ink',
+            )}
+          />
+        ))}
+      </div>
+      <span className="w-20 flex-none text-right font-mono text-xs">second {shown?.t ?? '–'}</span>
+      <Button
+        size="sm"
+        variant="outline"
+        className={cn(following && 'invisible')}
+        onClick={() => onPick(null)}
+      >
+        Follow live
+      </Button>
     </div>
   );
 }
 
-/** Every stage from the voice check to the action, for one second. */
+/** One of the four phases, scrolling by itself. */
+function Column({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="flex min-h-0 min-w-0 flex-col gap-2">
+      <header className="flex h-5 flex-none items-baseline justify-between gap-2 px-1">
+        <h2 className="text-sm font-extrabold">{title}</h2>
+        <span className="truncate font-mono text-2xs text-muted">{note}</span>
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto [scrollbar-width:none]">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/** What this second came to: the one thing to read while talking. */
+function Now({ record, heard }: { record?: DevRecord; heard?: DevRecord }) {
+  const locked = record?.latched;
+  const state = heard?.brief?.state;
+  return (
+    <div
+      className={cn(
+        'flex h-28 flex-none flex-col justify-between rounded-card p-3.5',
+        locked ? 'bg-distressed text-surface' : 'bg-accent text-accent-ink-deep',
+      )}
+    >
+      <p className="flex justify-between text-2xs font-bold">
+        <span>{locked ? 'Locked to a person' : 'Now'}</span>
+        <span>{record ? (record.speech ? 'speaking' : 'silent') : 'not recording'}</span>
+      </p>
+      <p className="truncate text-figure-sm leading-none font-extrabold tracking-tight">
+        {state ? STATES[state].label : '–'}
+      </p>
+      <p className="truncate text-xs font-semibold first-letter:uppercase">
+        {locked ? HAND_OFF : (heard?.action ?? 'no action yet')}
+        {!locked && record?.tone && ` · speed ${record.tone.speed}`}
+      </p>
+    </div>
+  );
+}
+
+/** Every stage from the voice check to the action, in four columns: nothing moves as they fill. */
 function Stages({
-  record,
-  previous,
+  records,
+  index,
   engine,
+  wave,
+  running,
 }: {
-  record?: DevRecord;
-  previous?: DevRecord;
+  records: DevRecord[];
+  index: number;
   engine: DevEngine | null;
+  wave: React.RefObject<Float32Array>;
+  running: boolean;
 }) {
+  const record: DevRecord | undefined = records[index];
+  const upTo = records.slice(0, index + 1);
+  // A silent second has nothing from the model, so the last spoken one stays, dimmed, instead of blinking away.
+  const heard = upTo.findLast((r) => r.p);
+  const held = !!heard && heard !== record;
+  const before = heard && upTo.slice(0, upTo.indexOf(heard)).findLast((r) => r.trace.memory);
+
   const trace = record?.trace;
+  const model = heard?.trace;
+  const memory = model?.memory;
+  const tags = heard?.tags;
   const noGru = engine && !engine.gru ? 'This engine has no GRU of ours, so this stage is not used.' : null;
-  const waiting =
-    record && !record.speech
-      ? record.red_flag
-        ? `No speech. ${record.red_flag} noted, not locked.`
-        : `Skipped: ${record.skipped ?? 'no speech in this second'}.`
-      : 'Waiting for speech.';
-  const memory = trace?.memory;
-  const before = previous?.trace.memory;
+  const waiting = running ? 'Waiting for speech.' : 'Start the microphone to see this.';
+  const empty = <Empty>{noGru ?? waiting}</Empty>;
+
+  const locked = record?.latched;
+  const allowed = locked ? [HAND_OFF] : upTo.findLast((r) => r.allowed)?.allowed;
+  const action = locked ? HAND_OFF : heard?.action;
+  const turns = upTo.flatMap((r) => (r.turn ? [r.turn] : []));
+  const times = summarise(records.flatMap((r) => (r.speech && r.ms !== undefined ? [r.ms] : [])));
 
   return (
-    <>
-      <Stage
-        id="vad"
-        step={4}
-        note={trace && `${trace.voiced_s} s voiced · threshold ${trace.threshold_db} dB`}
-      >
-        {record && trace ? (
-          <>
-            <LoudnessBars db={trace.frames_db} voiced={trace.voiced} threshold={trace.threshold_db} />
-            <p className="flex flex-wrap items-center gap-1.5 text-xs">
-              <Tag tone={record.speech ? 'accent' : 'neutral'}>{record.speech ? 'speech' : 'skipped'}</Tag>
-              {record.skipped && <Tag>{record.skipped}</Tag>}
-              {trace.pause && <Tag>pause: turn ends</Tag>}
-              <span className="font-mono text-muted">
-                level {trace.level_db} dB · peak {trace.peak}
-              </span>
-              {trace.peak >= 0.99 && <Tag tone="alert">clipping</Tag>}
-            </p>
-          </>
-        ) : (
-          <Empty>No audio processed yet.</Empty>
-        )}
-      </Stage>
-
-      <Stage id="tagger" step={5} note={engine && !engine.tagger && 'off (no weights in backend/models/)'}>
-        {record?.tags ? (
-          <Bars
-            values={Object.entries(record.tags).filter(
-              (e): e is [string, number] => typeof e[1] === 'number',
-            )}
-          />
-        ) : (
-          <Empty>No scores.</Empty>
-        )}
-      </Stage>
-
-      <Stage
-        id="encoder"
-        step={6}
-        className="col-span-2"
-        note={
-          trace?.features && `${engine?.encoder} · ${trace.features.length} steps × 3 × ${trace.feature_dim}`
-        }
-      >
-        {trace?.features ? (
-          <div className="grid grid-cols-3 gap-2">
-            {[0, 1, 2].map((layer) => (
-              <Heatmap
-                key={layer}
-                label={`Layer ${layer + 1} of 3`}
-                columns={trace.features!.map((step) => step[layer])}
-                height={96}
-              />
-            ))}
+    <div className="grid min-h-0 flex-1 grid-cols-4 grid-rows-[minmax(0,1fr)] gap-3">
+      <Column title="Hear" note={record && `second ${record.t}`}>
+        <Stage id="mic" step={1} height="h-24" note={running ? 'live · last 5 s' : 'stopped'}>
+          <div className="[&_canvas]:h-24">
+            <Waveform samples={wave} />
           </div>
-        ) : (
-          <Empty>{waiting}</Empty>
-        )}
-      </Stage>
+        </Stage>
 
-      <Stage id="mix" step={7}>
-        {trace?.layer_weights ? (
-          <Bars values={trace.layer_weights.map((v, i) => [`Layer ${i + 1}`, v])} />
-        ) : (
-          <Empty>{noGru ?? waiting}</Empty>
-        )}
-      </Stage>
-
-      <Stage id="projection" step={8}>
-        {trace?.projection ? (
-          <Heatmap label="10 steps × 128 numbers" columns={trace.projection} />
-        ) : (
-          <Empty>{noGru ?? waiting}</Empty>
-        )}
-      </Stage>
-
-      <Stage id="memory" step={9} className="col-span-2">
-        {memory ? (
-          <>
-            {memory.map((layer, i) => (
-              <Heatmap key={i} label={`Memory layer ${i + 1}`} columns={layer.map((v) => [v])} height={28} />
-            ))}
-            {before && (
-              <Heatmap
-                label="Change since the last spoken second (top layer)"
-                columns={memory.at(-1)!.map((v, i) => [v - before.at(-1)![i]])}
-                height={28}
-              />
-            )}
-          </>
-        ) : (
-          <Empty>{noGru ?? waiting}</Empty>
-        )}
-      </Stage>
-
-      <Stage id="outputs" step={10}>
-        {record?.p ? (
-          <>
-            <Bars values={named(record.p)} />
-            <p className="font-mono text-xs text-muted">
-              {record.arousal == null || record.valence == null
-                ? 'This engine gives no arousal or valence.'
-                : `arousal ${signed(record.arousal)} · valence ${signed(record.valence)}`}
-            </p>
-            {trace?.logits && (
-              <p className="font-mono text-2xs text-muted">
-                raw scores {trace.logits.map(signed).join('  ')}
+        <Stage id="vad" step={2} height="h-28" note={trace && `${trace.voiced_s} s voiced`}>
+          {record && trace ? (
+            <>
+              <LoudnessBars db={trace.frames_db} voiced={trace.voiced} threshold={trace.threshold_db} />
+              <p className="flex items-center gap-1.5 overflow-hidden text-xs whitespace-nowrap">
+                <Tag tone={record.speech ? 'accent' : 'neutral'}>{record.speech ? 'speech' : 'skipped'}</Tag>
+                {record.skipped && <Tag>{record.skipped}</Tag>}
+                {trace.pause && <Tag>turn ends</Tag>}
+                {trace.peak >= 0.99 && <Tag tone="alert">clipping</Tag>}
+                <span className="truncate font-mono text-muted">
+                  {trace.level_db} dB, needs {trace.threshold_db}
+                </span>
               </p>
-            )}
-            {trace?.labels && (
-              <>
-                <p className="pt-1 text-xs font-bold">All nine labels, before grouping into three</p>
-                <Bars values={Object.entries(trace.labels)} />
-              </>
-            )}
-          </>
-        ) : (
-          <Empty>{waiting}</Empty>
-        )}
-      </Stage>
+            </>
+          ) : (
+            <Empty>{waiting}</Empty>
+          )}
+        </Stage>
 
-      <Stage id="scaling" step={11} note={trace?.m !== undefined && `m = ${trace.m}`}>
-        {trace?.p_scaled ? <Bars values={named(trace.p_scaled)} /> : <Empty>{waiting}</Empty>}
-      </Stage>
+        <Stage
+          id="tagger"
+          step={3}
+          height="h-24"
+          held={held && !!tags}
+          note={
+            engine && (!engine.tagger ? 'off' : tags && tags.cry_adult === undefined && 'no crying add-on')
+          }
+        >
+          {tags ? (
+            <Bars
+              values={Object.entries(tags).filter((e): e is [string, number] => typeof e[1] === 'number')}
+            />
+          ) : (
+            <Empty>{engine && !engine.tagger ? 'No tagger weights in backend/models/.' : waiting}</Empty>
+          )}
+        </Stage>
 
-      <Stage id="reading" step={12}>
-        {record?.reading ? (
-          <p className="flex flex-wrap items-center gap-2 text-xs">
-            <StateTag state={record.reading.state} confidence={record.reading.confidence} />
-            <Tag tone={record.reading.audio_ok ? 'neutral' : 'alert'}>
-              audio {record.reading.audio_ok ? 'ok' : `poor: ${record.reading.audio_problem}`}
-            </Tag>
-            <Tag tone={record.reading.red_flag ? 'alert' : 'neutral'}>
-              red flag: {record.reading.red_flag ?? 'none'}
-            </Tag>
-            {record.reading.confidence < 0.5 && <Tag tone="alert">under 50%: counts as unsure</Tag>}
-          </p>
-        ) : (
-          <Empty>{waiting}</Empty>
-        )}
-      </Stage>
+        <Stage id="phone" step={4} height="h-22" held={held} note="off by default">
+          {model?.spectrum_in && model.spectrum_model ? (
+            <>
+              <Spectrum label="Recorded" db={model.spectrum_in} />
+              <Spectrum label="Model hears" db={model.spectrum_model} />
+            </>
+          ) : (
+            <Empty>{waiting}</Empty>
+          )}
+        </Stage>
+      </Column>
 
-      <Stage id="brief" step={13}>
-        {record?.brief && record.scores ? (
-          <>
-            <ScoreBars scores={record.scores} active={record.brief.state} />
-            <p className="flex flex-wrap items-center gap-2 text-xs">
-              <StateTag state={record.brief.state} />
-              <span className="text-muted">{record.brief.why}</span>
-            </p>
-          </>
-        ) : (
-          <Empty>{waiting}</Empty>
-        )}
-      </Stage>
-
-      <Stage id="ladder" step={14} note={record?.ladder && `level ${record.ladder.level} of 2`}>
-        {record?.ladder ? (
-          <p className="text-xs">
-            Proposes <strong>{record.ladder.proposed ?? 'nothing'}</strong>
-            <span className="block text-muted">{record.ladder.why}</span>
-          </p>
-        ) : (
-          <Empty>{waiting}</Empty>
-        )}
-      </Stage>
-
-      <Stage id="latch" step={15}>
-        {trace ? (
-          <div className="flex flex-col gap-1.5 text-xs">
-            <p className="flex flex-wrap items-center gap-1.5">
-              <Tag tone={trace.latch.latched ? 'alert' : 'accent'}>
-                {trace.latch.latched ? 'LOCKED' : 'open'}
-              </Tag>
-              Last readings:
-              {trace.latch.recent_bad.length === 0 && <span className="text-muted">none yet</span>}
-              {trace.latch.recent_bad.map((bad, i) => (
-                <Tag key={i} tone={bad ? 'alert' : 'neutral'}>
-                  {bad ? 'bad' : 'ok'}
-                </Tag>
+      <Column title="Read the voice" note={heard && `from second ${heard.t}`}>
+        <Stage
+          id="encoder"
+          step={5}
+          height="h-28"
+          held={held}
+          note={model?.features && `${model.window_s} s window`}
+        >
+          {model?.features ? (
+            <div className="grid grid-cols-3 gap-2">
+              {[0, 1, 2].map((layer) => (
+                <Heatmap
+                  key={layer}
+                  label={`Layer ${layer + 1}`}
+                  columns={model.features!.map((s) => s[layer])}
+                  height={90}
+                />
               ))}
-            </p>
-            <p>Calm, confident in a row: {Math.min(5, trace.latch.calm_run)} of 5 needed for pressure</p>
-            {trace.latch.distress_heard && <p>Distress heard: no pressure for the rest of this call.</p>}
-            <p className="text-muted">{record?.reason ?? trace.latch.reason}</p>
-          </div>
-        ) : (
-          <Empty>Not stepped yet.</Empty>
-        )}
-      </Stage>
+            </div>
+          ) : (
+            <Empty>{waiting}</Empty>
+          )}
+        </Stage>
 
-      <Stage id="action" step={16}>
-        {record?.tone && (
-          <p className="text-xs">
-            Tone: <strong>{record.tone.tone}</strong> · speed {record.tone.speed}
-          </p>
-        )}
-        <ul className="flex flex-col gap-1 text-xs">
-          {ACTIONS.map((action) => (
-            <li
-              key={action}
-              className={cn(
-                'rounded-md border border-line px-2 py-1 font-semibold first-letter:uppercase',
-                record?.action === action && 'border-ink bg-ink text-surface',
-                record?.allowed && !record.allowed.includes(action) && 'text-muted line-through',
+        <Stage id="mix" step={6} height="h-15" held={held}>
+          {model?.layer_weights ? (
+            <Bars values={model.layer_weights.map((v, i) => [`Layer ${i + 1}`, v])} />
+          ) : (
+            empty
+          )}
+        </Stage>
+
+        <Stage id="projection" step={7} height="h-21" held={held}>
+          {model?.projection ? <Heatmap label="10 steps × 128 numbers" columns={model.projection} /> : empty}
+        </Stage>
+
+        <Stage id="memory" step={8} height="h-37" held={held}>
+          {memory ? (
+            <>
+              {memory.map((layer, i) => (
+                <Heatmap
+                  key={i}
+                  label={`Memory layer ${i + 1}`}
+                  columns={layer.map((v) => [v])}
+                  height={28}
+                />
+              ))}
+              {before?.trace.memory && (
+                <Heatmap
+                  label="Change since the spoken second before"
+                  columns={memory.at(-1)!.map((v, i) => [v - before.trace.memory!.at(-1)![i]])}
+                  height={28}
+                />
               )}
-            >
-              {action}
-            </li>
-          ))}
-        </ul>
-      </Stage>
-    </>
+            </>
+          ) : (
+            empty
+          )}
+        </Stage>
+
+        <Stage id="outputs" step={9} height="h-25" held={held}>
+          {heard?.p ? (
+            <>
+              <Bars values={named(heard.p)} />
+              <p className="font-mono text-xs text-muted">
+                {heard.arousal == null || heard.valence == null
+                  ? 'This engine gives no arousal or valence.'
+                  : `arousal ${signed(heard.arousal)} · valence ${signed(heard.valence)}`}
+              </p>
+              {model?.logits && (
+                <p className="font-mono text-2xs text-muted">
+                  raw scores {model.logits.map(signed).join('  ')}
+                </p>
+              )}
+              {model?.labels && (
+                <>
+                  <p className="pt-1 text-xs font-bold">All nine labels, before grouping into three</p>
+                  <Bars values={Object.entries(model.labels)} />
+                </>
+              )}
+            </>
+          ) : (
+            <Empty>{waiting}</Empty>
+          )}
+        </Stage>
+
+        <Stage
+          id="scaling"
+          step={10}
+          height="h-15"
+          held={held}
+          note={model?.m !== undefined && `m = ${model.m}`}
+        >
+          {model?.p_scaled ? <Bars values={named(model.p_scaled)} /> : <Empty>{waiting}</Empty>}
+        </Stage>
+      </Column>
+
+      <Column title="Judge" note={heard && `from second ${heard.t}`}>
+        <Stage id="reading" step={11} height="h-12" held={held}>
+          {heard?.reading ? (
+            <p className="flex flex-wrap items-center gap-1.5 text-xs">
+              <StateTag state={heard.reading.state} confidence={heard.reading.confidence} />
+              {record?.audio_problem && <Tag tone="alert">audio: {record.audio_problem}</Tag>}
+              {(record?.red_flag ?? heard.reading.red_flag) && (
+                <Tag tone="alert">{(record?.red_flag ?? heard.reading.red_flag)!.replace('_', ' ')}</Tag>
+              )}
+              {heard.reading.confidence < 0.5 && <Tag tone="alert">under 50%: unsure</Tag>}
+              {heard.sound_helped && <Tag>{heard.sound_helped} made it distressed</Tag>}
+              {heard.warming && <Tag>warm-up: nothing acts on it</Tag>}
+            </p>
+          ) : (
+            <Empty>{waiting}</Empty>
+          )}
+        </Stage>
+
+        <Stage id="brief" step={12} height="h-33" held={held}>
+          <ScoreBars scores={heard?.scores ?? NO_SCORES} active={heard?.brief?.state} />
+          <p className="truncate text-xs text-muted" title={heard?.brief?.why}>
+            {heard?.brief?.why ?? waiting}
+          </p>
+        </Stage>
+
+        <Stage
+          id="ladder"
+          step={13}
+          height="h-13"
+          held={held}
+          note={heard?.ladder && `level ${heard.ladder.level}`}
+        >
+          {heard?.ladder ? (
+            <p className="text-xs">
+              Proposes <strong>{heard.ladder.proposed ?? 'nothing'}</strong>
+              <span className="block text-muted">{heard.ladder.why}</span>
+            </p>
+          ) : (
+            <Empty>{waiting}</Empty>
+          )}
+        </Stage>
+
+        <div className="flex-none [&>section]:min-h-114">
+          <VoiceChart records={records} />
+        </div>
+      </Column>
+
+      <Column title="Decide" note={record && `second ${record.t}`}>
+        <Now record={record} heard={heard} />
+
+        <Stage id="latch" step={14} height="h-28">
+          {trace ? (
+            <div className="flex flex-col gap-1.5 text-xs">
+              <p className="flex flex-wrap items-center gap-1.5">
+                <Tag tone={trace.latch.latched ? 'danger' : 'accent'}>
+                  {trace.latch.latched ? 'locked' : 'open'}
+                </Tag>
+                Last readings:
+                {trace.latch.recent_bad.length === 0 && <span className="text-muted">none yet</span>}
+                {trace.latch.recent_bad.map((bad, i) => (
+                  <Tag key={i} tone={bad ? 'alert' : 'neutral'}>
+                    {bad ? 'bad' : 'ok'}
+                  </Tag>
+                ))}
+              </p>
+              <p>Calm, confident in a row: {Math.min(5, trace.latch.calm_run)} of 5 needed for pressure</p>
+              {trace.latch.distress_heard && <p>Distress heard: no pressure for the rest of this call.</p>}
+              <p className="text-muted">{record?.reason ?? trace.latch.reason}</p>
+            </div>
+          ) : (
+            <Empty>{waiting}</Empty>
+          )}
+        </Stage>
+
+        <Stage id="action" step={15} height="h-32">
+          <ul className="grid grid-cols-2 gap-1 text-xs">
+            {ACTIONS.map((name) => (
+              <li
+                key={name}
+                aria-current={name === action || undefined}
+                className={cn(
+                  'flex items-center rounded-lg px-2 py-1 leading-tight font-semibold first-letter:uppercase',
+                  name === action ? 'bg-ink text-surface' : 'bg-surface-soft',
+                  allowed && !allowed.includes(name) && 'text-muted line-through',
+                )}
+              >
+                {name}
+              </li>
+            ))}
+          </ul>
+          <p className="truncate text-xs" title={record?.tone?.tone}>
+            Tone: <strong>{record?.tone?.tone ?? (locked ? 'none, locked' : '–')}</strong>
+          </p>
+        </Stage>
+
+        <Stage id="turn" step={16} height="h-28">
+          <p className="flex items-center gap-1 overflow-hidden text-xs whitespace-nowrap">
+            This turn so far:
+            {trace?.turn_so_far.length ? (
+              trace.turn_so_far.slice(-4).map((state, i) => <StateTag key={i} state={state} />)
+            ) : (
+              <span className="text-muted">nothing</span>
+            )}
+          </p>
+          {turns
+            .slice(-3)
+            .reverse()
+            .map((turn) => (
+              <p key={turn.end} className="flex items-center gap-2 text-xs">
+                <span className="w-16 font-mono text-muted">
+                  {turn.start}–{turn.end} s
+                </span>
+                <StateTag state={turn.state} confidence={turn.confidence} />
+              </p>
+            ))}
+        </Stage>
+
+        <Stage id="timing" step={17} height="h-9" note={`target < ${LATENCY_BUDGET_MS} ms`}>
+          <p className="truncate font-mono text-xs">
+            total {record?.ms ?? '–'} ms · encoder {trace?.ms?.encoder ?? '–'} ms · network{' '}
+            {trace?.ms?.network ?? '–'} ms
+          </p>
+          <p className={cn('font-mono text-xs', times && times.median > LATENCY_BUDGET_MS && 'text-warn')}>
+            run: median {times?.median ?? '–'} ms · 95th {times?.p95 ?? '–'} ms
+          </p>
+        </Stage>
+      </Column>
+    </div>
   );
 }
 
@@ -300,154 +464,72 @@ export function DevPage() {
   const [take, setTake] = useState<string | null>(null);
   const chooser = useRef<HTMLInputElement>(null);
 
-  const index = picked === null ? records.length - 1 : records.findIndex((r) => r.t === picked);
-  const record: DevRecord | undefined = records[index];
-  const previous = records.slice(0, Math.max(0, index)).findLast((r) => r.trace.memory);
-  const turns = records.slice(0, index + 1).flatMap((r) => (r.turn ? [r.turn] : []));
-  const times = summarise(records.flatMap((r) => (r.speech && r.ms !== undefined ? [r.ms] : [])));
+  const found = records.findIndex((r) => r.t === picked);
+  const index = found < 0 ? records.length - 1 : found;
+  // One line that is always there: the error, else what is running.
+  const status =
+    error ??
+    (engine
+      ? `${engine.engine} · ${engine.device} · m = ${engine.m}${take ? ` · ${take}` : ''}`
+      : 'Your microphone or a team recording, one update per second. Nothing is saved.');
+
+  const toggle = (label: string, on: boolean, set: (on: boolean) => void) => (
+    <label className="flex flex-none items-center gap-1.5 text-xs font-semibold">
+      <input type="checkbox" checked={on} disabled={running} onChange={(e) => set(e.target.checked)} />
+      {label}
+    </label>
+  );
 
   return (
-    <div className="h-full overflow-auto">
-      <div className="mx-auto flex max-w-350 flex-col gap-3 pb-6">
-        <div className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-3">
-          <div className="leading-tight">
-            <h1 className="text-lg font-extrabold">Dev: inside the pipeline</h1>
-            <p className="text-2xs text-muted">
-              Your microphone or a recorded take, one update per second. Nothing is saved.
-            </p>
-          </div>
-          <Button
-            onClick={() => {
-              setPicked(null);
-              setTake(null);
-              if (running) stop();
-              else void start({ pushy, vulnerable });
-            }}
-          >
-            {running ? 'Stop' : 'Start microphone'}
-          </Button>
-          <Button variant="outline" disabled={running} onClick={() => chooser.current?.click()}>
-            Play a take
-          </Button>
-          <input
-            ref={chooser}
-            type="file"
-            accept="audio/*"
-            className="hidden"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = ''; // so the same take can be chosen again
-              if (!file) return;
-              setPicked(null);
-              setTake(file.name);
-              void start({ pushy, vulnerable }, false, file);
-            }}
-          />
-          <span className="text-2xs text-muted">{take ?? 'Team recordings only'}</span>
-          <label className="flex items-center gap-1.5 text-xs">
-            <input
-              type="checkbox"
-              checked={pushy}
-              disabled={running}
-              onChange={(event) => setPushy(event.target.checked)}
-            />
-            Bot keeps asking to push for payment
-          </label>
-          <label className="flex items-center gap-1.5 text-xs">
-            <input
-              type="checkbox"
-              checked={vulnerable}
-              disabled={running}
-              onChange={(event) => setVulnerable(event.target.checked)}
-            />
-            Vulnerable borrower
-          </label>
-          <span className="ml-auto font-mono text-2xs text-muted">
-            {engine ? `${engine.engine} · ${engine.device} · m = ${engine.m}` : 'no backend session'}
-          </span>
-          {backlog >= 1 && <Tag tone="alert">{backlog.toFixed(1)} s behind</Tag>}
-        </div>
-
-        {error && (
+    <div className="mx-auto flex h-full max-w-400 flex-col gap-3">
+      <div className="flex h-16 flex-none items-center gap-3 rounded-card bg-surface px-4">
+        <div className="min-w-0 flex-1 leading-tight">
+          <h1 className="text-lg font-extrabold">Dev: inside the pipeline</h1>
           <p
-            role="alert"
-            className="rounded-card bg-alert-soft px-3 py-2 text-xs font-semibold text-alert-ink"
+            role={error ? 'alert' : undefined}
+            title={status}
+            className={cn('truncate text-2xs', error ? 'font-bold text-distressed-ink' : 'text-muted')}
           >
-            {error}
+            {status}
           </p>
-        )}
-
-        {records.length > 0 && (
-          <div className="flex items-center gap-2 rounded-card border border-line bg-surface p-2">
-            <Timeline records={records} shown={record} onPick={setPicked} />
-            <span className="ml-auto flex-none font-mono text-xs">second {record?.t}</span>
-            {picked !== null && (
-              <Button size="sm" variant="outline" onClick={() => setPicked(null)}>
-                Follow live
-              </Button>
-            )}
-          </div>
-        )}
-
-        {records.length > 0 && <VoiceChart records={records} />}
-
-        <div className="grid grid-cols-2 items-start gap-3">
-          <Stage id="mic" step={1} className="col-span-2" note={running ? 'live · last 5 s' : 'stopped'}>
-            <Waveform samples={wave} />
-          </Stage>
-          <Stage id="phone" step={2} note="off by default">
-            {record?.trace.spectrum_in && record.trace.spectrum_model ? (
-              <>
-                <Spectrum label="Recorded" db={record.trace.spectrum_in} />
-                <Spectrum label="Model hears" db={record.trace.spectrum_model} />
-              </>
-            ) : (
-              <Empty>Waiting for speech.</Empty>
-            )}
-          </Stage>
-          <Stage id="window" step={3} note={record && `window ${record.trace.window_s} s`}>
-            <div className="flex h-5 gap-0.5" aria-hidden>
-              <span className="flex-1 rounded-sm bg-accent-soft" />
-              <span className="flex-1 rounded-sm bg-accent-soft" />
-              <span className="flex-1 rounded-sm bg-accent-strong" />
-            </div>
-            <Empty>Two older seconds for context; the newest one (dark) is scored.</Empty>
-          </Stage>
-
-          <Stages record={record} previous={previous} engine={engine} />
-
-          <Stage id="turn" step={17}>
-            <p className="flex flex-wrap items-center gap-1 text-xs">
-              This turn so far:
-              {record?.trace.turn_so_far.length ? (
-                record.trace.turn_so_far.map((state, i) => <StateTag key={i} state={state} />)
-              ) : (
-                <span className="text-muted">nothing</span>
-              )}
-            </p>
-            {turns.slice(-4).map((turn) => (
-              <p key={turn.end} className="flex items-center gap-2 text-xs">
-                <span className="font-mono text-muted">
-                  {turn.start}–{turn.end} s
-                </span>
-                <StateTag state={turn.state} confidence={turn.confidence} />
-              </p>
-            ))}
-          </Stage>
-
-          <Stage id="timing" step={18} note={`target < ${LATENCY_BUDGET_MS} ms`}>
-            <p className="font-mono text-xs">
-              this second: total {record?.ms ?? '–'} ms · encoder {record?.trace.ms?.encoder ?? '–'} ms ·
-              network {record?.trace.ms?.network ?? '–'} ms
-            </p>
-            {times && (
-              <p className={cn('font-mono text-xs', times.median > LATENCY_BUDGET_MS && 'text-warn')}>
-                run: median {times.median} ms · 95th {times.p95} ms
-              </p>
-            )}
-          </Stage>
         </div>
+        {backlog >= 1 && <Tag tone="alert">{backlog.toFixed(1)} s behind</Tag>}
+        {toggle('Keep asking to push for payment', pushy, setPushy)}
+        {toggle('Vulnerable borrower', vulnerable, setVulnerable)}
+        <Button variant="outline" disabled={running} onClick={() => chooser.current?.click()}>
+          Play a take
+        </Button>
+        <Button
+          variant={running ? 'primary' : 'accent'}
+          className="w-40 flex-none"
+          onClick={() => {
+            setPicked(null);
+            if (running) return void stop();
+            setTake(null);
+            void start({ pushy, vulnerable });
+          }}
+        >
+          {running ? 'Stop' : 'Start microphone'}
+        </Button>
+        <input
+          ref={chooser}
+          type="file"
+          accept="audio/*"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = ''; // so the same take can be chosen again
+            if (!file) return;
+            setPicked(null);
+            setTake(file.name);
+            void start({ pushy, vulnerable }, false, file);
+          }}
+        />
       </div>
+
+      <Timeline records={records} shown={records[index]} following={found < 0} onPick={setPicked} />
+
+      <Stages records={records} index={index} engine={engine} wave={wave} running={running} />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { get, post } from '@/lib/api';
 import type { Borrower } from '@/lib/borrowers';
 import { cn } from '@/lib/cn';
 import { type Facts, NOBODY, ProfileForm } from './ProfileForm';
+import { STATES } from '@/lib/states';
 
 interface ToneRow {
   id: string;
@@ -32,7 +33,10 @@ interface Second {
 }
 
 const STEPS = [1, 5, 10];
-const PANEL = 'rounded-card border border-line bg-surface p-3';
+/** The state's colour for an input that is one; poor audio and the like have none. */
+const stateOf = (input: string) =>
+  Object.hasOwn(STATES, input) ? STATES[input as keyof typeof STATES] : null;
+const PANEL = 'rounded-card bg-surface p-3';
 const CELL = 'border-t border-line-soft px-2 py-1.75 text-left align-top';
 
 /** The decision table, and a strip to run it second by second. Every answer comes from the backend's real rules. */
@@ -52,6 +56,8 @@ export function MatrixPage() {
   });
   const inputs = useRef<string[]>([]);
   const chosen = useRef<{ who: string; facts: Facts }>({ who: '', facts: NOBODY });
+  /** How long the strip was before each click, for Undo. */
+  const before = useRef<number[]>([]);
 
   useEffect(() => {
     get<Rows>('matrix')
@@ -149,7 +155,23 @@ export function MatrixPage() {
                     {n} s
                   </Button>
                 ))}
-                <Button size="sm" variant="outline" disabled={!seconds.length} onClick={() => run([])}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!seconds.length}
+                  onClick={() => run(inputs.current.slice(0, before.current.pop() ?? 0))}
+                >
+                  Undo
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!seconds.length}
+                  onClick={() => {
+                    before.current = [];
+                    void run([]);
+                  }}
+                >
                   Start over
                 </Button>
               </div>
@@ -159,10 +181,18 @@ export function MatrixPage() {
                   <Button
                     key={name}
                     size="sm"
-                    variant="secondary"
+                    variant="outline"
                     className="first-letter:uppercase"
-                    onClick={() => run([...inputs.current, ...Array<string>(step).fill(name)])}
+                    onClick={() => {
+                      before.current.push(inputs.current.length);
+                      void run([...inputs.current, ...Array<string>(step).fill(name)]);
+                    }}
                   >
+                    <span
+                      aria-hidden
+                      className="size-2 rounded-full"
+                      style={{ backgroundColor: stateOf(name)?.colour ?? 'var(--color-muted)' }}
+                    />
                     {name}
                   </Button>
                 ))}
@@ -176,23 +206,29 @@ export function MatrixPage() {
                         key={i}
                         title={`${i + 1} s: ${s.input} → ${s.action ?? 'no new action'}`}
                         className={cn(
-                          'grid size-5 place-items-center rounded-sm text-2xs font-bold uppercase',
-                          s.latched
-                            ? 'bg-alert text-surface'
-                            : s.tone?.id === 'persistent'
-                              ? 'bg-accent text-ink'
-                              : 'bg-surface-sunken text-ink-subtle',
+                          'enter grid size-5 place-items-center rounded-sm text-2xs font-bold uppercase',
+                          s.latched ? 'bg-distressed text-surface' : 'bg-surface-sunken text-ink-subtle',
+                          !s.latched && s.tone?.id === 'persistent' && 'ring-2 ring-accent-strong ring-inset',
                         )}
+                        style={
+                          !s.latched && stateOf(s.input)
+                            ? {
+                                backgroundColor: `var(--color-${s.input}-soft)`,
+                                color: stateOf(s.input)!.ink,
+                              }
+                            : undefined
+                        }
                       >
                         {s.input[0]}
                       </li>
                     ))}
                   </ol>
+                  <p className="text-2xs text-muted">Red: locked. Blue ring: the firmer tone.</p>
                   <p className="flex flex-wrap items-center gap-2 text-sm" aria-live="polite">
                     <span className="font-mono text-2xs text-muted">second {seconds.length}</span>
                     {last.latched ? (
                       <>
-                        <Tag tone="alert">Locked at {lockedAt} s</Tag>
+                        <Tag tone="danger">Locked at {lockedAt} s</Tag>
                         <strong>Hand off to a human</strong>
                       </>
                     ) : (
@@ -233,7 +269,7 @@ export function MatrixPage() {
                         <tr
                           key={row.id}
                           aria-current={now || undefined}
-                          className={cn(now && 'bg-accent-soft')}
+                          className={cn('transition-colors', now && 'bg-accent-soft')}
                         >
                           <td className={cn(CELL, 'font-semibold')}>{row.voice}</td>
                           <td className={cn(CELL, 'first-letter:uppercase')}>{row.action}</td>

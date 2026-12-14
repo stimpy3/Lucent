@@ -18,7 +18,9 @@ const SIDES = {
 /** One line of a conversation. Goes inside a list laid out as a column. */
 export function ChatLine({ from, label, alert, children }: ChatLineProps) {
   return (
-    <li className={cn('rounded-card', SIDES[from], alert && 'border-alert bg-alert-soft text-alert-ink')}>
+    <li
+      className={cn('enter rounded-card', SIDES[from], alert && 'border-alert bg-alert-soft text-alert-ink')}
+    >
       {label && <span className="block text-2xs font-bold text-muted">{label}</span>}
       {children}
     </li>

@@ -38,7 +38,7 @@ interface Line {
   alert?: boolean;
 }
 
-const PANEL = 'rounded-card border border-line bg-surface';
+const PANEL = 'rounded-card bg-surface';
 const SPEAKERS = { ai: 'agent', cust: 'borrower', sys: 'system' } as const;
 const LOCKED = 'Locked to a person: ';
 /** Asked twice a second; once the call has ended, a few more times for its ticket. */
@@ -152,7 +152,11 @@ export function PhoneCall({ info, borrower }: { info: PhoneInfo; borrower?: Borr
                 key={i}
                 from={from}
                 alert={alert}
-                label={from === 'system' ? undefined : `${from === 'agent' ? 'Ava' : 'Borrower (as heard)'} · ${at}`}
+                label={
+                  from === 'system'
+                    ? undefined
+                    : `${from === 'agent' ? 'Ava' : 'Borrower (as heard)'} · ${at}`
+                }
               >
                 {from === 'system' ? `${at} · ${text}` : text}
               </ChatLine>

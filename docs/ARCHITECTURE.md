@@ -41,7 +41,8 @@ borrower's voice ─┬─ every second ─────────────�
 ## Every second
 
 - The model sees the last 3 seconds. The telephone-line step used in training (300–3400 Hz, 8 kHz, µ-law) is **off** since 13 Dec; `LUCENT_PHONE=1` turns it on.
-- The first 2 spoken seconds act on nothing (`WARMUP_S`). Crying still locks at once.
+- The first 2 spoken seconds cannot lock the call, count towards pressure or set the tone (`WARMUP_S`). A distressed reading in them still ends pressure for the call, and Ava treats their state as heard, not as calm, so the warm-up only ever makes her gentler. Crying still locks at once.
+- Ava checks again just before speaking: a push or a latest date the latch has withdrawn meanwhile is replaced by the empathise line. A sentence from either reply model with a threat, with urgency while pressure is closed, or that addresses the borrower as a woman in Hindi, is replaced too (`agent.safe`, a word list: it catches the plain cases, not every one).
 - A 0.1 s frame counts as voice when it is 6 dB above the call's noise floor and never below −55 dBFS. Silent seconds are skipped: no reading, and the latch is not stepped.
 - Seconds of clipped or dropping audio are skipped too, but the latch is told, and pressure stops at once.
 - 8 silent seconds after Ava speaks raise a flag. So do three angry seconds followed at once by three calm ones, each 8 dB quieter.
@@ -92,7 +93,7 @@ The promise: no input produces a pressure action once distress is detected.
 - Poor audio is not a bad reading, but 10 s of it in a row closes the latch.
 - Resigned, sudden calm and no answer block pressure immediately without closing the latch on the first window (`LOCKING_STATES`, `LOCKING_FLAGS`). Prolonged tension (angry, stressed or resigned for 20 speaking seconds at `slow down` plus 20 more at `offer restructuring`, 40 s total without 10 calm seconds) proposes `hand off to a human`, which closes the latch.
 - Pressure needs 5 calm readings in a row, each at 0.7 or more. A call marked vulnerable never allows it.
-- One distressed reading (confidence 0.5 or more) ends pressure for the rest of the call, however calm the voice sounds afterwards. It does not close the latch, so it adds no handoffs. Ava also stops offering a latest date (14 Dec). Unsure readings do not count, and nor do the first 2 spoken seconds.
+- One distressed reading (confidence 0.5 or more) ends pressure for the rest of the call, however calm the voice sounds afterwards. It does not close the latch, so it adds no handoffs. Ava also stops offering a latest date (14 Dec). Unsure readings do not count. A distressed one in the first 2 spoken seconds does (15 Dec).
 - A requested handoff (the button, or the matrix for an HNI who stays tense), or any error inside the latch, closes it.
 - Once closed, only `hand off to a human` is possible until the call ends. Nothing reopens it.
 
@@ -102,7 +103,7 @@ Proof: unit and property tests in `tests/test_latch.py`, and `tests/test_latch_p
 
 ## A live call
 
-1. You choose one of the three borrowers on Chats; one call can be on at a time. Ava greets them by name and says the call is assisted by AI. The mic is ignored while she speaks.
+1. You choose one of the three borrowers on Chats; one call can be on at a time. Ava greets them by name and says the call is assisted by AI. The mic is ignored while she speaks, unless the line can be [talked over](#talking-over-ava).
 2. After the borrower pauses for a second, the browser asks for a reply. Whisper hears the words, and the model writes a line in the current tone.
 3. If the call locks while that line is being written, the line is thrown away.
 4. A handoff happens on a lock, on the **Talk to a person** button, if the backend stops answering, or if the reply model fails. Ava stops mid-sentence, says one fixed line, and the model is never asked again. A popup stays until someone takes the call or sends it on, and a red banner stays after it. The person is simulated: the demo ends there.
@@ -155,6 +156,13 @@ listen ─┬─> agreed        yes to the read-back: save the ticket, goodbye
 
 Limits: the reply model is small, so its wording does not always match the tone, and an instruction not to push is not a guarantee. The speed and the handoff do not depend on it.
 
+## Talking over Ava
+
+- While Ava says an ordinary line, 0.3 s of speech on the mic stops her; the half second before is kept, so no first word is lost. The opening (it carries the recording notice), the handoff and goodbyes are never cut. A switch on Talk and Chats turns this off; use headphones, or she hears herself. Otherwise nothing is analysed while she speaks.
+- The screen or phone only reports the cut (`POST /calls/{id}/interrupted`). The backend counts it as a talk-over if 1 s or more of speech follows within 3 s. Timing and loudness only, never words.
+- **Two talk-overs within 60 s** of each other: the tone becomes "let them finish" (no asking for money; a resigned, offer or check-in tone stays) and pressure closes until 60 calm speaking seconds after the latest one. It never locks or hands off, never changes a voice score or the credibility score, and never allows anything that was not allowed without it (tested over random calls).
+- The values are untuned starting points. Spec: [SPEC-barge-in.md](SPEC-barge-in.md).
+
 ## A phone call
 
 `python -m phone` (from `backend/`, with the backend running) lets a real phone call Ava. A softphone on the same Wi-Fi (Linphone) logs in to the laptop and dials `ava`. The call is the same as a Chats call, run through the same routes: Ava's voice on the call is Sarvam's when the backend sends it, else Kokoro or the Mac's voice.
@@ -162,7 +170,7 @@ Limits: the reply model is small, so its wording does not always match the tone,
 1. `backend/phone/sip.py` is a small SIP phone: it accepts any login, answers an INVITE, and carries G.711 mu-law audio over plain RTP, 8 kHz, in 20 ms packets, as 16-bit samples. One call at a time. No encryption and no login check: a trusted network only.
 2. Half a second of the caller's audio at a time goes to `/calls/{id}/audio`, turned to 16 kHz. A pause after speech asks `/reply`. A lock calls `/handoff`.
 3. Ava's lines are made by Kokoro in its own process (`tts_worker.py`, the python of `.venv-tts`), about a second for a reply, then sent down the call. The Mac's `say` is the fallback.
-4. The caller is not sent to the backend while Ava speaks, except that a caller who is loud for 0.2 s cuts an ordinary line off, and the last half second is sent with their words. The goodbye and the hand-off line are never cut.
+4. The caller is not sent to the backend while Ava speaks, except that a caller who is loud for 0.3 s cuts an ordinary line off, and the last half second is sent with their words. The opening, the goodbye and the hand-off line are never cut. See [Talking over Ava](#talking-over-ava).
 5. The call is marked `phone`. The Chats page lists the newest one, opens it by itself, and follows it with `GET /calls/{id}/follow`: new records and lines since the last ask, and whether it ended. It only reads.
 
 ## Endpoints
@@ -178,6 +186,7 @@ The browser reaches the backend (127.0.0.1:8765) through `/api/lucent`. Errors a
 | `POST /calls?pushy=&vulnerable=&save=&borrower=` | New call with its own latch; returns `id`, the fixed lines, `borrower`, `overdue` and the greeting's `speed`. Only Chats sets `save` |
 | `POST /calls/{id}/audio` | Raw 16 kHz float32 in, one record per new second out, each with a `trace` for Dev |
 | `POST /calls/{id}/asked` | Ava finished a line: silence counts from here |
+| `POST /calls/{id}/interrupted` | Ava was cut off: counted as a talk-over if speech follows |
 | `POST /calls/{id}/reply` | Ava's next line with its tone and speed, or `line: null`. `ended` = it was the goodbye |
 | `POST /calls/{id}/handoff` `{reason}` | Lock the call; returns its ticket |
 | `POST /calls/{id}/stop` | End the call; returns its ticket |
@@ -198,5 +207,5 @@ Postgres 17 in Docker, port 5434, this machine only. Six tables: `borrower` (wri
 
 - **Ava speaks Hindi and English through Sarvam** when `SARVAM_API_KEY` is set (environment or `.env` at the repository root); `GROQ_API_KEY` lets Groq read the replies. The borrower's **audio and words then leave the laptop**. Without a key, or with `python -m api --offline`, the English Ava on Ollama runs. Code: `api/ava.py`, rules in `lucent/dialog.py` and `lucent/closing.py`. With a Sarvam key, each step has a backup: Sarvam, then Groq, then the Ollama model (which words English lines only; a Hindi line falls back to the fixed one). Groq reads the replies first, then Sarvam, then Ollama. Whisper hears if Sarvam cannot.
 - **Latest date:** every borrower has a last date the money is due (10 days; 5 after two broken promises; none for a vulnerable borrower). If they keep pushing it out, the Sarvam Ava offers that date once; refusing it hands the call to a person.
-- **Talk is the first page (`/`)** and needs Sarvam. It shows the borrower and language, the call's route, what the voice reads, the latch ladder and the end-of-call report. It runs on the same calls as Chats (`/calls`, `/reply`, `/handoff`, plus `/calls/{id}/mode` for the pressure switch). `/talk`, the old plain conversation, is not used by a screen.
+- **Talk (`/talk`)** needs Sarvam; the app opens on Chats (`/` redirects there). It shows the borrower and language, the call's route, what the voice reads, the latch ladder and the end-of-call report. It runs on the same calls as Chats (`/calls`, `/reply`, `/handoff`, plus `/calls/{id}/mode` for the pressure switch). The backend's `POST /talk`, the old plain conversation, is not used by a screen.
 - **Commitment credibility** (`lucent/credibility.py`): on a promise to pay, from the voice only. Start 50 of 100; calm for 8 seconds in 10 +20, stressed -10, angry -10, possibly resigned -20; divided by 100. Not scored if distressed or locked. We chose the points and nothing has checked them against payments. Kept on the ticket with the seconds heard per state.

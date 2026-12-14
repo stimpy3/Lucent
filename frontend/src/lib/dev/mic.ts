@@ -88,6 +88,19 @@ export async function openFile(file: File) {
   return { play, close };
 }
 
+/**
+ * Returns a listener for 0.1 s pieces: true once they have been loud for 0.3 s in a row, so someone is talking
+ * over Ava. A click is not enough. The level is the phone's (about -31 dBFS), a starting value, not tuned.
+ */
+export function stopDetector(level = 0.027, pieces = 3) {
+  let run = 0;
+  return (chunk: Float32Array) => {
+    const power = chunk.reduce((sum, v) => sum + v * v, 0) / chunk.length;
+    run = Math.sqrt(power) >= level ? run + 1 : 0;
+    return run >= pieces;
+  };
+}
+
 export function concat(chunks: Float32Array[]) {
   const out = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
   let at = 0;

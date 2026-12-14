@@ -52,7 +52,7 @@ Public datasets, with licences and uses in [DATASETS.md](DATASETS.md).
 | Poor audio | No pressure while it lasts; 10 s of it locks |
 | Any error | Locked |
 
-The first 2 spoken seconds act on nothing. A crying rule exists and is switched off while it is tested. A test walks every state the latch can reach against every kind of reading and finds no path to pressure after distress has been heard.
+The first 2 spoken seconds cannot lock the call or open pressure, but a distressed reading in them still ends pressure. A crying rule exists and is switched off while it is tested. A test walks every state the latch can reach against every kind of reading and finds no path to pressure after distress has been heard.
 
 **Words.** A speech recogniser and a language model let the agent answer and fill in a ticket. The words never reach the emotion model, the scores, the tone or the pressure rules, and a test checks this. With the Hindi and English agent (Sarvam), words can add caution: asking to stop, or refusing the latest date, sends the call to a person.
 
@@ -65,7 +65,7 @@ The first 2 spoken seconds act on nothing. A crying rule exists and is switched 
 | `m` | 0.4 | 0.7 |
 | Lock | 2 of the last 3 readings | 3 of 5 |
 | Pressure opens after | 3 calm readings | 5, and never after a distressed one |
-| Opening | acted on | first 2 spoken seconds act on nothing |
+| Opening | acted on | first 2 spoken seconds cannot lock or open pressure |
 
 The newer settings were chosen by trying them by voice. We did not run them on the test set: it had been used, and choosing settings and then re-running would be tuning on the test. **We therefore do not know the error rates of the demo's settings.**
 

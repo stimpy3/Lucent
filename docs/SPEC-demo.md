@@ -48,7 +48,7 @@ The person taking over is simulated: the demo ends at the banner.
 
 ## Decision matrix
 
-The numbers are the ones in `latch.py`, `policy.py`, `brief_states.py` and `flags.py` today (changed since the first version: pressure opens after 5 calm seconds, not 3, and the lock needs 3 bad of 5, not 2 of 3). The first 2 spoken seconds act on nothing.
+The numbers are the ones in `latch.py`, `policy.py`, `brief_states.py` and `flags.py` today (changed since the first version: pressure opens after 5 calm seconds, not 3, and the lock needs 3 bad of 5, not 2 of 3). The first 2 spoken seconds cannot lock the call or open pressure, but a distressed reading in them still ends pressure.
 
 **Tone changes**
 

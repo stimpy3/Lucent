@@ -3,6 +3,7 @@ through the safety latch (lucent/latch.py). Only live calls and tickets are save
 """
 import asyncio
 import base64
+import logging
 import threading
 import time
 from dataclasses import asdict
@@ -16,14 +17,33 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api import ava as sarvam_ava
 from api.sessions import Sessions, samples
-from lucent import llm, matrix, profiles
+from lucent import agent, llm, matrix, profiles
+from lucent.dialog import LINES
 from lucent.sarvam import load_key
 from lucent.tickets import TYPES, close_by, goodbye, greeting, needs_person
 
+log = logging.getLogger("lucent")
 PHONE_GONE_S = 5                # the phone program asks every second: silent this long = not running
+
 CHECK_INS = 2                   # unanswered, before the agent says goodbye
 CARRY_ON = ("continue", matrix.PUSH.value)        # the actions on which a latest date may be offered
 closing_moves = ("confirm", "bye", "callback", "noanswer")     # Sarvam Ava's lines that end a call
+
+
+def checked(line, tone, allowed):
+    """The reply model's own sentence, or the empathise line if it holds a threat, or urgency while pressure is
+    closed (agent.safe)."""
+    pressing = tone.action == matrix.PUSH.value and matrix.PUSH.value in allowed
+    return line if agent.safe(line, "push" if pressing else "empathise") else LINES["empathise_en"]["text"]
+
+
+def withdrawn(move, s):
+    """True if the latch no longer allows the line that was chosen: a push, or a latest date."""
+    if move == "push":
+        return matrix.PUSH.value not in s.allowed
+    if move == "warn":
+        return "warn about consequences" not in s.allowed or s.call.guard.distress_heard
+    return move in ("lastdate", "final") and s.call.guard.distress_heard
 
 
 class Line(BaseModel):
@@ -87,7 +107,11 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
     app.add_exception_handler(ValueError, lambda request, e: error(400, str(e)))
     app.add_exception_handler(KeyError, lambda request, e: error(404, f"no such call: {e.args[0]}"))
     app.add_exception_handler(llm.ReplyError, lambda request, e: error(503, str(e)))
-    app.add_exception_handler(Exception, lambda request, e: error(500, f"{type(e).__name__}: {e}"))
+    def unexpected(request, e):
+        log.error("request failed", exc_info=e)     # the details stay here, not in the browser
+        return error(500, f"the server hit an error ({type(e).__name__}): see the backend's terminal")
+
+    app.add_exception_handler(Exception, unexpected)
 
     @app.get("/health")
     def health():
@@ -269,11 +293,22 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
             with sessions.lock:
                 s = sessions.get(call_id)
                 records = s.feed(body)
-            for r in records if s.saved else ():
-                store.second(call_id, r)
+            for r in records:
+                if "talk_over" in r:
+                    note(call_id, s, "sys", "Talked over Ava")
+                if s.saved:
+                    store.second(call_id, r)
             return {"records": records}
 
         return await asyncio.to_thread(work)
+
+    @app.post("/calls/{call_id}/interrupted")
+    def interrupted(call_id: str):
+        """The screen or the phone cut the agent off. It counts as talking over only if speech follows."""
+        with sessions.lock:
+            s = sessions.get(call_id)
+            s.call.interrupted(s.clock())
+        return {}
 
     @app.post("/calls/{call_id}/asked")
     def asked(call_id: str):
@@ -298,7 +333,7 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
             guard, base = s.call.guard, s.call.matrix.tone
             tone = s.call.matrix.spoken          # as said to this borrower
             clip = None if guard.latched else s.unanswered()
-        text, line, ended = "", None, False
+        text, line, ended, written = "", None, False, False
         if clip is not None:
             with asr_lock:
                 text = recognizer.text(clip)
@@ -320,7 +355,7 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
                 if agreed and not guard.latched:
                     line, ended = goodbye(leave_ticket(call_id, s, agreed.kind, agreed)), True
                 elif line is None and not guard.latched:
-                    line = llm.reply(s.lines, tone.tone, s.borrower)
+                    line, written = llm.reply(s.lines, tone.tone, s.borrower), True
         elif base is matrix.CHECK_IN:
             s.check_ins += 1
             ended = s.check_ins > CHECK_INS
@@ -328,6 +363,8 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
         with sessions.lock:
             if guard.latched:
                 line = None
+            elif written:
+                line = checked(line, tone, s.allowed)
             change = None
             if line:
                 s.lines.append({"role": "assistant", "content": line})
@@ -347,7 +384,7 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
             tone = s.call.matrix.spoken
             clip = None if guard.latched else s.unanswered()
         text, ended, words, how, move, day, agreed_words = "", False, None, "fixed line", None, None, False
-        state, action = s.heard[0] or "calm", s.action or "continue"       # none yet: still in the first seconds
+        state, action = s.heard[0] or "calm", s.action or "continue"       # none yet: no speech has been read
         if guard.distress_heard:        # no deadline and no last question from here: as if still slowing down
             action = matrix.SLOW.value
             talk.distressed = True
@@ -385,6 +422,11 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
         with sessions.lock:
             if guard.latched:
                 words, sound = None, None
+            elif words and withdrawn(move, s):      # while the line was being made
+                move, how, day, sound = "empathise", "fixed line", None, None     # no sound: the screen speaks it
+                words = ava.fixed(talk, move)
+                if talk.flow:
+                    talk.flow["line"] = move
             if words:
                 s.lines.append({"role": "assistant", "content": words})
                 talk.said(move, words, day, how)

@@ -5,7 +5,10 @@ import { Waveform } from '@/components/Dev/plots';
 import { CallReport, type Report } from '@/components/Talk/CallReport';
 import type { Flow } from '@/components/Talk/CallFlow';
 import { CallSetup, type Lang } from '@/components/Talk/CallSetup';
+import { TalkOverSwitch } from '@/components/Talk/TalkOverSwitch';
 import { TalkPanel } from '@/components/Talk/TalkPanel';
+import { TurnStrip, type Turn } from '@/components/Talk/TurnStrip';
+import { Icon } from '@/components/ui/Icon/Icon';
 import { Button } from '@/components/ui/Button/Button';
 import { StateTag } from '@/components/ui/StateTag/StateTag';
 import { Tag } from '@/components/ui/Tag/Tag';
@@ -53,6 +56,9 @@ export function TalkPage() {
   const [pressure, setPressure] = useState(false);
   const [thinking, setThinking] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [talkOver, setTalkOver] = useState(true);
+  /** When this call was started, for its timer. */
+  const [since, setSince] = useState<number | null>(null);
   const [evading, setEvading] = useState<Evading | null>(null);
   const [explained, setExplained] = useState<string[]>([]);
   /** How Ava got to her last line. */
@@ -70,7 +76,13 @@ export function TalkPage() {
   /** The phone call shown here, its seconds so far, and whether it is still going. null = a mic call. */
   const [phone, setPhone] = useState<{ id: string | null; records: DevRecord[]; live: boolean } | null>(null);
   const [ringError, setRingError] = useState<string | null>(null);
-  const call = useRef<{ info: CallInfo | null; over: boolean; busy: boolean; waiting: boolean; seen: number }>({
+  const call = useRef<{
+    info: CallInfo | null;
+    over: boolean;
+    busy: boolean;
+    waiting: boolean;
+    seen: number;
+  }>({
     info: null,
     over: true,
     busy: false,
@@ -93,21 +105,30 @@ export function TalkPage() {
 
   const add = useCallback((said: Said) => setLog((old) => [...old, said]), []);
 
-  /** Ava speaks. The microphone is ignored meanwhile. */
+  /** Ava speaks. The microphone is ignored meanwhile, unless the line may be cut off by speaking over it. */
   const say = useCallback(
-    async (text: string, speed: number, audio?: string | null, note?: string) => {
+    async (text: string, speed: number, audio?: string | null, note?: string, cuttable = false) => {
       const { current } = call;
-      mute(true);
+      let cut = false;
+      const stopHer = () => {
+        cut = true;
+        hush();
+        setSpeaking(false);
+      };
+      mute(true, cuttable && talkOver ? stopHer : undefined);
       setSpeaking(true);
       add({ who: 'ava', text, note });
       await speak(text, speed, audio);
-      await new Promise((resolve) => setTimeout(resolve, ECHO_MS));
+      if (!cut) {
+        mute(true); // the line is over: nothing left to cut
+        await new Promise((resolve) => setTimeout(resolve, ECHO_MS));
+      }
       if (current.over || !current.info) return;
       await post(`calls/${current.info.id}/asked`).catch(() => {});
       mute(false);
       setSpeaking(false);
     },
-    [add, mute],
+    [add, mute, talkOver],
   );
 
   /** Final, whatever caused it: Ava stops, says one fixed line, and is never asked again. */
@@ -164,7 +185,7 @@ export function TalkPage() {
         void stop();
         return;
       }
-      await say(reply.line, speed, reply.audio, note);
+      await say(reply.line, speed, reply.audio, note, true);
     } catch (e) {
       void handOff(`the agent could not answer. ${(e as Error).message}`);
     } finally {
@@ -224,7 +245,10 @@ export function TalkPage() {
             if (line.speaker === 'sys' && line.text.startsWith('Locked to a person: '))
               setHanded(line.text.slice('Locked to a person: '.length));
           for (const line of news.lines)
-            add({ who: line.speaker === 'cust' ? 'you' : line.speaker === 'ai' ? 'ava' : 'desk', text: line.text });
+            add({
+              who: line.speaker === 'cust' ? 'you' : line.speaker === 'ai' ? 'ava' : 'desk',
+              text: line.text,
+            });
           if (news.ended) return setReport(news.report ?? null);
         }
       } catch {
@@ -246,7 +270,10 @@ export function TalkPage() {
     setHanded(null);
     try {
       const before = (await get<{ id: string } | null>('calls/phone'))?.id ?? null;
-      const { ringing } = await post<{ ringing: boolean }>('phone/ring', { borrower: borrower || null, lang });
+      const { ringing } = await post<{ ringing: boolean }>('phone/ring', {
+        borrower: borrower || null,
+        lang,
+      });
       if (ringing) {
         setReport(null);
         setClosed(false);
@@ -272,11 +299,13 @@ export function TalkPage() {
     setExplained([]);
     setPressure(false);
     setSpeaking(false);
+    setSince(null);
     call.current = { info: null, over: true, busy: false, waiting: false, seen: 0 };
     const info = await start({ save: true, borrower, lang }, true);
     if (!info) return;
     call.current.info = info;
     call.current.over = false;
+    setSince(Date.now());
     await say(info.greeting, info.speed, info.audio);
   };
 
@@ -296,12 +325,31 @@ export function TalkPage() {
   const shown = phone ? phone.records : records;
   const heard = shown.findLast((r) => r.speech && r.reading && !r.warming);
   const locked = shown.at(-1)?.latched ?? false;
+  const talkedOver = shown.findLast((r) => r.talk_over)?.talk_over;
+  const easing = shown.at(-1)?.easing;
+  // `toPerson` waits for the backend; `locked` is known at once from the records.
+  const turn: Turn =
+    toPerson || handed || locked
+      ? 'locked'
+      : phone?.live
+        ? 'listening'
+        : !running
+          ? since === null
+            ? 'off'
+            : 'over'
+          : since === null
+            ? 'connecting'
+            : speaking
+              ? 'speaking'
+              : thinking
+                ? 'thinking'
+                : 'listening';
 
   return (
     <div className="mx-auto grid h-full w-full max-w-400 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] grid-rows-[minmax(0,1fr)] gap-4">
       <div className="flex min-h-0 flex-col gap-3 overflow-y-auto [scrollbar-width:none]">
         <header className="flex flex-col gap-1">
-          <h1 className="text-lg font-extrabold">Talk to Ava</h1>
+          <h1 className="text-title font-extrabold tracking-tight">Talk to Ava</h1>
           <p className="text-xs text-muted">
             Speak, pause, and she answers. Words are saved with a ticket when the database is on; audio never
             is.
@@ -318,20 +366,20 @@ export function TalkPage() {
           onStart={() => void begin()}
           onStop={finish}
         />
+        <TalkOverSwitch on={talkOver} onChange={setTalkOver} />
 
-        <figure className="sticky top-0 z-10 flex-none rounded-card border border-line bg-surface p-2 shadow-sm [&_canvas]:h-16">
-          <figcaption className="text-2xs font-bold text-muted">
-            Your mic, last 5 seconds{running ? '' : ' (off)'}
-          </figcaption>
+        <figure className="sticky top-0 z-10 flex flex-none flex-col gap-1.5 rounded-card bg-surface p-2 shadow-sm [&_canvas]:h-16">
+          <TurnStrip turn={turn} since={since} />
           <Waveform samples={wave} />
+          <figcaption className="text-2xs font-bold text-muted">Your mic, last 5 seconds</figcaption>
         </figure>
 
         <p className="flex flex-wrap items-center gap-1.5 text-xs" aria-live="polite">
           {heard?.reading && <StateTag state={heard.brief?.state ?? heard.reading.state} />}
           {locked && <Tag tone="alert">locked: a person takes over</Tag>}
           {evading && <Tag>possibly evading</Tag>}
-          {speaking && <Tag>Ava is speaking: you are not heard</Tag>}
-          {thinking && <Tag>working out your words</Tag>}
+          {talkedOver && <Tag>talked over Ava: {talkedOver}</Tag>}
+          {easing && <Tag>talked over: no pressure</Tag>}
           {backlog > 2 && <Tag tone="alert">{backlog.toFixed(0)} s behind</Tag>}
           {engine && !engine.recognizer && <Tag tone="alert">speech recognition is off</Tag>}
         </p>
@@ -372,14 +420,31 @@ export function TalkPage() {
           </p>
         )}
 
+        {log.length === 0 && !running && (
+          <div className="rounded-card bg-surface p-4 text-xs text-muted">
+            <p className="flex items-center gap-2 text-sm font-bold text-ink">
+              <Icon name="message" className="text-accent-strong" />
+              No call yet
+            </p>
+            <ol className="mt-2 flex list-inside list-decimal flex-col gap-1">
+              <li>Pick who Ava calls, and Hindi or English.</li>
+              <li>
+                Press <b className="text-ink">Call</b> and allow the microphone.
+              </li>
+              <li>Answer aloud and pause. She replies.</li>
+            </ol>
+          </div>
+        )}
         <ul className="flex flex-col gap-2" aria-label="Conversation">
           {log.map((said, i) => (
             <li
               key={i}
               className={
                 said.who === 'ava'
-                  ? 'max-w-[85%] self-start rounded-card border border-line bg-surface p-2.5'
-                  : 'max-w-[85%] self-end rounded-card bg-accent-soft p-2.5'
+                  ? 'enter max-w-[85%] self-start rounded-card bg-surface px-3.5 py-2.5'
+                  : said.who === 'desk'
+                    ? 'enter self-center rounded-full bg-angry-soft px-4 py-1.5 text-angry-ink'
+                    : 'enter max-w-[85%] self-end rounded-card bg-accent-soft px-3.5 py-2.5'
               }
             >
               <p className="text-2xs font-bold text-muted">
@@ -404,12 +469,12 @@ export function TalkPage() {
           phone?.live
             ? 'on your phone'
             : !running
-            ? 'not in a call'
-            : speaking
-              ? 'Ava is speaking'
-              : thinking
-                ? 'reading your words'
-                : 'listening'
+              ? 'not in a call'
+              : speaking
+                ? 'Ava is speaking'
+                : thinking
+                  ? 'reading your words'
+                  : 'listening'
         }
       />
     </div>

@@ -17,22 +17,38 @@
   --color-muted: #5e616b;
   --color-muted-inverse: #a3a6af;
 
-  --color-canvas: #e8e9ed;
+  --color-canvas: #eceef2;
   --color-surface: #ffffff;
-  --color-surface-soft: #f3f4f6;
-  --color-surface-sunken: #f1f2f4;
+  --color-surface-soft: #f4f5f8;
+  --color-surface-sunken: #eff0f4;
   --color-track: #ecedf0;
   --color-line: #d3d5db;
   --color-line-soft: #e3e4e8;
-  --color-calm: #b9bcc4;
 
-  --color-accent: #96a6ee;
-  --color-accent-hover: #a9b6f2;
-  --color-accent-soft: #dfe4fb;
-  --color-accent-strong: #6f82db;
-  --color-accent-text: #3b4ba0;
-  --color-accent-ink: #263170;
-  --color-accent-ink-deep: #1f2858;
+  /* One colour for each voice state, the same on every screen. `-ink` is for text on white or `-soft`. */
+  --color-calm: #5b7fe6;
+  --color-calm-soft: #e4ecff;
+  --color-calm-ink: #3352ad;
+  --color-stressed: #f0b37e;
+  --color-stressed-soft: #fcefe3;
+  --color-stressed-ink: #8a4a17;
+  --color-angry: #e07a3c;
+  --color-angry-soft: #fbe6d8;
+  --color-angry-ink: #8a3d0c;
+  --color-distressed: #d13b3b;
+  --color-distressed-soft: #fbe3e3;
+  --color-distressed-ink: #a32020;
+  --color-resigned: #737784;
+  --color-resigned-soft: #eceef2;
+  --color-resigned-ink: #4a4d55;
+
+  --color-accent: #9ab8ff;
+  --color-accent-hover: #adc6ff;
+  --color-accent-soft: #e4ecff;
+  --color-accent-strong: #5b7fe6;
+  --color-accent-text: #3352ad;
+  --color-accent-ink: #26396f;
+  --color-accent-ink-deep: #15213f;
 
   --color-alert: #e07a3c;
   --color-alert-soft: #fbe6d8;
@@ -59,8 +75,12 @@
   --tracking-tight: -0.02em;
   --tracking-tighter: -0.035em;
 
-  --radius-control: 0.4375rem;
-  --radius-card: 0.625rem;
+  --radius-control: 0.875rem;
+  --radius-card: 1.25rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.5rem;
 
   --shadow-toast: 0 8px 24px rgb(21 22 26 / 0.3);
   --shadow-float: 0 16px 40px rgb(21 22 26 / 0.25);
@@ -81,12 +101,58 @@
     line-height: normal;
   }
 
-  button {
+  button,
+  summary,
+  select,
+  input[type='checkbox'] {
     cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  a,
+  button {
+    transition:
+      background-color 0.15s,
+      border-color 0.15s,
+      color 0.15s,
+      box-shadow 0.15s,
+      translate 0.1s;
+  }
+
+  button:enabled:active {
+    translate: 0 1px;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent-strong);
+    outline-offset: 2px;
+  }
+
+  dialog {
+    color: var(--color-ink);
   }
 }
 
-/* For the Talk screen's card icon and the call report's timer. Outside @theme, or Tailwind drops them. */
+/* Something new arrived: a chat line, a banner, a panel. */
+@utility enter {
+  animation: enter 0.22s ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0.3;
+    translate: 0 0.375rem;
+  }
+}
+
+/* For the Talk screen's card icon and the call report's timer (its end closes the report). Outside @theme, or Tailwind drops them. */
 @keyframes icon-pop {
   40% {
     scale: 1.4;
