@@ -61,7 +61,7 @@ export const SAMPLES: SampleChat[] = [
       state: 'distressed',
       action: 'hand off to a human',
       tone: 'none, locked',
-      why: 'distress or unsure in 2 of the last 3 windows',
+      why: 'distress or unsure in 3 of the last 5 windows',
     },
     lines: [
       {
@@ -76,7 +76,7 @@ export const SAMPLES: SampleChat[] = [
       {
         from: 'system',
         at: '0:23',
-        text: 'Distressed in 2 of the last 3 seconds: locked to a person',
+        text: 'Distressed in 3 of the last 5 seconds: locked to a person',
         alert: true,
       },
       {

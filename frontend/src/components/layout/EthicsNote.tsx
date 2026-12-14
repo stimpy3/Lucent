@@ -9,16 +9,18 @@ const SECTIONS: { title: string; points: string[] }[] = [
     title: 'One gate for every action',
     points: [
       'Every action passes through the safety latch. Once it locks, the only action left is hand off to a human, and nothing reopens it for that call.',
-      'It locks on 2 distressed or unsure seconds out of the last 3, or after 10 seconds of unusable audio. A lost connection, a failed reply or the Talk to a person button hands over too.',
-      'Pressure opens only after 3 calm, confident seconds in a row, and never for a borrower recorded as vulnerable.',
+      'It locks on 3 distressed or unsure seconds out of the last 5, or after 10 seconds of unusable audio. A lost connection, a failed reply or the Talk to a person button hands over too.',
+      'Pressure opens only after 5 calm, confident seconds in a row, and never for a borrower recorded as vulnerable.',
+      'One distressed second ends pressure for the rest of the call, however calm the voice sounds afterwards. No deadline is offered either.',
       'Resigned, sudden calm after anger and no reply after Ava speaks are shown and block pressure, but do not lock the call. Whether they should is undecided.',
     ],
   },
   {
     title: 'Voice decides, words do not',
     points: [
-      'The words are used for two things: Ava’s replies and tickets. They are heard on this laptop, or by Sarvam and Groq when their keys are set. They never reach the scores or the tone; they can only ask for a person, never unlock pressure.',
-      'So asking for a person by voice does not hand the call over. It can only make a ticket for one; the button hands over at once.',
+      'The words are used for Ava’s replies and for tickets. They never reach the scores or the tone, and they never unlock pressure.',
+      'Words can send a call to a person: with the Sarvam Ava, asking to stop or for a person, or refusing the latest date, hands it over. With the offline Ava they can only make a ticket for one.',
+      'With a Sarvam key set, the borrower’s audio and words go to Sarvam, and the words to Groq if its key is set. Without keys, everything stays on this laptop.',
       'A borrower who calmly says they cannot pay can still get the persistent tone. The reply model is told not to push, which is an instruction, not a guarantee.',
     ],
   },
@@ -26,9 +28,9 @@ const SECTIONS: { title: string; points: string[] }[] = [
     title: 'What a borrower’s profile changes',
     points: [
       'The matrix also reads the stored profile: age, broken promises, segment and the vulnerable mark. Never the transcript, and it never changes a score.',
-      'Age 60 or more: Ava speaks more slowly. Two broken promises: firmer wording once pressure is open, and a latest pay date of 5 days, not 10. HNI: a person after 5 tense seconds in a row. Vulnerable: never pressure, no pay-by date.',
+      'Age 60 or more: Ava speaks more slowly. Two broken promises: firmer wording once pressure is open, and a latest pay date of 5 days, not 10. A priority-customer rule exists in the code and is switched off. Vulnerable: never pressure, no pay-by date.',
       'No profile opens pressure earlier or locks later than a call without one.',
-      'Is it fair? Age and wealth do change the treatment: a priority customer reaches a person sooner than others would. Nobody gets less protection than the default.',
+      'Is it fair? Age and past broken promises do change the pace and wording. Nobody gets less protection than the default.',
     ],
   },
   {
@@ -41,7 +43,7 @@ const SECTIONS: { title: string; points: string[] }[] = [
   {
     title: 'Consent and data',
     points: [
-      'Ava says at the start that the call is assisted by AI. She does not ask for consent. A real deployment needs notice and consent under the DPDP Act, 2023 before any analysis.',
+      'Ava says at the start that the call is assisted by AI. The Sarvam Ava adds that it is recorded and analysed, and to say stop to object. That is notice, not consent: a real deployment needs consent under the DPDP Act, 2023 before any analysis.',
       'Live calls on Chats save what was said, one row of readings a second and the ticket, in a database on this laptop. Audio is never saved.',
       'Borrowers and amounts are made up, and the person who takes over is simulated.',
     ],
@@ -52,7 +54,7 @@ const SECTIONS: { title: string; points: string[] }[] = [
       'Distress that sounds calm can be missed.',
       'The training data is largely acted, and is not from collection calls.',
       'People differ: one person’s normal voice can sound like another’s distress.',
-      'English only.',
+      'Ava speaks Hindi only with a Sarvam key. The voice model’s accuracy differs by language and is poor on languages it never heard.',
     ],
   },
 ];

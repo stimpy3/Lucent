@@ -63,7 +63,7 @@ function summary(report: Report, lockedBy: string | null) {
         ? [
             'Distress in the voice',
             'Locked',
-            '2 of the last 3 seconds sounded distressed, or could not be judged.',
+            '3 of the last 5 seconds sounded distressed, or could not be judged.',
           ]
         : why.includes('poor audio')
           ? ['Line too poor to judge', 'Poor audio', 'Several seconds in a row could not be heard well.']

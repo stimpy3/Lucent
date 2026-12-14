@@ -169,6 +169,7 @@ export function TalkPanel({
           allowed={allowed}
           calmRun={latest?.trace?.latch.calm_run ?? 0}
           lockedBy={latest?.latched ? (latest.reason ?? 'a person takes over') : null}
+          distressHeard={records.some((r) => r.trace?.latch.distress_heard)}
           running={running}
           pressure={pressure}
           onPressure={onPressure}

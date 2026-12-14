@@ -45,7 +45,7 @@ export function ActionGrid({
             ? 'Locked: only a person from here on.'
             : vulnerable
               ? 'Pressure never opens on this call.'
-              : 'Pressure opens only after 3 calm, confident seconds in a row.'}
+              : 'Pressure opens only after 5 calm, confident seconds in a row, and never once distress was heard.'}
         </p>
       )}
     </>

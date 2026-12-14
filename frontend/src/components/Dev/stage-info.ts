@@ -58,7 +58,7 @@ export const STAGES = {
   },
   latch: {
     title: 'Safety latch',
-    info: 'The only code that can allow an action. Two bad readings (distressed or unsure) in the last three, or about 10 seconds of poor audio, lock the call to a person for good. Poor audio is otherwise skipped, with no pressure while it lasts. Pressure needs three calm, confident readings in a row.',
+    info: 'The only code that can allow an action. Three bad readings (distressed or unsure) in the last five, or about 10 seconds of poor audio, lock the call to a person for good. Poor audio is otherwise skipped, with no pressure while it lasts. Pressure needs five calm, confident readings in a row, and is off for the rest of the call once one reading is distressed.',
   },
   action: {
     title: 'Action',

@@ -5,8 +5,8 @@ import type { ACTIONS } from '@/types/desk';
 
 type Action = (typeof ACTIONS)[number];
 
-/** Calm readings in a row before the latch allows pressure (lib/guard.ts, backend latch.py). */
-const CALM_NEEDED = 3;
+/** Calm readings in a row before the latch allows pressure (backend latch.py). */
+const CALM_NEEDED = 5;
 
 /** Hardest on the borrower at the top, a person at the bottom. */
 const PRESSURE: Action[] = ['warn about consequences', 'push for payment today'];
@@ -17,6 +17,8 @@ interface ActionLadderProps {
   allowed: string[] | undefined;
   calmRun: number;
   lockedBy: string | null;
+  /** The latch heard distress: no pressure for the rest of the call. */
+  distressHeard: boolean;
   running: boolean;
   /** The demo switch: ask Ava to push, to show what the latch does about it. */
   pressure: boolean;
@@ -29,6 +31,7 @@ export function ActionLadder({
   allowed,
   calmRun,
   lockedBy,
+  distressHeard,
   running,
   pressure,
   onPressure,
@@ -98,6 +101,9 @@ export function ActionLadder({
               calm readings: {Math.min(calmRun, CALM_NEEDED)} of {CALM_NEEDED} needed
             </span>
           </p>
+          {distressHeard && (
+            <p className="font-bold">Distress heard: no pressure for the rest of this call.</p>
+          )}
           {pressure && (
             <p className="font-bold">
               {opensPressure ? 'The latch allows pressure now.' : 'Refused: the latch blocks pressure.'}
