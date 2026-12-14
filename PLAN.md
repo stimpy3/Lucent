@@ -306,6 +306,26 @@ To do:
 - [ ] Push unpushed local work: `e2v-pca-simple` (PCA baseline, overnight comparison) and the crying work on `tagger-crying`.
 - [x] JUDGE_QA wording, after Soumil's 10 Dec fixes ("How do you prove no pressure after distress?"; we fix it ourselves): (1) the first sentence still says "once distressed or resigned, only handoff is allowed": drop "or resigned", since only distressed locks now; (2) the 10 Dec note says "it can reopen after 3 calm readings": reword to "pressure is allowed again after 3 calm readings", because the lock itself never reopens. Done 12 Dec.
 
+## Merging the demo branch into main (14 Dec): what must stay
+
+**Never run a plain merge of `demo/soumil` into `main`.** The demo branch deleted about 180 files that `main` has, and those deletions apply with no conflict warning.
+
+| Keep | Why |
+|---|---|
+| `backend/scripts/` | how the model was trained and tested |
+| `backend/results/` | proof for the numbers in the report and for judges |
+| `backend/lucent/metrics.py`, `backend/lucent/simcalls.py` | the testing code |
+| `PLAN.md`, `Lucent_Abstract.md`, `docs/` (`DATA`, `FEATURES`, `SPEC`, `QA`) | deleted on the demo side |
+| the tests, including `test_latch_sync.py`, and `frontend/src/lib/guard.ts` | they protect the safety latch |
+
+The old screens in `frontend/`, the `Dockerfile` and `backend/api/live.py` would go too: drop them only if the team no longer wants them.
+
+Order:
+1. Merge `langgraph-flow` (PR 2) into `main` first.
+2. When the demo work is ready, bring across only its server and screen code, and check the list of deleted files before committing.
+
+Anything deleted by mistake can be recovered from git history. Datasets and model weights are not in git.
+
 ## Research habits
 - Tune on validation data only; use the test set late.
 - Log every run (settings, random seed, result) in HOW_IT_WORKS.md section 14.
