@@ -146,3 +146,14 @@ PDFs: [problem statement](Perfios_Problem_Statement.pdf), [Round 1 abstract](Tea
 - Never score or tune on the test split.
 - Change `lucent/latch.py` only with its tests passing. The full call desk at commit `4b29ad2` has an older copy, in `frontend/src/lib/guard.ts`.
 - All docs go in `docs/`; update an existing one where it fits.
+
+## Reproducing the reported numbers
+
+The technical report is [report/Lucent_technical_report.pdf](report/Lucent_technical_report.pdf). The datasets and model weights are not in the repository ([DATASETS.md](DATASETS.md) lists where each comes from).
+
+| Numbers | Code and saved results | Run (from `backend/`) |
+|---|---|---|
+| Locked test (13 Dec) | branch `langgraph-flow`, commit `e8f7b1e` | `scripts/test_final.py`, once per quarter |
+| 15 Dec follow-ups | branch `results-15dec` | `scripts/final_tables.py` (tables), `scripts/baseline_test_e2v.py` (emotion2vec+ as downloaded), `scripts/baseline_test.py` (eGeMAPS), `scripts/train_debias.py` (de-biasing), `scripts/test_omg_svarah.py` (human ratings, calm Indian English), `scripts/word_probe.py` |
+
+The follow-ups ran after the locked test; the de-biased model was chosen on validation and is not the one in the demo.
