@@ -1,0 +1,48 @@
+{
+  "label": "run after the locked test (14-15 Dec); model chosen on validation",
+  "model": "calls_e2v_debias_s42",
+  "filter_off": {
+    "clip_uar": 0.5475596444454202,
+    "current_model_clip_uar": 0.5917891283006401,
+    "calls": {
+      "calls": 444,
+      "uar": 0.6308420165758487,
+      "wrong_handoffs": 82,
+      "caught": 130,
+      "audible": 189,
+      "ccc_arousal": 0.6086959822019857,
+      "ccc_valence": 0.2913663990838511
+    },
+    "current_model_calls": {
+      "calls": 444,
+      "uar": 0.6466507669312836,
+      "wrong_handoffs": 145,
+      "caught": 130,
+      "audible": 171,
+      "ccc_arousal": 0.5916738044692674,
+      "ccc_valence": 0.4014237235175341
+    }
+  },
+  "filter_on": {
+    "clip_uar": 0.4652453509250582,
+    "current_model_clip_uar": 0.5006866907770751,
+    "calls": {
+      "calls": 444,
+      "uar": 0.5815280586730651,
+      "wrong_handoffs": 85,
+      "caught": 110,
+      "audible": 184,
+      "ccc_arousal": 0.561850841906538,
+      "ccc_valence": 0.2533298727479813
+    },
+    "current_model_calls": {
+      "calls": 444,
+      "uar": 0.5915760473809296,
+      "wrong_handoffs": 126,
+      "caught": 120,
+      "audible": 172,
+      "ccc_arousal": 0.5395359959721604,
+      "ccc_valence": 0.33823594316922945
+    }
+  }
+}

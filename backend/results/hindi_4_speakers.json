@@ -1,0 +1,18 @@
+{
+  "off": {
+    "people": 4,
+    "calls": 48,
+    "uar": 0.7170763994040011,
+    "wrong": 4,
+    "caught": 27,
+    "audible": 28
+  },
+  "on": {
+    "people": 4,
+    "calls": 48,
+    "uar": 0.7110786771965721,
+    "wrong": 8,
+    "caught": 21,
+    "audible": 25
+  }
+}

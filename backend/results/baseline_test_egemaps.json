@@ -1,0 +1,43 @@
+{
+  "label": "run after the locked test (14 Dec); settings fixed before running",
+  "baseline": "eGeMAPSv02 functionals (88) + logistic regression, C=0.1, balanced",
+  "clips": 3214,
+  "filter_on": {
+    "clips_scored": 3198,
+    "egemaps": {
+      "uar": 0.5706349854314526,
+      "recall": {
+        "calm": 0.6748998664886515,
+        "angry": 0.5289115646258503,
+        "distressed": 0.5080935251798561
+      }
+    },
+    "ours": {
+      "uar": 0.5006866907770751,
+      "recall": {
+        "calm": 0.9766355140186916,
+        "angry": 0.3707482993197279,
+        "distressed": 0.15467625899280577
+      }
+    }
+  },
+  "filter_off": {
+    "clips_scored": 3198,
+    "egemaps": {
+      "uar": 0.5832323269745828,
+      "recall": {
+        "calm": 0.6014686248331108,
+        "angry": 0.4557823129251701,
+        "distressed": 0.6924460431654677
+      }
+    },
+    "ours": {
+      "uar": 0.5917891283006401,
+      "recall": {
+        "calm": 0.9706275033377837,
+        "angry": 0.48639455782312924,
+        "distressed": 0.3183453237410072
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "label": "run after the locked test (14 Dec)",
+  "clips": 6656,
+  "filter_on": {
+    "speech_seconds": 35661,
+    "seconds_read_distressed": 0.023583186113681612,
+    "clips_handed_off": 0.03290264423076923
+  },
+  "filter_off": {
+    "speech_seconds": 35661,
+    "seconds_read_distressed": 0.06040211996298477,
+    "clips_handed_off": 0.06911057692307693
+  }
+}

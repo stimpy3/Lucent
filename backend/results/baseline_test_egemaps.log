@@ -1,0 +1,11 @@
+train 38586 measurements
+  measured 0/6428
+  measured 1000/6428
+  measured 2000/6428
+  measured 3000/6428
+  measured 4000/6428
+  measured 5000/6428
+  measured 6000/6428
+filter on: 3198 clips  eGeMAPS UAR 0.571  ours 0.501
+filter off: 3198 clips  eGeMAPS UAR 0.583  ours 0.592
+wrote results/baseline_test_egemaps.json

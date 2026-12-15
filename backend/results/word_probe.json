@@ -1,0 +1,10 @@
+{
+  "label": "14 Dec, validation actors (test features were never extracted)",
+  "chance_sentence": 0.08333333333333333,
+  "train_clips": 4273,
+  "test_clips": 947,
+  "emotion2vec+ features (input) -> sentence": 1.0,
+  "emotion2vec+ features (input) -> state": 0.9229144667370645,
+  "our GRU (inside the model) -> sentence": 0.870116156282999,
+  "our GRU (inside the model) -> state": 0.9165786694825766
+}

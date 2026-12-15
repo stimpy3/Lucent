@@ -1,0 +1,17 @@
+{
+  "current": {
+    "val_uar": 0.8860998815969013,
+    "probe_sentence": 0.870116156282999
+  },
+  "seeds": {
+    "calls_e2v_debias_s42": {
+      "val_uar": 0.8878464362571065,
+      "probe_sentence": 0.7550158394931362
+    },
+    "calls_e2v_debias_s43": {
+      "val_uar": 0.8823625911389533,
+      "probe_sentence": 0.7740232312565998
+    }
+  },
+  "chosen": "calls_e2v_debias_s42"
+}
