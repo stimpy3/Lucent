@@ -148,7 +148,7 @@ export function CallChart({ flow }: { flow: Flow | null }) {
           </g>
         );
       })}
-      {['3 of the last 5 seconds,', 'or crying, or bad audio'].map((line, i) => (
+      {['repeated clear distress,', 'or crying, or bad audio'].map((line, i) => (
         <text key={line} x={492} y={36 + i * 11} textAnchor="middle" className="fill-muted text-[10px]">
           {line}
         </text>

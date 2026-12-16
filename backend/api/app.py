@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api import ava as sarvam_ava
-from api.sessions import Sessions, samples
+from api.sessions import Sessions, notice_first, samples
 from lucent import agent, llm, matrix, profiles
 from lucent.dialog import LINES
 from lucent.sarvam import load_key
@@ -42,8 +42,8 @@ def withdrawn(move, s):
     if move == "push":
         return matrix.PUSH.value not in s.allowed
     if move == "warn":
-        return "warn about consequences" not in s.allowed or s.call.guard.distress_heard
-    return move in ("lastdate", "final") and s.call.guard.distress_heard
+        return "warn about consequences" not in s.allowed or s.call.guard.no_pressure
+    return move in ("lastdate", "final") and s.call.guard.no_pressure
 
 
 class Line(BaseModel):
@@ -137,14 +137,14 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
 
     @app.get("/matrix")
     def matrix_rows():
-        return matrix.rows(crying=sessions.cry is not None)
+        return matrix.rows(crying=sessions.cry is not None, notice_first=notice_first())
 
     @app.post("/matrix/run")
     def matrix_run(body: Seconds):
         if body.borrower and body.profile:
             raise HTTPException(422, "send a borrower or a profile, not both")
         who = body.profile or borrower(body.borrower)
-        return {"seconds": matrix.run(body.inputs, who), "traits": profiles.traits(who) if who else [],
+        return {"seconds": matrix.run(body.inputs, who, notice_first()), "traits": profiles.traits(who) if who else [],
                 "changes": profiles.changes(who) if who else []}
 
     # ---- borrowers ----
@@ -185,7 +185,8 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
                 (line["content"] for line in reversed(s.lines) if line["role"] == "user"), "")
             state, flag = s.heard
             report = s.report(kind)
-            saved = store.ticket(call_id, s.name, s.amount, kind, words, state, needs_person(kind, state, flag),
+            saved = store.ticket(call_id, s.name, s.amount, kind, words, state,
+                                 needs_person(kind, state, flag) or s.call.guard.notice,
                                  offer.close_by if offer else close_by(kind, words, datetime.now()),
                                  report)
             s.ticket = saved and {**shown(saved), "report": report}
@@ -348,7 +349,7 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
                 may_ask = "do not ask for money" not in tone.tone and not s.vulnerable     # no asking for a day
                 line, agreed = s.closing.hear(text, asked, may_ask, datetime.now(),
                                               may_offer_date=(tone.action in CARRY_ON and not s.vulnerable
-                                                              and not guard.distress_heard))
+                                                              and not guard.no_pressure))
                 if agreed:
                     s.low_yes = s.low
                 s.low = False
@@ -385,7 +386,7 @@ def create_app(det, tagger=None, recognizer=None, store=None, ava=None):
             clip = None if guard.latched else s.unanswered()
         text, ended, words, how, move, day, agreed_words = "", False, None, "fixed line", None, None, False
         state, action = s.heard[0] or "calm", s.action or "continue"       # none yet: no speech has been read
-        if guard.distress_heard:        # no deadline and no last question from here: as if still slowing down
+        if guard.no_pressure:           # no deadline and no last question from here: as if still slowing down
             action = matrix.SLOW.value
             talk.distressed = True
         if clip is not None:

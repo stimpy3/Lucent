@@ -10,6 +10,7 @@ import { Tag } from '@/components/ui/Tag/Tag';
 import { TalkOverSwitch } from '@/components/Talk/TalkOverSwitch';
 import { get, post } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { NOTICE } from '@/lib/states';
 import type { Borrower } from '@/lib/borrowers';
 import type { DevRecord, Tone } from '@/lib/dev/types';
 import { useDevSession } from '@/lib/dev/use-dev-session';
@@ -116,6 +117,7 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
     over: true,
     busy: false,
     turn: false,
+    noticed: false,
   });
   const [ticket, setTicket] = useState<Ticket | null>();
   /** For the next call. */
@@ -198,6 +200,10 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
     const { current } = call;
     if (current.over) return;
     if (record.latched) return void handOff(record.reason ?? 'safety latch');
+    if (record.notice && !current.noticed) {
+      current.noticed = true;
+      add('system', NOTICE, true);
+    }
     if (record.talk_over) {
       add('system', `Talked over Ava (${record.talk_over})${record.easing ? ': she eases off' : ''}`);
     }
@@ -231,6 +237,7 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
       over: false,
       busy: false,
       turn: false,
+      noticed: false,
     };
     call.current = now;
     try {
@@ -396,6 +403,11 @@ export function LiveCall({ borrower, hidden, busyWith, onLive }: Props) {
                 </>
               )}
             </header>
+            {!lock && session.records.some((r) => r.notice) && (
+              <p role="status" className="enter bg-alert-soft px-3 py-2 text-xs font-semibold text-alert-ink">
+                {NOTICE}
+              </p>
+            )}
             {lock && (
               <p className="enter bg-alert-soft px-3 py-2 text-xs font-semibold text-alert-ink">
                 Locked to a person at {lock.at} · {lock.reason}

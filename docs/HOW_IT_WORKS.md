@@ -129,7 +129,7 @@ Why two escalation actions were added (decided 5 Dec): the brief's four actions 
 
 | Rule | Now |
 |---|---|
-| Lock to a person | 3 distressed or unsure readings of the last 5; crying (switched off); 10 s of poor audio; 40 s tense without calming; asking for a person; any error |
+| Lock to a person | 3 of the last 5 readings distressed at 70% or more, or unsure with distressed as the best guess (15 Dec; section 14, "50 call tapes"; `LUCENT_NOTICE=1`: a notice at 3 of 5, the lock at 6 of 8); crying (switched off); 10 s of poor audio; 40 s tense without calming; asking for a person; any error |
 | One distressed reading (confidence 0.5 or more) | No pressure and no latest date for the rest of the call |
 | Pressure opens | After 5 calm readings in a row at 0.7 or more; never for a vulnerable borrower |
 | Resigned, sudden calm, no reply | Block pressure, do not lock |
@@ -412,6 +412,7 @@ The model is now better at recognising a calm person as calm instead of upset, w
 
 | Challenge | What we did |
 |---|---|
+| On 50 call tapes, 20 of 28 calls that should have stayed with Ava were handed off (15 Dec) | A distressed second now counts towards the lock only at 70% or more, or unsure but leaning distressed: 15 of 28. With `LUCENT_NOTICE=1` a person is told at 3 of 5 and the lock needs 6 of 8: 13 of 28. **Partly open:** the model still reads 17% of calm seconds as distressed, which needs real calls to fix (section 14) |
 | The call was strictly turn by turn: a borrower could not interrupt (15 Dec) | Speaking over an ordinary line now stops Ava. Two talk-overs in a minute make her gentler and close pressure; they never lock a call or change a voice score. Judged by timing only; values untuned, tried with a generated voice, not yet with a person |
 | A code review found safety gaps around the latch: distress in the 2 warm-up seconds was forgotten; Ava read those seconds as calm; she could push after poor audio had withdrawn it; the offline model's sentences were not checked (15 Dec) | The warm-up can now end pressure but never open it; the permission is updated every second and checked again before she speaks; the offline sentences pass the same word check as the Sarvam ones. 7 tests added. Not re-measured on the test set |
 | Pressure came back about 6 s after 2 distressed seconds: too short to lock, and forgotten once calm (14 Dec) | One distressed reading now ends pressure for the rest of the call, with no extra handoffs. The old proof checked one reading at a time and missed it; it now tracks what the call has heard. Settings were not re-tested: see [RESULTS.md](RESULTS.md) |
@@ -1145,6 +1146,66 @@ The real GRU, Whisper `base` and Ollama, with the Mac's voices as the borrower, 
 - The rule for "I can pay" (challenges table) left the 40-sentence score unchanged: 34 of 40, dates 12 of 12.
 - Twice a whole "yes" gave Ava no line to say (Whisper heard nothing, or no turn was picked up). Cause not checked. It did not happen in four calls in the browser the same day.
 - In the browser, the reply model answered three different questions with the same line. It is not the graph: the model is never shown the greeting. With the greeting in its history, repeats went from 3 to 0 in 12 replies. Not changed yet.
+
+### 50 call tapes on the demo (15 Dec)
+
+The demo on `main` (m = 0.7, 3 of 5, telephone step off, tagger off, agent asking for payment) on 50 tapes, 51 minutes, through the real API routes. Each tape is one speaker's labelled clips joined into a call (22-152 s): 27 New Zealand English, 9 Urdu (talk shows, unscripted), 8 French, 6 German; 39 clean, 6 phone line, 5 with noise. None of these sets was used in training ([DATASETS.md](DATASETS.md) section 1b).
+
+**Marks:** three Claude Haiku judges, each given only the timeline of the dataset's emotion labels and the company's handoff policy (they cannot hear audio, and never saw the demo's output). All three agreed on yes or no for all 50: 22 should reach a person, 28 should not.
+
+| Result | Tapes |
+|---|---|
+| Should hand off: on time (within 3 s of the judges' window) | 15 of 22 |
+| Should hand off: early | 5 of 22 |
+| Should hand off: missed | 2 of 22 (both Urdu: 48 s of sadness on a phone line, and 12 s of sadness after happy talk) |
+| Should not: left with Ava | 8 of 28 |
+| Should not: handed off | **20 of 28** (18 by 3 distressed or unsure seconds of 5, 2 by 40 tense seconds) |
+| Calm or happy speech only, still handed off | **6 of 11**, after 11-118 s |
+
+| Per speaking second, read as | calm | angry | distressed |
+|---|---|---|---|
+| Labelled calm or happy (1,787 s) | 69% | 14% | 17% |
+| Labelled angry (600 s) | 4% | 95% | 0% |
+| Labelled sad or fear (595 s) | 29% | 5% | 66% |
+
+Sad or fear read as distressed, by language: English 67%, French 79%, German 71%, Urdu 48%.
+
+Pressure was allowed on 494 seconds; 27 of them were on speech labelled upset.
+
+**What it shows:** anger is heard well. A calm second reads distressed often enough (17%) that 3 in 5 comes up by chance on a long calm call. 9 of the 20 extra handoffs had at least 3 s of real sadness or fear in them: there the latch did what it is built to do and the judges wanted more patience. Nothing was changed or tuned after this run.
+
+**Limits:** joined acted clips, not real calls; no Indian English; the marks come from the labels, not from listening; no words, no Ava, no live microphone. A first run was thrown away: our volume levelling had clipped the loud angry speech.
+
+**Same tapes at m = 0.4 (the value before 13 Dec; set in the test script only):**
+
+| | m = 0.7 (the demo) | m = 0.4 |
+|---|---|---|
+| Should hand off (22): on time / early / missed | 15 / 5 / 2 | 17 / 3 / 2 |
+| Should not (28): handed off | 20 | 18 |
+| Calm or happy speech only (11): handed off | 6 | 6 |
+| Calm seconds read as distressed | 17% | 14% |
+| Sad or fear seconds read as distressed | 66% | 59% |
+| Pressure allowed after distress had been heard (seconds, by the labels) | 7 | 24 |
+
+So the weighting is not the main cause of the extra handoffs: the calm-only calls lock either way. 0.4 times the handoffs a little better but leaves pressure open more often on upset callers. m stays 0.7. Choosing a value from these tapes would also end their use as an unseen test.
+
+Tapes, marks, scripts and per-tape results: `backend/data/tapes/` (git-ignored; `results.csv`, `marks.json`, `work/`).
+
+#### Fewer false handoffs (15 Dec, same day)
+
+A replay of the latch over the saved per-second scores tried other settings (odd-numbered tapes to choose, even-numbered to check), then the two chosen were built and all 50 tapes run again through the real API:
+
+| | Before | Default now | `LUCENT_NOTICE=1` |
+|---|---|---|---|
+| Should not hand off (28): handed off | 20 | **15** | **13** |
+| Should not: left with Ava | 8 | 13 | 15 (a person told on 7 of them) |
+| Should hand off (22): on time / early / missed | 15 / 5 / 2 | 17 / 3 / 2 | 17 / 3 / 2 |
+| Seconds pressure was allowed on upset speech / after distress | 27 / 7 | 27 / 7 | 27 / 7 |
+
+- **Default:** a distressed second counts towards the lock only at 70% or more; an unsure second only if distressed was its best guess; a missing or broken one still counts. Still 3 of 5. One distressed second (50% or more) still ends pressure for the call.
+- **Notice (off unless asked for):** 3 of 5, counted as before, tells a person, ends pressure and the latest date, and marks the ticket for a person; Ava keeps talking. The lock needs 6 bad of the last 8. A person was told before the lock on 15 of the 20 due calls it locked.
+- **Not taken:** 6 of 8 with the old counting (17 false handoffs); a bar of 80% or runs of 10 (10-12, but misses and late handoffs); smoothing the scores (pressure on upset speech rose to 51 s); calibrating to each caller; a longer warm-up.
+- **What it does not fix:** the model reading calm as distressed. 15 or 13 of 28 is still high, and these settings were chosen on these tapes, so expect worse on new ones. No live microphone yet: on the tapes only 57% of sad or fearful seconds reach 70%, so rehearse the demo's upset take.
 
 ## 15. Built on `dev/soumil` (10 Dec)
 

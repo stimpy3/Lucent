@@ -23,8 +23,10 @@ Open **Ethics & fairness** (top bar) when asked how distress leads to a handoff 
 2. **Talk:** call **Rahul** and answer calmly. After 5 calm seconds pressure is open; press **Try to pressure**. One second read as distressed ends this for the call, and calm Hindi is often misread that way: rehearse it, and use English if it fails.
 3. **Suresh, calm:** he is 63 and vulnerable. She speaks more slowly, the pressure actions stay struck through, and she does not ask for a day.
 4. **Anyone, tense:** stay angry. After 3 seconds Ava slows down, after about 20 she offers restructuring, after about 40 the call goes to a person.
-5. **Anyone, upset:** 3 distressed seconds out of the last 5 lock the call. Ava says the handoff line and never answers again. If the voice does not trigger it, use **Talk to a person** and say that is what you did.
-6. **Matrix (always works, and the fallback for 2 to 5):** choose Rahul, click calm 6 times (pressure), distressed once, then calm many times: **pressure never comes back**. Then distressed 3 times: locked. Choose Suresh: calm never opens pressure.
+5. **Anyone, upset:** 3 clearly distressed seconds (70% or more) out of the last 5 lock the call. Rehearse this take: on acted clips only 57% of sad or fearful seconds reach 70%. Ava says the handoff line and never answers again. If the voice does not trigger it, use **Talk to a person** and say that is what you did.
+6. **Matrix (always works, and the fallback for 2 to 5):** choose Rahul, click calm 6 times (pressure), distressed once, then calm many times: **pressure never comes back**. Then distressed 3 times: locked.
+
+With `LUCENT_NOTICE=1` (the second approach, [HOW_IT_WORKS.md](HOW_IT_WORKS.md) section 14): 3 distressed seconds show "A person has been told" and end pressure, and the lock comes at 6 of 8, so hold the upset take about twice as long. Choose Suresh: calm never opens pressure.
 7. **Chats and Tickets:** the two written samples, one ticket in the table and on the board.
 8. **Dev:** for questions about how a second is scored.
 

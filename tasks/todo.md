@@ -499,3 +499,16 @@ Status 14 Dec: 50 to 55 built and checked; committed locally, not pushed (58 is 
   - Files: `frontend/src/lib/dev/`, `TalkPage.tsx`, `LiveCall.tsx`, `CallSetup.tsx`
 - [x] **68. Docs say what runs** (S, needs: 67)
 - [ ] **69. Rehearse with headphones, then merge `barge-in`** (needs: people)
+
+## Phase Z: fewer false handoffs (plan.md Part 6)
+
+- [x] **70. Count only clear distress towards the lock** (S)
+  - Done when: latch tests pass, including the exhaustive walk. Files: `lucent/latch.py`, its tests
+- [x] **71. Notice stage behind `LUCENT_NOTICE=1`** (M, needs: 70)
+  - Done when: 3 of 5 sets a one-way notice that ends pressure; 6 of 8 locks; off by default. Files: `latch.py`, `matrix.py`, `pipeline.py`, `api/`
+- [x] **72. Show the notice on the screens** (M, needs: 71)
+  - Done when: typecheck, frontend tests and build pass; the notice shows on a live call. Files: `frontend/src/components/`
+- [x] **73. Both modes on the 50 tapes** (S, needs: 71)
+  - Done when: each mode's counts are measured through the real API.
+- [x] **74. Docs** (S, needs: 73)
+- [ ] **75. Rehearse the upset take with the live microphone, pick a mode** (needs: people)

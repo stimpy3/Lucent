@@ -210,8 +210,8 @@ def test_let_finish_is_spoken_to_each_borrower_in_their_way(who):
 # ---- locking, whoever the borrower is ----
 
 @pytest.mark.parametrize("who", WHO, ids=lambda b: b.borrower_id if b else "none")
-@pytest.mark.parametrize("names", [["distressed"] * 3, ["unsure"] * 3, ["poor audio"] * 10],
-                         ids=["distressed", "unsure", "poor audio"])
+@pytest.mark.parametrize("names", [["distressed"] * 3, ["poor audio"] * 10],
+                         ids=["distressed", "poor audio"])
 def test_the_latch_rows_lock_for_every_profile(who, names, hni):
     assert after(*names, m=Matrix(who))[1].latched
 

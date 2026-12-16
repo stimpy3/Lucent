@@ -65,6 +65,7 @@ export interface DevTrace {
     recent_bad: boolean[];
     calm_run: number;
     distress_heard: boolean;
+    notice: boolean;
     latched: boolean;
     reason: string;
   };
@@ -106,6 +107,8 @@ export interface DevRecord {
   /** How the agent should sound now. Null once the call is locked. */
   tone: Tone | null;
   latched: boolean;
+  /** A person has been told; the call goes on (the backend's LUCENT_NOTICE=1 only). */
+  notice?: boolean;
   reason?: string;
   ms?: number;
   turn?: { start: number; end: number; state: State; confidence: number };

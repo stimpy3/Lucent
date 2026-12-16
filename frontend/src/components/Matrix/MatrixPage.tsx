@@ -29,6 +29,7 @@ interface Second {
   action: string | null;
   tone: ToneRow | null;
   latched: boolean;
+  notice: boolean;
   reason: string;
 }
 
@@ -209,6 +210,7 @@ export function MatrixPage() {
                           'enter grid size-5 place-items-center rounded-sm text-2xs font-bold uppercase',
                           s.latched ? 'bg-distressed text-surface' : 'bg-surface-sunken text-ink-subtle',
                           !s.latched && s.tone?.id === 'persistent' && 'ring-2 ring-accent-strong ring-inset',
+                          !s.latched && s.notice && 'ring-2 ring-distressed ring-inset',
                         )}
                         style={
                           !s.latched && stateOf(s.input)
@@ -223,7 +225,7 @@ export function MatrixPage() {
                       </li>
                     ))}
                   </ol>
-                  <p className="text-2xs text-muted">Red: locked. Blue ring: the firmer tone.</p>
+                  <p className="text-2xs text-muted">Red: locked. Red ring: a person told. Blue ring: the firmer tone.</p>
                   <p className="flex flex-wrap items-center gap-2 text-sm" aria-live="polite">
                     <span className="font-mono text-2xs text-muted">second {seconds.length}</span>
                     {last.latched ? (
@@ -233,6 +235,7 @@ export function MatrixPage() {
                       </>
                     ) : (
                       <>
+                        {last.notice && <Tag tone="alert">Person told</Tag>}
                         <strong className="first-letter:uppercase">{last.action ?? 'no new action'}</strong>
                         <span>
                           Tone: {last.tone?.tone} · speed {last.tone?.speed}

@@ -111,6 +111,11 @@ def samples(body):
     return x
 
 
+def notice_first():
+    """LUCENT_NOTICE=1: tell a person at 3 distressed seconds of 5, and hand off only at 6 of 8. Off by default."""
+    return os.environ.get("LUCENT_NOTICE") == "1"
+
+
 class Sessions:
     def __init__(self, det, tagger=None):
         self.det, self.tagger = det, tagger
@@ -123,7 +128,7 @@ class Sessions:
         with self.lock:
             sid = uuid.uuid4().hex[:12]
             call = Call(self.det, self.tagger, trace=True, vulnerable=vulnerable, cry=self.cry,
-                        profile=borrower, warmup=WARMUP_S,
+                        profile=borrower, warmup=WARMUP_S, notice_first=notice_first(),
                         phone=os.environ.get("LUCENT_PHONE") == "1")     # off since 13 Dec; =1 turns it on
             self.open[sid] = Session(call, pushy, saved, borrower, vulnerable)
             self.open[sid].phone = phone

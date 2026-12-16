@@ -55,7 +55,7 @@ export const STAGES = {
   },
   latch: {
     title: 'Safety latch',
-    info: 'The only code that can allow an action. Three bad readings (distressed or unsure) in the last five, about 10 seconds of poor audio, or crying, lock the call to a person for good. Pressure needs five calm, confident readings in a row, never opens for a vulnerable borrower, and is off for the rest of the call once one reading is distressed.',
+    info: 'The only code that can allow an action. Three bad readings (clearly distressed, or too unsure to rule it out) in the last five, about 10 seconds of poor audio, or crying, lock the call to a person for good. Pressure needs five calm, confident readings in a row, never opens for a vulnerable borrower, and is off for the rest of the call once one reading is distressed.',
   },
   action: {
     title: 'Action and tone',

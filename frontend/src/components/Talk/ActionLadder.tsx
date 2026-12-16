@@ -20,6 +20,8 @@ interface ActionLadderProps {
   lockedBy: string | null;
   /** The latch heard distress: no pressure for the rest of the call. */
   distressHeard: boolean;
+  /** A person has been told: no pressure either (notice switch only). */
+  noticed: boolean;
   running: boolean;
   /** The demo switch: ask Ava to push, to show what the latch does about it. */
   pressure: boolean;
@@ -33,20 +35,22 @@ export function ActionLadder({
   calmRun,
   lockedBy,
   distressHeard,
+  noticed,
   running,
   pressure,
   onPressure,
 }: ActionLadderProps) {
   const opensPressure = !lockedBy && (allowed?.includes('push for payment today') ?? false);
   /** No pushing from here to the end of the call: distress was heard, or a person has it. */
-  const shut = !!lockedBy || distressHeard;
+  const noPressure = distressHeard || noticed;
+  const shut = !!lockedBy || noPressure;
 
   const rung = (action: Action) => {
     const person = action === 'hand off to a human';
     const pushing = PRESSURE.includes(action);
     const blocked = lockedBy
       ? !person
-      : (pushing && distressHeard) || (!!allowed && !allowed.includes(action));
+      : (pushing && noPressure) || (!!allowed && !allowed.includes(action));
     const active = lockedBy ? person : action === current;
     return (
       <li
@@ -123,8 +127,10 @@ export function ActionLadder({
               calm readings: {Math.min(calmRun, CALM_NEEDED)} of {CALM_NEEDED} needed
             </span>
           </p>
-          {distressHeard && (
-            <p className="font-bold">Distress heard: no pressure for the rest of this call.</p>
+          {noPressure && (
+            <p className="font-bold">
+              {distressHeard ? 'Distress heard' : 'A person has been told'}: no pressure for the rest of this call.
+            </p>
           )}
           {pressure && (
             <p className="font-bold">

@@ -27,3 +27,6 @@ export const STATES: Record<State, StateInfo> = {
   distressed: state('Distressed', 'distressed', 'model'),
   resigned: state('Resigned', 'resigned', 'rule'),
 };
+
+/** Shown when the backend has told a person but not handed the call over. */
+export const NOTICE = 'A person has been told: the borrower sounds upset. Ava carries on, with no pressure.';

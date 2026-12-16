@@ -59,7 +59,7 @@ The numbers are the ones in `latch.py`, `policy.py`, `brief_states.py` and `flag
 | Stressed | slow down and empathise | slower, reassuring, one question at a time | 0.85 |
 | Angry | slow down and empathise | slower, apologetic, let them finish | 0.85 |
 | Resigned | slow down and empathise | slowest, gentle, no request for money | 0.8 |
-| One distressed or unsure second (the third in five hands off) | slow down and empathise | slower, reassuring, no request for money | 0.85 |
+| One distressed or unsure second (three clearly distressed in five hand off) | slow down and empathise | slower, reassuring, no request for money | 0.85 |
 | Any of those three for 20 speaking seconds | offer restructuring | apologetic, offer a later date or smaller instalments | 0.85 |
 | Calm again, under 10 s | stay on the tense row | same as before | same |
 | Calm again, next 60 calm s | continue | warm, no persistence | 1.0 |
@@ -69,7 +69,7 @@ The numbers are the ones in `latch.py`, `policy.py`, `brief_states.py` and `flag
 
 | Trigger | Rule |
 |---|---|
-| Distressed or unsure | 3 of the last 5 speaking seconds. Unsure = confidence under 0.5 |
+| Distressed or unsure | 3 of the last 5 speaking seconds distressed at 0.7 or more. Unsure (under 0.5) counts only if distressed was the best guess (15 Dec). `LUCENT_NOTICE=1`: tell a person at 3 of 5, hand off at 6 of 8 |
 | Tense for long | Angry, stressed or resigned for 40 speaking seconds without calming down |
 | Latest date refused, or asking to stop | Sarvam Ava only |
 | Unusable audio | 10 poor seconds in a row |

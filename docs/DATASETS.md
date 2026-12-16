@@ -42,6 +42,17 @@ No team recordings: the team decided on 6 Dec not to record itself. Demo audio c
 
 The Kaggle details sheet holds actors' names: never copy them into docs, code or slides.
 
+## 1b. Call tapes: test, then development (15 Dec)
+
+Downloaded to `data/tape_sources/`, joined into 50 call tapes in `data/tapes/` (run log: [HOW_IT_WORKS.md](HOW_IT_WORKS.md) section 14). Never train on them. On 15 Dec the lock settings were chosen on them, so they are a development set now, not an unseen test. Never play them in the demo: we have not cleared any for it.
+
+| Dataset | What we used | Licence |
+|---|---|---|
+| [JL-Corpus](https://github.com/tli725/JL-Corpus) (from the Hugging Face copy `CLAPv2/JL-Corpus`) | New Zealand English, 4 speakers; angry, neutral, happy, sad | None stated; asks for a citation (James, Tian, Watson, Interspeech 2018) |
+| [CaFE](https://zenodo.org/records/1478765) | Canadian French, acted | CC BY-NC-SA 4.0 |
+| [EmoDB](http://emodb.bilderbar.info) | German, acted, TU Berlin | Free for research; no formal licence checked |
+| [URDU](https://github.com/siddiquelatif/URDU-Dataset) | Urdu from YouTube talk shows | Research only |
+
 ## 2. Data rules
 
 - Split by speaker. No speaker appears in two of train, validation and test (section 4).

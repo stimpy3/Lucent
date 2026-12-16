@@ -341,3 +341,16 @@ Asked for by Soumil: better interactions and more colour, in the existing theme.
 4. Chats, Matrix, Dev: state colours, avatars, an Undo on the Matrix strip.
 
 Risk: a last-day change breaks the demo. Each screen is checked in the browser; a rehearsal on a real call is still needed.
+
+## Part 6: fewer false handoffs (15 Dec)
+
+Asked for by Soumil after 50 call tapes showed 20 of 28 should-keep calls handed off ([HOW_IT_WORKS.md](../docs/HOW_IT_WORKS.md) section 14). Only the latch's counting changes; no model, matrix table or prompt change.
+
+Decisions:
+- **Default:** a distressed second counts towards the lock only at 70% or more; an unsure second only if its top guess was distressed. Still 3 of 5.
+- **Second approach, behind `LUCENT_NOTICE=1`:** today's 3 of 5 tells a person (the notice) and ends pressure; the lock needs 6 of the last 8, counted as above. Both are tested so the team can pick.
+- One distressed reading still ends pressure for the call. Crying, poor audio, the 40 s tense rule and the button are unchanged.
+
+Order: the counting rule (tasks 70), the notice in the latch and backend (71), the screens (72), both modes on the tapes (73), docs (74). Tasks in [todo.md](todo.md).
+
+Risk: the demo's upset take must now read distressed at 70% or more; rehearse it. The 50 tapes chose these settings, so they are no longer an unseen test.

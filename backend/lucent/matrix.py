@@ -9,7 +9,8 @@ from dataclasses import asdict, dataclass, replace
 
 from lucent.flags import NO_RESPONSE_S
 from lucent.latch import (ALERT_NEEDED, ALERT_WINDOWS, BAD_AUDIO_LIMIT, CALM_RUN_FOR_ESCALATION,
-                          ESCALATE_CONFIDENCE, ESCALATION, MIN_CONFIDENCE, Action, CallGuard)
+                          ESCALATE_CONFIDENCE, ESCALATION, LOCK_CONFIDENCE, MIN_CONFIDENCE, NOTICE_LOCK_NEEDED,
+                          NOTICE_LOCK_WINDOWS, Action, CallGuard)
 from lucent.policy import CALM_RESET_S, COOL_DOWN_S, TENSE_ENTER_S, TENSE_STEP_S, ActionLadder
 from lucent import profiles
 from lucent.profiles import HNI_TENSE_S, SENIOR_SPEED, SLOWEST, table, traits
@@ -92,9 +93,9 @@ def shaped(tone, found):
 class Matrix:
     """One per call."""
 
-    def __init__(self, profile=None, vulnerable=False):
+    def __init__(self, profile=None, vulnerable=False, notice_first=False):
         self.traits = traits(profile) if profile else []
-        self.guard = CallGuard(vulnerable or "vulnerable" in self.traits)
+        self.guard = CallGuard(vulnerable or "vulnerable" in self.traits, notice_first)
         self.ladder = ActionLadder()
         self.tone = CALM        # one of TONES, compared by identity; `spoken` is what is said and heard
         self.tense_run, self._lock_reason = 0, None
@@ -188,15 +189,19 @@ INPUTS["unsure"] = {"state": "calm", "confidence": MIN_CONFIDENCE - 0.1}
 SKIPPED = {"poor audio": {"state": None, "audio_ok": False}, "no answer": {"state": None, "red_flag": "no_response"}}
 
 
-def rows(crying):
+def rows(crying, notice_first=False):
     """The whole matrix as shown. crying = whether the crying model is loaded."""
     hold = {"id": "hold", "voice": f"Calm again, under {CALM_RESET_S} s", "action": "same as before",
             "tone": "same as before", "speed": None}
     tones = [asdict(t) for t in TONES]
     tones.insert(TONES.index(COOLING), hold)
+    need, of = (NOTICE_LOCK_NEEDED, NOTICE_LOCK_WINDOWS) if notice_first else (ALERT_NEEDED, ALERT_WINDOWS)
+    notice = (f" Before that, {ALERT_NEEDED} distressed or unsure of the last {ALERT_WINDOWS} tell a person and end "
+              "pressure" if notice_first else "")
     return {"inputs": [*INPUTS, *SKIPPED], "tones": tones, "traits": table(), "handoffs": [
         {"trigger": "Distressed or unsure", "off": None,
-         "rule": f"{ALERT_NEEDED} of the last {ALERT_WINDOWS} speaking seconds. Unsure is under {MIN_CONFIDENCE:.0%} confidence"},
+         "rule": f"{need} of the last {of} speaking seconds distressed at {LOCK_CONFIDENCE:.0%} or more. An unsure "
+                 f"second (under {MIN_CONFIDENCE:.0%}) counts only if distressed was the best guess.{notice}"},
         {"trigger": "Stressed, angry, resigned, distressed or unsure, HNI only",
          "rule": f"{HNI_TENSE_S} speaking seconds in a row", "off": None if profiles.HNI_ON else "switched off"},
         {"trigger": "Stressed, angry or resigned (prolonged tension)",
@@ -208,15 +213,16 @@ def rows(crying):
         {"trigger": "Talk to a person button, or a lost connection", "rule": "At once", "off": None}]}
 
 
-def run(seconds, profile=None):
+def run(seconds, profile=None, notice_first=False):
     """A list of inputs, one per second -> what a live call with that borrower would do at each. The agent
     always wants to ask for payment, as on a live call."""
-    matrix, out = Matrix(profile), []
+    matrix, out = Matrix(profile, notice_first=notice_first), []
     for name in seconds:
         if name in SKIPPED:
             decision = matrix.skip(SKIPPED[name])
         else:
             decision, _ = matrix.hear(INPUTS[name], PUSH)
         out.append({"input": name, "action": None if name in SKIPPED and not decision.latched else decision.action.value,
-                    "tone": matrix.spoken and asdict(matrix.spoken), "latched": decision.latched, "reason": decision.reason})
+                    "tone": matrix.spoken and asdict(matrix.spoken), "latched": decision.latched,
+                    "notice": decision.notice, "reason": decision.reason})
     return out

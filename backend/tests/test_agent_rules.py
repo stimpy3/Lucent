@@ -347,5 +347,5 @@ def test_a_line_the_latch_has_since_withdrawn(move, allowed, heard, gone):
     session = type("S", (), {})()
     session.allowed = allowed
     session.call = type("C", (), {})()
-    session.call.guard = type("G", (), {"distress_heard": heard})()
+    session.call.guard = type("G", (), {"distress_heard": heard, "no_pressure": heard})()
     assert withdrawn(move, session) == gone

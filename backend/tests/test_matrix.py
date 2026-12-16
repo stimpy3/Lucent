@@ -54,7 +54,7 @@ def test_sudden_calm_after_anger_is_a_check_in():
 
 
 @pytest.mark.parametrize("parts", [
-    [("distressed", 3)], [("distressed", 2), ("calm", 2), ("unsure", 1)], [("poor audio", 10)],
+    [("distressed", 3)], [("distressed", 2), ("calm", 2), ("distressed", 1)], [("poor audio", 10)],
     [("angry", 40)], [("stressed", 40)], [("resigned", 40)],
     [("angry", 20), ("calm", 9), ("angry", 20)],
 ])
@@ -63,6 +63,19 @@ def test_handoff_rows_lock_for_the_rest_of_the_call(parts):
     assert locked["latched"] and locked["tone"] is None and locked["action"] == "hand off to a human"
     after = run([name for name, n in parts for _ in range(n)] + [*INPUTS, "no answer"] + ["calm"] * 100)
     assert all(s["latched"] and s["tone"] is None for s in after[-100:])
+
+
+def test_an_unsure_second_that_leans_calm_stops_pressure_but_does_not_lock():
+    seconds = run(["calm"] * 6 + ["unsure"] * 10)
+    assert not seconds[-1]["latched"] and seconds[-1]["action"] == "slow down and empathise"
+
+
+def test_notice_first_tells_a_person_before_it_locks():
+    seconds = run(["distressed"] * 6, notice_first=True)
+    assert [s["notice"] for s in seconds] == [False, False, True, True, True, True]
+    assert [s["latched"] for s in seconds] == [False] * 5 + [True]
+    assert "6 of the last 8" in rows(False, True)["handoffs"][0]["rule"]
+    assert not any(s["notice"] for s in run(["distressed"] * 3))
 
 
 def test_crying_locks_and_the_screen_says_when_it_is_off():

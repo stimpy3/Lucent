@@ -16,6 +16,7 @@ import { get, post } from '@/lib/api';
 import { useDevSession } from '@/lib/dev/use-dev-session';
 import type { CallInfo, DevRecord } from '@/lib/dev/types';
 import { hush, speak } from '@/lib/speak';
+import { NOTICE } from '@/lib/states';
 
 /** Waited after Ava's line, so its echo is not heard as the borrower. */
 const ECHO_MS = 300;
@@ -82,12 +83,14 @@ export function TalkPage() {
     busy: boolean;
     waiting: boolean;
     seen: number;
+    noticed: boolean;
   }>({
     info: null,
     over: true,
     busy: false,
     waiting: false,
     seen: 0,
+    noticed: false,
   });
 
   const { running, engine, records, error, backlog, wave, start, stop, mute } = useDevSession({
@@ -202,12 +205,16 @@ export function TalkPage() {
     if (!fresh.length) return;
     current.seen = fresh[fresh.length - 1].t;
     if (current.over) return;
+    if (!current.noticed && fresh.some((r) => r.notice)) {
+      current.noticed = true;
+      add({ who: 'desk', text: NOTICE });
+    }
     const locked = fresh.find((r) => r.latched);
     if (locked) return void handOff(locked.reason ?? 'safety latch');
     if (fresh.some((r) => r.speech)) current.waiting = true;
     const finished = current.waiting && !fresh[fresh.length - 1].speech;
     if (!current.busy && (finished || fresh.some((r) => r.red_flag === 'no_response'))) void answer();
-  }, [records, answer, handOff]);
+  }, [records, answer, handOff, add]);
 
   /** Shows the phone call's conversation here. before: the phone call that was newest when Call was pressed. */
   const followPhone = (before: string | null) => {
@@ -300,7 +307,7 @@ export function TalkPage() {
     setPressure(false);
     setSpeaking(false);
     setSince(null);
-    call.current = { info: null, over: true, busy: false, waiting: false, seen: 0 };
+    call.current = { info: null, over: true, busy: false, waiting: false, seen: 0, noticed: false };
     const info = await start({ save: true, borrower, lang }, true);
     if (!info) return;
     call.current.info = info;

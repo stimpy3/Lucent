@@ -81,7 +81,7 @@ class Call:
     carries turn = {start, end, state, confidence}: the state from the turn's averaged, scaled readings."""
 
     def __init__(self, det: Detector, tagger=None, trace=False, vulnerable=False, cry=None, profile=None,
-                 warmup=0, phone=True):
+                 warmup=0, phone=True, notice_first=False):
         self.det = det
         self.warmup, self.spoken = warmup, 0   # the first `warmup` spoken seconds cannot lock or open pressure
         self.phone = phone          # the model hears a telephone line, as in training
@@ -92,7 +92,7 @@ class Call:
         if cry is not None and (tagger is None or not hasattr(det, "fx")):
             raise ValueError("the crying add-on needs the sound tagger and an emotion2vec+ engine")
         self.cry_run = 0            # speaking seconds in a row with crying (CRY_CUT or the add-on)
-        self.matrix = Matrix(profile, vulnerable)    # proposes, decides and picks the tone
+        self.matrix = Matrix(profile, vulnerable, notice_first)    # proposes, decides and picks the tone
         self.guard = self.matrix.guard
         self.audio = np.zeros(0, np.float32)
         self.done = 0               # samples already turned into readings
@@ -195,6 +195,8 @@ class Call:
         rec["tone"] = self.matrix.spoken and self.matrix.spoken.short
         if self.matrix.easing:
             rec["easing"] = True
+        if self.guard.notice:
+            rec["notice"] = True
         if pause or not rec["speech"]:      # the borrower paused or stopped: the turn ends here
             tr = self._close_turn()
             if tr:
@@ -203,7 +205,7 @@ class Call:
             trace["turn_so_far"] = [MODEL_STATES[int(self.det.scaled(p).argmax())] for _, p in self.turn]
             # read only: the guard's own memory, to show why it decided
             trace["latch"] = {"recent_bad": list(self.guard._recent), "calm_run": self.guard._calm_run,
-                              "distress_heard": self.guard.distress_heard, "latched": self.guard.latched, "reason": self.matrix.reason}
+                              "distress_heard": self.guard.distress_heard, "notice": self.guard.notice, "latched": self.guard.latched, "reason": self.matrix.reason}
         return rec
 
     def _tag(self, rec, t0):

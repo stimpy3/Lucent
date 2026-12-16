@@ -10,7 +10,7 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from lucent.latch import BAD_AUDIO_LIMIT, ESCALATION, RED_FLAGS, STATES, Action, CallGuard
+from lucent.latch import BAD_AUDIO_LIMIT, ESCALATION, LOCK_CONFIDENCE, RED_FLAGS, STATES, Action, CallGuard
 
 PUSH = Action.PUSH_PAYMENT_TODAY
 calm = {"state": "calm", "confidence": 0.9}
@@ -52,6 +52,54 @@ def test_silence_after_a_question_is_not_a_bad_window():
     silence = {"state": None, "red_flag": "no_response"}
     g, _ = run([{"state": "distressed", "confidence": 0.9}] * 2 + [silence, silence, calm, calm, calm])
     assert not g.latched
+
+
+def test_a_doubtful_distressed_second_ends_pressure_but_does_not_count_towards_the_lock():
+    doubtful = {"state": "distressed", "confidence": LOCK_CONFIDENCE - 0.01}
+    g, d = run([calm] * 5 + [doubtful] * 20 + [calm] * 10)
+    assert not g.latched and g.distress_heard and not any(x.allowed & ESCALATION for x in d[5:])
+    assert run([{"state": "distressed", "confidence": LOCK_CONFIDENCE}] * 3)[0].latched
+
+
+@pytest.mark.parametrize("guess, locks", [("calm", False), ("angry", False), ("distressed", True)])
+def test_an_unsure_second_counts_only_if_distressed_was_the_best_guess(guess, locks):
+    assert run([{"state": guess, "confidence": 0.4}] * 3)[0].latched is locks
+
+
+@pytest.mark.parametrize("broken", [None, "junk", {"state": "happy", "confidence": 0.9}, {"state": "calm"}])
+def test_a_second_that_cannot_be_read_still_counts(broken):
+    assert run([broken] * 3)[0].latched
+
+
+# ---------------- notice first (LUCENT_NOTICE=1) ----------------
+
+def notice_run(readings):
+    g = CallGuard(notice_first=True)
+    return g, [g.step(r, PUSH) for r in readings]
+
+
+distressed_second = {"state": "distressed", "confidence": 0.9}
+
+
+def test_three_of_five_tells_a_person_and_six_of_eight_hands_off():
+    g, d = notice_run([distressed_second] * 6)
+    assert [x.notice for x in d] == [False, False, True, True, True, True]
+    assert [x.latched for x in d] == [False] * 5 + [True]
+
+
+def test_a_notice_ends_pressure_for_the_call_and_is_not_taken_back():
+    g, d = notice_run([calm] * 6 + [{"state": "calm", "confidence": 0.4}] * 3 + [calm] * 30)
+    assert g.notice and not g.latched and not g.distress_heard
+    assert all(x.notice and not x.allowed & ESCALATION and x.action not in ESCALATION for x in d[8:])
+    with pytest.raises(AttributeError):
+        g._noticed = False
+    with pytest.raises(AttributeError):
+        g._notice_first = False
+
+
+def test_without_notice_first_there_is_never_a_notice():
+    _, d = run([distressed_second] * 4)
+    assert not any(x.notice for x in d) and d[2].latched
 
 
 bad_audio = {"state": None, "audio_ok": False}
@@ -149,14 +197,18 @@ SETTINGS = settings(max_examples=3000, deadline=None, suppress_health_check=list
 
 def must_latch(history):
     """What the rules say, written out again: should the latch be closed after these readings?"""
-    from lucent.latch import ALERT_NEEDED, ALERT_WINDOWS, _clean
+    from lucent.latch import ALERT_NEEDED, ALERT_WINDOWS, MIN_CONFIDENCE, _clean
     recent, bad_run = [], 0
     for r in history:
         w = _clean(r)
         if not w.silent:
             bad_run = bad_run + 1 if w.bad_audio else 0
         if not (w.bad_audio or w.silent):
-            recent = (recent + [w.state == "distressed" or w.state is None])[-ALERT_WINDOWS:]
+            clear = w.state == "distressed" and w.confidence >= LOCK_CONFIDENCE
+            if w.state is None:     # unsure counts unless the best guess was something else
+                clear = not (w.unsure_reason == "low confidence" and w.confidence < MIN_CONFIDENCE
+                             and r["state"] != "distressed")
+            recent = (recent + [clear])[-ALERT_WINDOWS:]
         if w.red_flag == "crying" or sum(recent) >= ALERT_NEEDED or bad_run >= BAD_AUDIO_LIMIT:
             return True
     return False

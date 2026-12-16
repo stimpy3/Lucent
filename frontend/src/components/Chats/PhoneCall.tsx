@@ -5,6 +5,7 @@ import { ChatLine } from '@/components/ui/ChatLine/ChatLine';
 import { Tag } from '@/components/ui/Tag/Tag';
 import { get } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { NOTICE } from '@/lib/states';
 import type { Borrower } from '@/lib/borrowers';
 import type { DevRecord } from '@/lib/dev/types';
 import type { Ticket } from '@/lib/tickets';
@@ -135,6 +136,11 @@ export function PhoneCall({ info, borrower }: { info: PhoneInfo; borrower?: Borr
             <Tag tone={locked ? 'alert' : ended ? 'neutral' : 'accent'}>{status}</Tag>
             {lost && <Tag tone="alert">Lost the backend</Tag>}
           </header>
+          {!lock && records.some((r) => r.notice) && (
+            <p role="status" className="bg-alert-soft px-3 py-2 text-xs font-semibold text-alert-ink">
+              {NOTICE}
+            </p>
+          )}
           {lock && (
             <p className="bg-alert-soft px-3 py-2 text-xs font-semibold text-alert-ink">
               Locked to a person at {lock.at} · {lock.reason}

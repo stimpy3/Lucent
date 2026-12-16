@@ -88,12 +88,13 @@ A profile may make Ava gentler or ask for a person sooner. It never opens pressu
 
 The promise: no input produces a pressure action once distress is detected.
 
-- A reading is **bad** if it is distressed or unsure (missing, broken, confidence below 0.5).
+- A reading is **bad** for the lock if it is distressed at 0.7 or more, or if it cannot be judged: missing, broken, or unsure (confidence below 0.5) with distressed as the best guess (15 Dec; before, any distressed or unsure reading).
 - 3 bad of the last 5 readings closes the latch. A crying red flag closes it at once.
+- **Notice first, off by default (`LUCENT_NOTICE=1`):** 3 of the last 5 distressed or unsure readings, at any confidence, tell a person and end pressure and the latest date while Ava keeps talking; the latch closes at 6 bad of the last 8. A call with a notice leaves a ticket marked for a person.
 - Poor audio is not a bad reading, but 10 s of it in a row closes the latch.
 - Resigned, sudden calm and no answer block pressure immediately without closing the latch on the first window (`LOCKING_STATES`, `LOCKING_FLAGS`). Prolonged tension (angry, stressed or resigned for 20 speaking seconds at `slow down` plus 20 more at `offer restructuring`, 40 s total without 10 calm seconds) proposes `hand off to a human`, which closes the latch.
 - Pressure needs 5 calm readings in a row, each at 0.7 or more. A call marked vulnerable never allows it.
-- One distressed reading (confidence 0.5 or more) ends pressure for the rest of the call, however calm the voice sounds afterwards. It does not close the latch, so it adds no handoffs. Ava also stops offering a latest date (14 Dec). Unsure readings do not count. A distressed one in the first 2 spoken seconds does (15 Dec).
+- One distressed reading (confidence 0.5 or more) ends pressure for the rest of the call, however calm the voice sounds afterwards. It does not close the latch, so it adds no handoffs, at any confidence from 0.5 (below the 0.7 the lock needs). Ava also stops offering a latest date (14 Dec). Unsure readings do not count. A distressed one in the first 2 spoken seconds does (15 Dec).
 - A requested handoff (the button, or the matrix for an HNI who stays tense), or any error inside the latch, closes it.
 - Once closed, only `hand off to a human` is possible until the call ends. Nothing reopens it.
 
